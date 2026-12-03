@@ -40,26 +40,73 @@ export interface StudentCredentialsItem {
   createdAt?: string;
 }
 
-// Format roll number with section (e.g. roll 1 with Section A -> 1A, Section B -> 1B)
-export function formatRollWithSection(rawRoll: string, section: 'A' | 'B' | string): string {
+export const STUDENT_SECTION_OPTIONS = ['A', 'B', 'C', 'D'] as const;
+
+// Format roll number with section (e.g. roll 1 with Section A -> 1A, no section -> 1)
+export function formatRollWithSection(rawRoll: string, section?: string): string {
   if (!rawRoll) return '';
   const trimmed = rawRoll.trim();
   if (!trimmed) return '';
-  const cleanSec = (section || 'A').toUpperCase();
-  // If the user already typed ending letter (e.g. 1a or 1A or 1B)
-  if (/[a-zA-Z]$/.test(trimmed)) {
-    const numPart = trimmed.replace(/[a-zA-Z]+$/, '');
-    return `${numPart}${cleanSec}`;
+  const cleanSec = (section || '').trim().toUpperCase();
+  const base = /^\d+[a-zA-Z]+$/.test(trimmed)
+    ? trimmed.replace(/[a-zA-Z]+$/, '')
+    : trimmed;
+  if (!cleanSec || cleanSec === 'NONE') {
+    return base;
   }
-  return `${trimmed}${cleanSec}`;
+  return `${base}${cleanSec}`;
 }
 
-export function detectSectionFromRoll(rollNo?: string): 'A' | 'B' | null {
+export function detectSectionFromRoll(rollNo?: string): string | null {
   if (!rollNo) return null;
   const upper = rollNo.trim().toUpperCase();
-  if (upper.endsWith('A')) return 'A';
-  if (upper.endsWith('B')) return 'B';
-  return null;
+  const match = upper.match(/^\d+([A-Z])$/);
+  return match ? match[1] : null;
+}
+
+export function resolveStudentSection(stu: { section?: string; rollNo?: string }): string {
+  const explicit = (stu.section || '').trim().toUpperCase();
+  if (explicit && explicit !== 'NONE') return explicit;
+  return detectSectionFromRoll(stu.rollNo) || '';
+}
+
+function parseRollSortKey(rollNo?: string, studentId?: string) {
+  const rawRoll = (rollNo || '').trim();
+  if (rawRoll) {
+    const m = rawRoll.match(/^(\d+)\s*(.*)$/);
+    if (m) {
+      return {
+        hasNum: true,
+        num: parseInt(m[1], 10),
+        suffix: (m[2] || '').trim().toUpperCase(),
+      };
+    }
+    return {
+      hasNum: false,
+      num: Number.MAX_SAFE_INTEGER,
+      suffix: rawRoll.toUpperCase(),
+    };
+  }
+  return {
+    hasNum: false,
+    num: Number.MAX_SAFE_INTEGER,
+    suffix: (studentId || '').trim().toUpperCase(),
+  };
+}
+
+export function compareStudentsByRollNo(
+  a: Pick<StudentUser, 'rollNo' | 'studentId' | 'name'>,
+  b: Pick<StudentUser, 'rollNo' | 'studentId' | 'name'>
+): number {
+  const ka = parseRollSortKey(a.rollNo, a.studentId);
+  const kb = parseRollSortKey(b.rollNo, b.studentId);
+  if (ka.hasNum !== kb.hasNum) return ka.hasNum ? -1 : 1;
+  if (ka.num !== kb.num) return ka.num - kb.num;
+  const suffixCmp = ka.suffix.localeCompare(kb.suffix, undefined, { numeric: true, sensitivity: 'base' });
+  if (suffixCmp !== 0) return suffixCmp;
+  const idCmp = (a.studentId || '').localeCompare(b.studentId || '', undefined, { numeric: true, sensitivity: 'base' });
+  if (idCmp !== 0) return idCmp;
+  return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
 }
 
 interface StudentIdPassModalProps {
@@ -76,6 +123,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   isOpen,
   onClose,
   classes,
+  initialStudent = null,
   initialClassId = 'all',
   onRefreshStudents,
 }) => {
@@ -90,7 +138,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   const [schoolName, setSchoolName] = useState<string>(() => {
     return localStorage.getItem('academic_institution_name') || 'ACADEMIC ASSESSMENT & EXAMINATION BOARD';
   });
-  const [academicSession, setAcademicSession] = useState<string>('Academic Session 2026–2027');
+  const [academicSession] = useState<string>('Academic Session 2026–2027');
 
   // Notices & Errors
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -100,18 +148,18 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
   const [newName, setNewName] = useState<string>('');
   const [newRollNo, setNewRollNo] = useState<string>('');
-  const [newSection, setNewSection] = useState<'A' | 'B'>('A');
+  const [newSection, setNewSection] = useState<string>('');
   const [newClassId, setNewClassId] = useState<string>(classes[0]?.id || 'grade-9');
   const [newStudentId, setNewStudentId] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('password');
 
   // Section Filter
-  const [selectedSectionFilter, setSelectedSectionFilter] = useState<'all' | 'A' | 'B'>('all');
+  const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>('all');
 
   // Batch Generation State
   const [isBatchOpen, setIsBatchOpen] = useState<boolean>(false);
   const [batchClassId, setBatchClassId] = useState<string>(classes[0]?.id || 'grade-9');
-  const [batchSection, setBatchSection] = useState<'A' | 'B'>('A');
+  const [batchSection, setBatchSection] = useState<string>('');
   const [batchStartRoll, setBatchStartRoll] = useState<number>(1);
   const [batchEndRoll, setBatchEndRoll] = useState<number>(25);
   const [batchDefaultPassword, setBatchDefaultPassword] = useState<string>('password');
@@ -121,7 +169,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   const [editingStudent, setEditingStudent] = useState<StudentUser | null>(null);
   const [editName, setEditName] = useState<string>('');
   const [editRollNo, setEditRollNo] = useState<string>('');
-  const [editSection, setEditSection] = useState<'A' | 'B'>('A');
+  const [editSection, setEditSection] = useState<string>('');
   const [editClassId, setEditClassId] = useState<string>('');
   const [editStudentId, setEditStudentId] = useState<string>('');
   const [editPassword, setEditPassword] = useState<string>('');
@@ -149,8 +197,15 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       loadStudents();
+      if (initialStudent) {
+        setSearchQuery(initialStudent.studentId || initialStudent.name || '');
+        setSelectedClassId('all');
+      } else {
+        setSearchQuery('');
+        setSelectedClassId(initialClassId || 'all');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialStudent?.id, initialClassId]);
 
   if (!isOpen) return null;
 
@@ -184,11 +239,15 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     }));
   };
 
-  const handleCopyCredentials = (stu: StudentUser) => {
-    const text = `Student: ${stu.name}\nRoll No: ${stu.rollNo || 'N/A'}\nRegistration ID: ${stu.studentId}\nClass: ${getClassName(stu.classId)}\nPassword: ${stu.password || 'password'}`;
-    navigator.clipboard.writeText(text);
-    setCopiedId(stu.id);
+  const handleCopyValue = (val: string, key: string) => {
+    navigator.clipboard.writeText(val);
+    setCopiedId(key);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleCopyCredentials = (stu: StudentUser) => {
+    const text = `Student: ${stu.name}\nRoll No: ${stu.rollNo || 'N/A'}\nRegistration ID: ${stu.studentId}\nClass: ${getClassName(stu.classId)}\nPassword: ${stu.password || '(not set)'}`;
+    handleCopyValue(text, `cred-${stu.id}`);
   };
 
   // Add Student Handler
@@ -200,12 +259,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     }
 
     const effectiveRoll = formatRollWithSection(newRollNo.trim() || '1', newSection);
-    const effectiveId = newStudentId.trim() || (effectiveRoll ? `STD-${effectiveRoll}` : `STU-${Date.now().toString().slice(-4)}`);
+    const effectiveId = newStudentId.trim() || (effectiveRoll ? `STD-${effectiveRoll}` : `STD-${Date.now().toString().slice(-4)}`);
 
     try {
       await registerStudent({
         studentId: effectiveId,
         rollNo: effectiveRoll,
+        section: newSection,
         name: newName.trim(),
         classId: newClassId,
         password: newPassword.trim() || 'password',
@@ -216,7 +276,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       setNewPassword('password');
       setIsAddOpen(false);
       setActionError(null);
-      setActionNotice(`Student account "${newName.trim()}" (Roll #${effectiveRoll}) created successfully.`);
+      setActionNotice(`Student account "${newName.trim()}" (${effectiveId}) created successfully.`);
       setTimeout(() => setActionNotice(null), 3500);
       loadStudents();
       onRefreshStudents && onRefreshStudents();
@@ -226,14 +286,20 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   };
 
   // Quick Section Change Handler directly from table
-  const handleQuickChangeSection = async (stu: StudentUser, targetSection: 'A' | 'B') => {
-    const currentSec = detectSectionFromRoll(stu.rollNo) || 'A';
-    if (currentSec === targetSection) return;
+  const handleQuickChangeSection = async (stu: StudentUser, targetSection: string) => {
+    const currentSec = resolveStudentSection(stu);
+    const cleanTarget = (targetSection || '').trim().toUpperCase();
+    if (currentSec === cleanTarget) return;
 
-    const numPart = (stu.rollNo || '1').replace(/[a-zA-Z]+$/, '').trim() || '1';
-    const newRoll = `${numPart}${targetSection}`;
+    const oldRoll = (stu.rollNo || '').trim();
+    const numPart = oldRoll
+      ? (/^\d+[a-zA-Z]+$/.test(oldRoll) ? oldRoll.replace(/[a-zA-Z]+$/, '').trim() : oldRoll)
+      : '1';
+    const newRoll = cleanTarget ? `${numPart}${cleanTarget}` : numPart;
+
+    // Only auto-update studentId if it previously matched the exact STD-<oldRoll> pattern
     let newStudentId = stu.studentId;
-    if (newStudentId.startsWith('STD-')) {
+    if (oldRoll && stu.studentId.toUpperCase() === `STD-${oldRoll}`.toUpperCase()) {
       newStudentId = `STD-${newRoll}`;
     }
 
@@ -241,21 +307,30 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     setStudentList((prev) =>
       prev.map((s) =>
         s.id === stu.id
-          ? { ...s, rollNo: newRoll, studentId: newStudentId }
+          ? { ...s, rollNo: newRoll, section: cleanTarget, studentId: newStudentId }
           : s
       )
     );
-    setActionNotice(`Switched ${stu.name} to Section ${targetSection} (Roll #${newRoll}).`);
+    setActionNotice(
+      cleanTarget
+        ? `Moved ${stu.name} to Section ${cleanTarget} (Roll #${newRoll}).`
+        : `Cleared section for ${stu.name} (Roll #${newRoll}).`
+    );
     setTimeout(() => setActionNotice(null), 3000);
 
     try {
-      await updateStudent(stu.id, {
-        section: targetSection,
+      const res = await updateStudent(stu.id, {
+        section: cleanTarget,
         rollNo: newRoll,
         studentId: newStudentId,
         name: stu.name,
         classId: stu.classId,
       });
+      if (res?.student) {
+        setStudentList((prev) =>
+          prev.map((s) => (s.id === stu.id ? { ...s, ...res.student } : s))
+        );
+      }
       onRefreshStudents && onRefreshStudents();
     } catch (err: any) {
       setActionError(`Failed to update section: ${err.message || 'Error'}`);
@@ -267,9 +342,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   const handleStartEdit = (stu: StudentUser) => {
     setEditingStudent(stu);
     setEditName(stu.name);
-    const detected = (stu.section as 'A' | 'B') || detectSectionFromRoll(stu.rollNo) || 'A';
+    const detected = resolveStudentSection(stu);
     setEditSection(detected);
-    setEditRollNo(stu.rollNo ? stu.rollNo.replace(/[a-zA-Z]+$/, '') : '');
+    const rawRoll = (stu.rollNo || '').trim();
+    setEditRollNo(rawRoll ? (/^\d+[a-zA-Z]+$/.test(rawRoll) ? rawRoll.replace(/[a-zA-Z]+$/, '') : rawRoll) : '');
     setEditClassId(stu.classId);
     setEditStudentId(stu.studentId);
     setEditPassword(stu.password || '');
@@ -279,24 +355,34 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     e.preventDefault();
     if (!editingStudent) return;
 
-    const formattedRoll = formatRollWithSection(editRollNo.trim() || '1', editSection);
-    let finalStudentId = editStudentId.trim();
-    if (!finalStudentId || finalStudentId.startsWith('STD-')) {
-      finalStudentId = `STD-${formattedRoll}`;
+    const cleanId = editStudentId.trim();
+    const cleanName = editName.trim();
+    if (!cleanId || !cleanName) {
+      setActionError('Student ID and Full Name are required.');
+      return;
     }
 
+    const formattedRoll = editRollNo.trim()
+      ? formatRollWithSection(editRollNo.trim(), editSection)
+      : '';
+
     try {
-      await updateStudent(editingStudent.id, {
-        name: editName.trim(),
+      const res = await updateStudent(editingStudent.id, {
+        name: cleanName,
         rollNo: formattedRoll,
         section: editSection,
         classId: editClassId,
-        studentId: finalStudentId,
+        studentId: cleanId,
         password: editPassword.trim() || undefined,
       });
+      if (res?.student) {
+        setStudentList((prev) =>
+          prev.map((s) => (s.id === editingStudent.id ? { ...s, ...res.student } : s))
+        );
+      }
       setEditingStudent(null);
       setActionError(null);
-      setActionNotice(`Student account updated successfully (Roll #${formattedRoll}).`);
+      setActionNotice(`Student "${cleanName}" (${cleanId}) updated successfully.`);
       setTimeout(() => setActionNotice(null), 3500);
       loadStudents();
       onRefreshStudents && onRefreshStudents();
@@ -357,12 +443,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
     try {
       for (let r = start; r <= end; r++) {
-        const rollWithSec = `${r}${batchSection}`;
+        const rollWithSec = batchSection ? `${r}${batchSection}` : `${r}`;
         const studentId = `STD-${rollWithSec}`;
         try {
           await registerStudent({
             studentId,
             rollNo: rollWithSec,
+            section: batchSection,
             name: `Student ${rollWithSec}`,
             classId: batchClassId,
             password: batchDefaultPassword.trim() || 'password',
@@ -375,7 +462,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
       setIsBatchOpen(false);
       setActionNotice(
-        `Generated ${createdCount} accounts for Class ${getClassName(batchClassId)} (Section ${batchSection}, Rolls ${start}${batchSection} to ${end}${batchSection}).`
+        `Generated ${createdCount} accounts for Class ${getClassName(batchClassId)}${batchSection ? ` (Section ${batchSection}, Rolls ${start}${batchSection} to ${end}${batchSection})` : ` (Rolls ${start} to ${end})`}.`
       );
       setTimeout(() => setActionNotice(null), 5000);
       loadStudents();
@@ -387,24 +474,45 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     }
   };
 
-  // Filter students
-  const filteredStudents = studentList.filter((s) => {
-    if (selectedClassId !== 'all' && s.classId !== selectedClassId) return false;
-    if (selectedSectionFilter !== 'all') {
-      const sec = detectSectionFromRoll(s.rollNo);
-      if (sec !== selectedSectionFilter) return false;
+  // Filter and sort students strictly by Roll Number
+  const filteredStudents = studentList
+    .filter((s) => {
+      if (selectedClassId !== 'all' && s.classId !== selectedClassId) return false;
+      if (selectedSectionFilter !== 'all') {
+        const sec = resolveStudentSection(s);
+        if (selectedSectionFilter === 'none') {
+          if (sec) return false;
+        } else if (sec !== selectedSectionFilter) {
+          return false;
+        }
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.studentId.toLowerCase().includes(q) ||
+          (s.rollNo && s.rollNo.toLowerCase().includes(q)) ||
+          (s.password && s.password.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    })
+    .sort(compareStudentsByRollNo);
+
+  const allPasswordsRevealed =
+    filteredStudents.length > 0 && filteredStudents.every((s) => !!visiblePasswords[s.id]);
+
+  const handleToggleRevealAllPasswords = () => {
+    if (allPasswordsRevealed) {
+      setVisiblePasswords({});
+    } else {
+      const next: Record<string, boolean> = {};
+      studentList.forEach((s) => {
+        next[s.id] = true;
+      });
+      setVisiblePasswords(next);
     }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.studentId.toLowerCase().includes(q) ||
-        (s.rollNo && s.rollNo.toLowerCase().includes(q)) ||
-        (s.password && s.password.toLowerCase().includes(q))
-      );
-    }
-    return true;
-  });
+  };
 
   // Clean Tabular Print Handler (No bloated design, proper information table)
   const handlePrintTable = () => {
@@ -412,16 +520,19 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
     const rowsHtml = filteredStudents
       .map(
-        (stu, idx) => `
+        (stu, idx) => {
+          const sec = resolveStudentSection(stu);
+          return `
         <tr>
           <td style="text-align: center; font-weight: bold; width: 55px;">${stu.rollNo || idx + 1}</td>
-          <td style="text-align: center; font-weight: bold; width: 65px;">${detectSectionFromRoll(stu.rollNo) ? `Sec ${detectSectionFromRoll(stu.rollNo)}` : '-'}</td>
+          <td style="text-align: center; font-weight: bold; width: 65px;">${sec ? `Sec ${sec}` : '-'}</td>
           <td style="font-weight: 600;">${stu.name}</td>
           <td style="text-align: center;">${getClassName(stu.classId)}</td>
           <td style="text-align: center; font-family: monospace; font-weight: bold;">${stu.studentId}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: bold; letter-spacing: 1px;">${stu.password || 'password'}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: bold; letter-spacing: 1px;">${stu.password || '-'}</td>
         </tr>
-      `
+      `;
+        }
       )
       .join('');
 
@@ -678,23 +789,37 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-2.5 pointer-events-none" />
               </div>
 
-              {/* Section Filter */}
-              <div className="flex items-center bg-[var(--surface-higher)] p-1 rounded-xl border border-[var(--border)] gap-0.5 text-xs">
-                {(['all', 'A', 'B'] as const).map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => setSelectedSectionFilter(sec)}
-                    className={`px-2.5 py-1 min-h-[30px] rounded-lg font-bold text-[11px] transition cursor-pointer ${
-                      selectedSectionFilter === sec
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    {sec === 'all' ? 'All Sec' : `Sec ${sec}`}
-                  </button>
-                ))}
+              {/* Section Filter Dropdown */}
+              <div className="relative flex items-center min-w-[125px]">
+                <select
+                  value={selectedSectionFilter}
+                  onChange={(e) => setSelectedSectionFilter(e.target.value)}
+                  className="w-full pl-3 pr-7 py-2 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-purple-500 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition shadow-2xs appearance-none"
+                  aria-label="Filter by Section"
+                >
+                  <option value="all">All Sections</option>
+                  {STUDENT_SECTION_OPTIONS.map((sec) => (
+                    <option key={sec} value={sec}>Section {sec}</option>
+                  ))}
+                  <option value="none">No Section</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-2.5 pointer-events-none" />
               </div>
+
+              <button
+                type="button"
+                onClick={handleToggleRevealAllPasswords}
+                disabled={filteredStudents.length === 0}
+                className={`flex-1 sm:flex-none px-3 py-2 min-h-[36px] border text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap transition disabled:opacity-40 ${
+                  allPasswordsRevealed
+                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
+                    : 'border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--surface)] text-[var(--ink)]'
+                }`}
+                title={allPasswordsRevealed ? 'Hide all student passwords' : 'Reveal all student passwords at once'}
+              >
+                {allPasswordsRevealed ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
+                <span>{allPasswordsRevealed ? 'Hide All Passwords' : 'Reveal All Passwords'}</span>
+              </button>
 
               <button
                 type="button"
@@ -709,10 +834,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 type="button"
                 onClick={() => setIsBatchOpen(true)}
                 className="flex-1 sm:flex-none px-3 py-2 min-h-[36px] border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap transition"
-                title="Batch generate student accounts for Section A or Section B"
+                title="Batch generate student accounts"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>Batch (Sec A/B)</span>
+                <span>Batch Generate</span>
               </button>
 
               <button
@@ -757,10 +882,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     value={newRollNo}
                     onChange={(e) => {
                       const val = e.target.value;
+                      const prevAuto = newRollNo.trim()
+                        ? `STD-${formatRollWithSection(newRollNo.trim(), newSection)}`
+                        : '';
                       setNewRollNo(val);
-                      const base = val.replace(/[a-zA-Z]+$/, '');
-                      if (!newStudentId || newStudentId.startsWith('STD-')) {
-                        setNewStudentId(base ? `STD-${base}${newSection}` : '');
+                      if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                        const nextRoll = formatRollWithSection(val.trim(), newSection);
+                        setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                       }
                     }}
                     className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none font-mono"
@@ -770,7 +898,47 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   </span>
                 </div>
 
-                <div className="space-y-1 lg:col-span-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[var(--ink)] block">
+                    Section (under Class)
+                  </label>
+                  <select
+                    value={newSection}
+                    onChange={(e) => {
+                      const nextSec = e.target.value;
+                      const prevAuto = newRollNo.trim()
+                        ? `STD-${formatRollWithSection(newRollNo.trim(), newSection)}`
+                        : '';
+                      setNewSection(nextSec);
+                      if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                        const nextRoll = formatRollWithSection(newRollNo.trim() || '1', nextSec);
+                        setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none cursor-pointer"
+                  >
+                    <option value="">Select Section</option>
+                    {STUDENT_SECTION_OPTIONS.map((sec) => (
+                      <option key={sec} value={sec}>Section {sec}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[var(--ink)] block">
+                    Student ID
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. STD-1A or STU101"
+                    value={newStudentId}
+                    onChange={(e) => setNewStudentId(e.target.value)}
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none font-mono font-bold"
+                  />
+                </div>
+
+                <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-[var(--ink)] block">Full Name</label>
                   <input
                     type="text"
@@ -798,48 +966,6 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                       </option>
                     ))}
                   </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-[var(--ink)] block">
-                    Section (under Class)
-                  </label>
-                  <div className="grid grid-cols-2 gap-1 bg-[var(--surface)] border border-[var(--border)] p-1 rounded-xl">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewSection('A');
-                        const base = (newRollNo || '1').replace(/[a-zA-Z]+$/, '');
-                        if (!newStudentId || newStudentId.startsWith('STD-')) {
-                          setNewStudentId(`STD-${base}A`);
-                        }
-                      }}
-                      className={`py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
-                        newSection === 'A'
-                          ? 'bg-purple-600 text-white shadow-2xs'
-                          : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      Sec A
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewSection('B');
-                        const base = (newRollNo || '1').replace(/[a-zA-Z]+$/, '');
-                        if (!newStudentId || newStudentId.startsWith('STD-')) {
-                          setNewStudentId(`STD-${base}B`);
-                        }
-                      }}
-                      className={`py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
-                        newSection === 'B'
-                          ? 'bg-purple-600 text-white shadow-2xs'
-                          : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      Sec B
-                    </button>
-                  </div>
                 </div>
 
                 <div className="space-y-1">
@@ -886,16 +1012,17 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <div className="block lg:hidden space-y-3 p-3">
                   {filteredStudents.map((stu) => {
                     const isPwdVisible = visiblePasswords[stu.id] || false;
-                    const pwd = stu.password || 'password';
-                    const isCopied = copiedId === stu.id;
-                    const currentSec = detectSectionFromRoll(stu.rollNo) || 'A';
+                    const pwd = stu.password || '';
+                    const isIdCopied = copiedId === `id-${stu.id}`;
+                    const isPwdCopied = copiedId === `pwd-${stu.id}`;
+                    const currentSec = resolveStudentSection(stu);
 
                     return (
                       <div
                         key={stu.id}
                         className="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-higher)] shadow-2xs space-y-3"
                       >
-                        {/* Top: Avatar, Name, Roll No & Section Switcher */}
+                        {/* Top: Avatar, Name, Roll No & Section Dropdown */}
                         <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-xs shrink-0 border border-purple-500/20">
@@ -915,31 +1042,21 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             </div>
                           </div>
 
-                          {/* Quick Section Switcher */}
-                          <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] shadow-2xs shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleQuickChangeSection(stu, 'A')}
-                              className={`px-2 py-1 text-[10px] font-bold rounded-md transition cursor-pointer min-h-[28px] ${
-                                currentSec === 'A'
-                                  ? 'bg-purple-600 text-white shadow-2xs'
-                                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                              }`}
-                            >
-                              Sec A
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleQuickChangeSection(stu, 'B')}
-                              className={`px-2 py-1 text-[10px] font-bold rounded-md transition cursor-pointer min-h-[28px] ${
-                                currentSec === 'B'
-                                  ? 'bg-purple-600 text-white shadow-2xs'
-                                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                              }`}
-                            >
-                              Sec B
-                            </button>
-                          </div>
+                          {/* Quick Section Dropdown */}
+                          <select
+                            value={currentSec}
+                            onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
+                            className="px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer shrink-0 min-h-[30px]"
+                            aria-label={`Section for ${stu.name}`}
+                          >
+                            <option value="">Select Section</option>
+                            {STUDENT_SECTION_OPTIONS.map((sec) => (
+                              <option key={sec} value={sec}>Sec {sec}</option>
+                            ))}
+                            {currentSec && !STUDENT_SECTION_OPTIONS.includes(currentSec as any) && (
+                              <option value={currentSec}>Sec {currentSec}</option>
+                            )}
+                          </select>
                         </div>
 
                         {/* Middle: Monospace Credentials (ID & Password) */}
@@ -956,11 +1073,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             </div>
                             <button
                               type="button"
-                              onClick={() => handleCopyCredentials(stu)}
+                              onClick={() => handleCopyValue(stu.studentId, `id-${stu.id}`)}
                               className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer shrink-0"
-                              title="Copy ID"
+                              title="Copy Student ID"
                             >
-                              {isCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+                              {isIdCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                             </button>
                           </div>
 
@@ -971,7 +1088,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 Password
                               </span>
                               <span className="font-mono font-bold text-xs text-[var(--ink)] truncate block">
-                                {isPwdVisible ? pwd : '••••••••'}
+                                {pwd ? (isPwdVisible ? pwd : '••••••••') : 'Not set'}
                               </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
@@ -983,18 +1100,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                               >
                                 {isPwdVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(pwd);
-                                  setCopiedId(stu.id);
-                                  setTimeout(() => setCopiedId(null), 2000);
-                                }}
-                                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
-                                title="Copy password"
-                              >
-                                {isCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                              </button>
+                              {pwd && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyValue(pwd, `pwd-${stu.id}`)}
+                                  className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
+                                  title="Copy password"
+                                >
+                                  {isPwdCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1042,20 +1157,34 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     <thead className="bg-[var(--surface-higher)] border-b border-[var(--border)] text-[var(--ink-muted)] font-mono font-bold uppercase text-[10px] tracking-wider">
                       <tr>
                         <th className="py-3.5 px-4 w-20 text-center">Roll No</th>
-                        <th className="py-3.5 px-3 w-28 text-center">Section</th>
+                        <th className="py-3.5 px-3 w-36 text-center">Section</th>
                         <th className="py-3.5 px-4 min-w-[150px]">Student Name</th>
                         <th className="py-3.5 px-4 min-w-[140px] whitespace-nowrap">Class Grade</th>
                         <th className="py-3.5 px-4 min-w-[140px]">Registration ID</th>
-                        <th className="py-3.5 px-4 min-w-[170px]">Password</th>
+                        <th className="py-3.5 px-4 min-w-[190px]">
+                          <div className="flex items-center gap-2">
+                            <span>Password</span>
+                            <button
+                              type="button"
+                              onClick={handleToggleRevealAllPasswords}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--border)] text-[9px] normal-case font-semibold text-[var(--ink)] hover:border-purple-500/40 cursor-pointer"
+                              title={allPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
+                            >
+                              {allPasswordsRevealed ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
+                              <span>{allPasswordsRevealed ? 'Hide' : 'Reveal All'}</span>
+                            </button>
+                          </div>
+                        </th>
                         <th className="py-3.5 px-4 text-right min-w-[150px]">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)] font-sans">
                       {filteredStudents.map((stu) => {
                         const isPwdVisible = visiblePasswords[stu.id] || false;
-                        const pwd = stu.password || 'password';
-                        const isCopied = copiedId === stu.id;
-                        const currentSec = detectSectionFromRoll(stu.rollNo) || 'A';
+                        const pwd = stu.password || '';
+                        const isIdCopied = copiedId === `id-${stu.id}`;
+                        const isCredCopied = copiedId === `cred-${stu.id}`;
+                        const currentSec = resolveStudentSection(stu);
 
                         return (
                           <tr
@@ -1069,34 +1198,22 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                               </span>
                             </td>
 
-                            {/* Section Quick Switcher */}
+                            {/* Section Dropdown */}
                             <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                              <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--surface-higher)] border border-[var(--border)] shadow-2xs">
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickChangeSection(stu, 'A')}
-                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-md transition cursor-pointer ${
-                                    currentSec === 'A'
-                                      ? 'bg-purple-600 text-white shadow-2xs'
-                                      : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                                  }`}
-                                  title="Switch to Section A"
-                                >
-                                  Sec A
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickChangeSection(stu, 'B')}
-                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-md transition cursor-pointer ${
-                                    currentSec === 'B'
-                                      ? 'bg-purple-600 text-white shadow-2xs'
-                                      : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                                  }`}
-                                  title="Switch to Section B"
-                                >
-                                  Sec B
-                                </button>
-                              </div>
+                              <select
+                                value={currentSec}
+                                onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
+                                className="px-2 py-1 rounded-lg bg-[var(--surface-higher)] border border-[var(--border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer focus:border-purple-500"
+                                aria-label={`Section for ${stu.name}`}
+                              >
+                                <option value="">Select Section</option>
+                                {STUDENT_SECTION_OPTIONS.map((sec) => (
+                                  <option key={sec} value={sec}>Sec {sec}</option>
+                                ))}
+                                {currentSec && !STUDENT_SECTION_OPTIONS.includes(currentSec as any) && (
+                                  <option value={currentSec}>Sec {currentSec}</option>
+                                )}
+                              </select>
                             </td>
 
                             {/* Name */}
@@ -1119,14 +1236,24 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
                             {/* Registration ID */}
                             <td className="py-3 px-4 font-mono font-semibold text-[var(--ink)]">
-                              {stu.studentId}
+                              <div className="flex items-center gap-1.5">
+                                <span>{stu.studentId}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyValue(stu.studentId, `id-${stu.id}`)}
+                                  className="p-1 text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
+                                  title="Copy Student ID"
+                                >
+                                  {isIdCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                                </button>
+                              </div>
                             </td>
 
                             {/* Password with Eye & Copy */}
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-1.5 font-mono">
                                 <span className="bg-[var(--surface-higher)] border border-[var(--border)] px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--ink)] tracking-wider">
-                                  {isPwdVisible ? pwd : '••••••••'}
+                                  {pwd ? (isPwdVisible ? pwd : '••••••••') : 'Not set'}
                                 </span>
                                 <button
                                   type="button"
@@ -1140,9 +1267,9 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                   type="button"
                                   onClick={() => handleCopyCredentials(stu)}
                                   className="p-1 text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
-                                  title="Copy login credentials"
+                                  title="Copy full login credentials"
                                 >
-                                  {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                                  {isCredCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                                 </button>
                               </div>
                             </td>
@@ -1232,10 +1359,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   value={editRollNo}
                   onChange={(e) => {
                     const val = e.target.value;
+                    const prevAuto = editRollNo.trim()
+                      ? `STD-${formatRollWithSection(editRollNo.trim(), editSection)}`
+                      : '';
                     setEditRollNo(val);
-                    const base = val.replace(/[a-zA-Z]+$/, '');
-                    if (!editStudentId || editStudentId.startsWith('STD-')) {
-                      setEditStudentId(base ? `STD-${base}${editSection}` : '');
+                    if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                      const nextRoll = formatRollWithSection(val.trim(), editSection);
+                      setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
                     }
                   }}
                   className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none font-mono"
@@ -1278,49 +1408,38 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <label className="text-xs font-semibold text-[var(--ink)] block">
                   Section (under Class)
                 </label>
-                <div className="grid grid-cols-2 gap-2 bg-[var(--surface-higher)] border border-[var(--border)] p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditSection('A');
-                      const base = (editRollNo || '1').replace(/[a-zA-Z]+$/, '');
-                      if (!editStudentId || editStudentId.startsWith('STD-')) {
-                        setEditStudentId(`STD-${base}A`);
-                      }
-                    }}
-                    className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                      editSection === 'A'
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    Section A
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditSection('B');
-                      const base = (editRollNo || '1').replace(/[a-zA-Z]+$/, '');
-                      if (!editStudentId || editStudentId.startsWith('STD-')) {
-                        setEditStudentId(`STD-${base}B`);
-                      }
-                    }}
-                    className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                      editSection === 'B'
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    Section B
-                  </button>
-                </div>
-                <span className="text-[11px] text-purple-600 dark:text-purple-400 font-mono block">
-                  Will save as: <strong>{formatRollWithSection(editRollNo || '1', editSection)}</strong>
-                </span>
+                <select
+                  value={editSection}
+                  onChange={(e) => {
+                    const nextSec = e.target.value;
+                    const prevAuto = editRollNo.trim()
+                      ? `STD-${formatRollWithSection(editRollNo.trim(), editSection)}`
+                      : '';
+                    setEditSection(nextSec);
+                    if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                      const nextRoll = formatRollWithSection(editRollNo.trim() || '1', nextSec);
+                      setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none cursor-pointer"
+                >
+                  <option value="">Select Section</option>
+                  {STUDENT_SECTION_OPTIONS.map((sec) => (
+                    <option key={sec} value={sec}>Section {sec}</option>
+                  ))}
+                  {editSection && !STUDENT_SECTION_OPTIONS.includes(editSection as any) && (
+                    <option value={editSection}>Section {editSection}</option>
+                  )}
+                </select>
+                {editRollNo.trim() && (
+                  <span className="text-[11px] text-purple-600 dark:text-purple-400 font-mono block">
+                    Roll will save as: <strong>{formatRollWithSection(editRollNo.trim(), editSection)}</strong>
+                  </span>
+                )}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">Registration ID</label>
+                <label className="text-xs font-semibold text-[var(--ink)] block">Registration / Student ID</label>
                 <input
                   type="text"
                   required
@@ -1367,7 +1486,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
             <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
               <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-500" /> Batch Generate Accounts (Sec A / B)
+                <Sparkles className="w-4 h-4 text-purple-500" /> Batch Generate Accounts
               </h3>
               <button
                 type="button"
@@ -1379,7 +1498,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
             </div>
 
             <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-              Create roll numbers and credentials for a section (A or B) under a class without separating classes. Rolls will be formatted as e.g. <strong className="text-[var(--ink)]">1A, 2A, 3A...</strong> or <strong className="text-[var(--ink)]">1B, 2B, 3B...</strong>
+              Create roll numbers and credentials for a class section. Rolls will be formatted as e.g. <strong className="text-[var(--ink)]">1A, 2A, 3A...</strong> or <strong className="text-[var(--ink)]">1, 2, 3...</strong> if no section is chosen.
             </p>
 
             <form onSubmit={handleBatchSubmit} className="space-y-3.5">
@@ -1405,30 +1524,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <label className="text-xs font-semibold text-[var(--ink)] block">
                   Choose Section (under Class)
                 </label>
-                <div className="grid grid-cols-2 gap-2 bg-[var(--surface-higher)] border border-[var(--border)] p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setBatchSection('A')}
-                    className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                      batchSection === 'A'
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    Section A
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBatchSection('B')}
-                    className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                      batchSection === 'B'
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    Section B
-                  </button>
-                </div>
+                <select
+                  value={batchSection}
+                  onChange={(e) => setBatchSection(e.target.value)}
+                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none cursor-pointer"
+                >
+                  <option value="">Select Section (No Suffix)</option>
+                  {STUDENT_SECTION_OPTIONS.map((sec) => (
+                    <option key={sec} value={sec}>Section {sec}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-1 xs:grid-cols-2 gap-3">

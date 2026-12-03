@@ -6,7 +6,7 @@ import {
   getCachedLockoutUntil,
   setCachedLockoutUntil,
 } from '../lib/deviceFingerprint';
-import { formatRollWithSection } from './StudentIdPassModal';
+import { formatRollWithSection, STUDENT_SECTION_OPTIONS } from './StudentIdPassModal';
 import {
   X,
   User,
@@ -33,6 +33,7 @@ interface StudentAuthModalProps {
   onLoginSuccess: (student: StudentUser) => void;
   onRegisterSuccess?: (student: StudentUser) => void;
   onLogout?: () => void;
+  onOpenProfile?: () => void;
   initialMode?: 'login' | 'register';
   defaultClassId?: string;
 }
@@ -45,6 +46,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
   onLoginSuccess,
   onRegisterSuccess,
   onLogout,
+  onOpenProfile,
   initialMode = 'login',
   defaultClassId,
 }) => {
@@ -53,7 +55,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
   // Form Fields
   const [studentId, setStudentId] = useState<string>('');
   const [rollNo, setRollNo] = useState<string>('');
-  const [section, setSection] = useState<'A' | 'B'>('A');
+  const [section, setSection] = useState<string>('');
   const [name, setName] = useState<string>('');
   const [classId, setClassId] = useState<string>(() => {
     if (defaultClassId && classes.some(c => c.id === defaultClassId)) {
@@ -65,6 +67,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState<string>('');
 
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -209,6 +212,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
       const res = await registerStudent({
         studentId: effectiveStudentId,
         rollNo: effectiveRollNo,
+        section,
         name: name.trim(),
         classId,
         password: password.trim(),
@@ -289,6 +293,19 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
             </div>
 
             <div className="flex flex-col-reverse xs:flex-row gap-2.5 pt-2">
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenProfile();
+                  }}
+                  className="btn py-2.5 px-3 justify-center border border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-[var(--ink)] rounded-xl text-xs font-semibold"
+                >
+                  <User className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>My Profile</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
@@ -483,10 +500,13 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                         value={rollNo}
                         onChange={(e) => {
                           const val = e.target.value;
+                          const prevAuto = rollNo.trim()
+                            ? `STD-${formatRollWithSection(rollNo.trim(), section)}`
+                            : '';
                           setRollNo(val);
-                          const base = val.replace(/[a-zA-Z]+$/, '');
-                          if (!studentId || studentId.startsWith('STD-')) {
-                            setStudentId(base ? `STD-${base}${section}` : '');
+                          if (!studentId.trim() || studentId.trim() === prevAuto) {
+                            const nextRoll = formatRollWithSection(val.trim(), section);
+                            setStudentId(nextRoll ? `STD-${nextRoll}` : '');
                           }
                         }}
                         placeholder="e.g. 1 or 15"
@@ -535,52 +555,38 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                   </select>
                 </div>
 
-                {/* Section Selection under Class */}
+                {/* Section Selection Dropdown under Class */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
                     <label className="block text-xs font-semibold text-[var(--ink-muted)]">
-                      Section (under Class) <span className="text-amber-500">*</span>
+                      Section (under Class)
                     </label>
                     <span className="text-[10px] font-mono text-purple-400 font-semibold">
                       Will save as: Roll #{formatRollWithSection(rollNo || '1', section)}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSection('A');
-                        const base = (rollNo || '1').replace(/[a-zA-Z]+$/, '');
-                        if (!studentId || studentId.startsWith('STD-')) {
-                          setStudentId(`STD-${base}A`);
-                        }
-                      }}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                        section === 'A'
-                          ? 'border-purple-500 bg-purple-500/15 text-purple-400 shadow-2xs'
-                          : 'border-[var(--border)] bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      <span>Section A</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSection('B');
-                        const base = (rollNo || '1').replace(/[a-zA-Z]+$/, '');
-                        if (!studentId || studentId.startsWith('STD-')) {
-                          setStudentId(`STD-${base}B`);
-                        }
-                      }}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                        section === 'B'
-                          ? 'border-purple-500 bg-purple-500/15 text-purple-400 shadow-2xs'
-                          : 'border-[var(--border)] bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      <span>Section B</span>
-                    </button>
-                  </div>
+                  <select
+                    value={section}
+                    onChange={(e) => {
+                      const nextSec = e.target.value;
+                      const prevAuto = rollNo.trim()
+                        ? `STD-${formatRollWithSection(rollNo.trim(), section)}`
+                        : '';
+                      setSection(nextSec);
+                      if (!studentId.trim() || studentId.trim() === prevAuto) {
+                        const nextRoll = formatRollWithSection(rollNo.trim() || '1', nextSec);
+                        setStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                      }
+                    }}
+                    className="w-full px-3 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-[var(--accent)] text-xs font-sans text-[var(--ink)] outline-none transition cursor-pointer rounded-xl"
+                  >
+                    <option value="" className="bg-[var(--surface)] text-[var(--ink)]">Select Section</option>
+                    {STUDENT_SECTION_OPTIONS.map((sec) => (
+                      <option key={sec} value={sec} className="bg-[var(--surface)] text-[var(--ink)]">
+                        Section {sec}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -596,8 +602,17 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="New password"
-                        className="w-full input-with-left-icon !pl-11 pr-3.5 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-[var(--accent)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 outline-none transition rounded-xl"
+                        className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-10 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-[var(--accent)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 outline-none transition rounded-xl"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer p-1.5 rounded-lg"
+                        title={showPassword ? 'Hide password' : 'View password'}
+                        aria-label={showPassword ? 'Hide password' : 'View password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
 
@@ -608,13 +623,22 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                     <div className="relative">
                       <Lock className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
-                        type={showPassword ? 'text' : 'password'}
+                        type={showConfirmPassword ? 'text' : 'password'}
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repeat password"
-                        className="w-full input-with-left-icon !pl-11 pr-3.5 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-[var(--accent)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 outline-none transition rounded-xl"
+                        className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-10 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-[var(--accent)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 outline-none transition rounded-xl"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword((prev) => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer p-1.5 rounded-lg"
+                        title={showConfirmPassword ? 'Hide confirm password' : 'View confirm password'}
+                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'View confirm password'}
+                      >
+                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
                 </div>

@@ -20,7 +20,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { ClassItem, StudentUser, SubjectCategory } from '../types';
-import { formatRollWithSection, detectSectionFromRoll } from './StudentIdPassModal';
+import { formatRollWithSection, resolveStudentSection, compareStudentsByRollNo, STUDENT_SECTION_OPTIONS } from './StudentIdPassModal';
 import {
   Tag,
   KeyRound,
@@ -97,7 +97,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   // Add new student form
   const [newStudentName, setNewStudentName] = useState('');
   const [newStudentRoll, setNewStudentRoll] = useState('');
-  const [newStudentSection, setNewStudentSection] = useState<'A' | 'B'>('A');
+  const [newStudentSection, setNewStudentSection] = useState<string>('');
   const [newStudentId, setNewStudentId] = useState('');
   const [newStudentClassId, setNewStudentClassId] = useState('');
   const [newStudentPassword, setNewStudentPassword] = useState('');
@@ -106,9 +106,10 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   const [editingStudent, setEditingStudent] = useState<StudentUser | null>(null);
   const [editStudentName, setEditStudentName] = useState('');
   const [editStudentRoll, setEditStudentRoll] = useState('');
-  const [editStudentSection, setEditStudentSection] = useState<'A' | 'B'>('A');
+  const [editStudentSection, setEditStudentSection] = useState<string>('');
   const [editStudentIdVal, setEditStudentIdVal] = useState('');
   const [editStudentClassId, setEditStudentClassId] = useState('');
+  const [editStudentPasswordVal, setEditStudentPasswordVal] = useState('');
 
   // Reset student password modal/inline
   const [resetPwdStudent, setResetPwdStudent] = useState<StudentUser | null>(null);
@@ -440,10 +441,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
     try {
       setIsSubmitting(true);
       setError(null);
-      const effectiveRoll = formatRollWithSection(newStudentRoll.trim() || '1', newStudentSection);
+      const effectiveRoll = newStudentRoll.trim()
+        ? formatRollWithSection(newStudentRoll.trim(), newStudentSection)
+        : '';
       await registerStudent({
         name: newStudentName.trim(),
         rollNo: effectiveRoll,
+        section: newStudentSection,
         studentId: newStudentId.trim(),
         classId: newStudentClassId || (classes[0]?.id || 'grade-10'),
         password: newStudentPassword.trim(),
@@ -454,7 +458,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
       setNewStudentId('');
       setNewStudentPassword('');
       setIsAddingStudent(false);
-      setSuccessNotice(`Added student "${newStudentName.trim()}" (Roll #${effectiveRoll}) with login credentials.`);
+      setSuccessNotice(`Added student "${newStudentName.trim()}" (${newStudentId.trim()}) with login credentials.`);
       setTimeout(() => setSuccessNotice(null), 3000);
     } catch (err: any) {
       setError(err.message || 'Failed to add student');
@@ -470,26 +474,36 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
       setError('Student name is required');
       return;
     }
-
-    const formattedRoll = formatRollWithSection(editStudentRoll.trim() || '1', editStudentSection);
-    let finalStudentId = editStudentIdVal.trim();
-    if (!finalStudentId || finalStudentId.startsWith('STD-') || finalStudentId.startsWith('STU-')) {
-      finalStudentId = `STD-${formattedRoll}`;
+    if (!editStudentIdVal.trim()) {
+      setError('Student ID is required');
+      return;
     }
+
+    const formattedRoll = editStudentRoll.trim()
+      ? formatRollWithSection(editStudentRoll.trim(), editStudentSection)
+      : '';
+    const finalStudentId = editStudentIdVal.trim();
 
     try {
       setIsSubmitting(true);
       setError(null);
-      await updateStudent(editingStudent.id, {
+      const res = await updateStudent(editingStudent.id, {
         name: editStudentName.trim(),
         studentId: finalStudentId,
         rollNo: formattedRoll,
         section: editStudentSection,
         classId: editStudentClassId,
+        password: editStudentPasswordVal.trim() || undefined,
       });
+      if (res?.student) {
+        setStudents((prev) =>
+          prev.map((s) => (s.id === editingStudent.id ? { ...s, ...res.student } : s))
+        );
+      }
       await loadStudents();
       setEditingStudent(null);
-      setSuccessNotice(`Student account updated (Roll #${formattedRoll}).`);
+      setEditStudentPasswordVal('');
+      setSuccessNotice(`Student "${editStudentName.trim()}" (${finalStudentId}) updated.`);
       setTimeout(() => setSuccessNotice(null), 3000);
     } catch (err: any) {
       setError(err.message || 'Failed to update student');
@@ -498,13 +512,18 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
     }
   };
 
-  const handleQuickSwitchSection = async (stu: StudentUser, newSec: 'A' | 'B') => {
-    const curSec = detectSectionFromRoll(stu.rollNo) || stu.section || 'A';
-    if (curSec === newSec) return;
-    const numPart = (stu.rollNo || '1').replace(/[a-zA-Z]+$/, '').trim() || '1';
-    const formattedRoll = `${numPart}${newSec}`;
+  const handleQuickSwitchSection = async (stu: StudentUser, newSec: string) => {
+    const curSec = resolveStudentSection(stu);
+    const cleanNew = (newSec || '').trim().toUpperCase();
+    if (curSec === cleanNew) return;
+
+    const oldRoll = (stu.rollNo || '').trim();
+    const numPart = oldRoll
+      ? (/^\d+[a-zA-Z]+$/.test(oldRoll) ? oldRoll.replace(/[a-zA-Z]+$/, '').trim() : oldRoll)
+      : '1';
+    const formattedRoll = cleanNew ? `${numPart}${cleanNew}` : numPart;
     let newStudentId = stu.studentId;
-    if (newStudentId.startsWith('STD-')) {
+    if (oldRoll && newStudentId.toUpperCase() === `STD-${oldRoll}`.toUpperCase()) {
       newStudentId = `STD-${formattedRoll}`;
     }
 
@@ -512,21 +531,30 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
     setStudents((prev) =>
       prev.map((s) =>
         s.id === stu.id
-          ? { ...s, rollNo: formattedRoll, section: newSec, studentId: newStudentId }
+          ? { ...s, rollNo: formattedRoll, section: cleanNew, studentId: newStudentId }
           : s
       )
     );
-    setSuccessNotice(`Moved ${stu.name} to Section ${newSec} (Roll #${formattedRoll}).`);
+    setSuccessNotice(
+      cleanNew
+        ? `Moved ${stu.name} to Section ${cleanNew} (Roll #${formattedRoll}).`
+        : `Cleared section for ${stu.name} (Roll #${formattedRoll}).`
+    );
     setTimeout(() => setSuccessNotice(null), 3000);
 
     try {
-      await updateStudent(stu.id, {
-        section: newSec,
+      const res = await updateStudent(stu.id, {
+        section: cleanNew,
         rollNo: formattedRoll,
         studentId: newStudentId,
         name: stu.name,
         classId: stu.classId,
       });
+      if (res?.student) {
+        setStudents((prev) =>
+          prev.map((s) => (s.id === stu.id ? { ...s, ...res.student } : s))
+        );
+      }
       loadStudents();
     } catch (err: any) {
       console.error('Error switching section:', err);
@@ -585,19 +613,44 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
     );
   });
 
-  const filteredStudents = students.filter((s) => {
-    if (studentFilterClass !== 'all' && s.classId !== studentFilterClass) return false;
-    if (studentSearch.trim()) {
-      const q = studentSearch.toLowerCase().trim();
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.studentId.toLowerCase().includes(q) ||
-        (s.password && s.password.toLowerCase().includes(q)) ||
-        (s.rollNo && s.rollNo.toLowerCase().includes(q))
-      );
+  const filteredStudents = students
+    .filter((s) => {
+      if (studentFilterClass !== 'all' && s.classId !== studentFilterClass) return false;
+      if (studentSearch.trim()) {
+        const q = studentSearch.toLowerCase().trim();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.studentId.toLowerCase().includes(q) ||
+          (s.password && s.password.toLowerCase().includes(q)) ||
+          (s.rollNo && s.rollNo.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    })
+    .sort(compareStudentsByRollNo);
+
+  const allStudentPasswordsRevealed =
+    filteredStudents.length > 0 && filteredStudents.every((s) => !!visiblePasswords[`stu-${s.id}`]);
+
+  const toggleAllStudentPasswords = () => {
+    if (allStudentPasswordsRevealed) {
+      setVisiblePasswords((prev) => {
+        const next = { ...prev };
+        Object.keys(next).forEach((k) => {
+          if (k.startsWith('stu-')) delete next[k];
+        });
+        return next;
+      });
+    } else {
+      setVisiblePasswords((prev) => {
+        const next = { ...prev };
+        students.forEach((s) => {
+          next[`stu-${s.id}`] = true;
+        });
+        return next;
+      });
     }
-    return true;
-  });
+  };
 
   const getClassName = (cid: string) => {
     const found = classes.find((c) => c.id === cid);
@@ -1403,15 +1456,32 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                 </select>
               </div>
 
-              {/* Add Student Button */}
-              <button
-                type="button"
-                onClick={() => setIsAddingStudent(!isAddingStudent)}
-                className="btn btn-primary text-xs px-3.5 py-1.5 flex items-center justify-center gap-1.5 font-bold cursor-pointer shrink-0"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>{isAddingStudent ? 'Close Form' : '+ Add Student'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleAllStudentPasswords}
+                  disabled={filteredStudents.length === 0}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40 ${
+                    allStudentPasswordsRevealed
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink)] hover:border-blue-500/40'
+                  }`}
+                  title={allStudentPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
+                >
+                  {allStudentPasswordsRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  <span>{allStudentPasswordsRevealed ? 'Hide All Passwords' : 'Reveal All Passwords'}</span>
+                </button>
+
+                {/* Add Student Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsAddingStudent(!isAddingStudent)}
+                  className="btn btn-primary text-xs px-3.5 py-1.5 flex items-center justify-center gap-1.5 font-bold cursor-pointer shrink-0"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{isAddingStudent ? 'Close Form' : '+ Add Student'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Collapsible Add Student Account Card */}
@@ -1427,7 +1497,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
                   <div>
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">
                       Student Full Name *
@@ -1464,30 +1534,26 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">
                       Section (under Class)
                     </label>
-                    <div className="grid grid-cols-2 gap-1 bg-[var(--surface)] border border-[var(--border)] p-0.5 rounded-lg">
-                      <button
-                        type="button"
-                        onClick={() => setNewStudentSection('A')}
-                        className={`py-1 text-xs font-bold rounded transition cursor-pointer ${
-                          newStudentSection === 'A'
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        Sec A
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewStudentSection('B')}
-                        className={`py-1 text-xs font-bold rounded transition cursor-pointer ${
-                          newStudentSection === 'B'
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        Sec B
-                      </button>
-                    </div>
+                    <select
+                      value={newStudentSection}
+                      onChange={(e) => {
+                        const nextSec = e.target.value;
+                        const prevAuto = newStudentRoll.trim()
+                          ? `STD-${formatRollWithSection(newStudentRoll.trim(), newStudentSection)}`
+                          : '';
+                        setNewStudentSection(nextSec);
+                        if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                          const nextRoll = formatRollWithSection(newStudentRoll.trim() || '1', nextSec);
+                          setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                        }
+                      }}
+                      className="input text-xs w-full py-1.5 cursor-pointer"
+                    >
+                      <option value="">Select Section</option>
+                      {STUDENT_SECTION_OPTIONS.map((sec) => (
+                        <option key={sec} value={sec}>Section {sec}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -1505,10 +1571,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       value={newStudentRoll}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const prevAuto = newStudentRoll.trim()
+                          ? `STD-${formatRollWithSection(newStudentRoll.trim(), newStudentSection)}`
+                          : '';
                         setNewStudentRoll(val);
-                        const base = val.replace(/[a-zA-Z]+$/, '');
-                        if (!newStudentId || newStudentId.startsWith('STU-')) {
-                          setNewStudentId(base ? `STU-${base}${newStudentSection}` : '');
+                        if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                          const nextRoll = formatRollWithSection(val.trim(), newStudentSection);
+                          setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                         }
                       }}
                       className="input text-xs w-full py-1.5"
@@ -1618,15 +1687,35 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     <span>Edit Profile: {editingStudent.name}</span>
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Name</label>
+                    <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Name *</label>
                     <input
                       type="text"
                       value={editStudentName}
                       onChange={(e) => setEditStudentName(e.target.value)}
                       className="input text-xs w-full py-1 font-semibold"
                       required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Student ID *</label>
+                    <input
+                      type="text"
+                      value={editStudentIdVal}
+                      onChange={(e) => setEditStudentIdVal(e.target.value)}
+                      className="input text-xs w-full py-1 font-mono font-bold text-blue-600 dark:text-blue-400"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Password</label>
+                    <input
+                      type="text"
+                      value={editStudentPasswordVal}
+                      onChange={(e) => setEditStudentPasswordVal(e.target.value)}
+                      placeholder="Leave or type new password"
+                      className="input text-xs w-full py-1 font-mono"
                     />
                   </div>
                   <div>
@@ -1641,10 +1730,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       value={editStudentRoll}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const prevAuto = editStudentRoll.trim()
+                          ? `STD-${formatRollWithSection(editStudentRoll.trim(), editStudentSection)}`
+                          : '';
                         setEditStudentRoll(val);
-                        const base = val.replace(/[a-zA-Z]+$/, '');
-                        if (!editStudentIdVal || editStudentIdVal.startsWith('STD-')) {
-                          setEditStudentIdVal(base ? `STD-${base}${editStudentSection}` : '');
+                        if (!editStudentIdVal.trim() || editStudentIdVal.trim() === prevAuto) {
+                          const nextRoll = formatRollWithSection(val.trim(), editStudentSection);
+                          setEditStudentIdVal(nextRoll ? `STD-${nextRoll}` : '');
                         }
                       }}
                       className="input text-xs w-full py-1 font-mono"
@@ -1652,42 +1744,29 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Section</label>
-                    <div className="grid grid-cols-2 gap-1 bg-[var(--surface)] border border-[var(--border)] p-0.5 rounded-lg">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditStudentSection('A');
-                          const base = (editStudentRoll || '1').replace(/[a-zA-Z]+$/, '');
-                          if (!editStudentIdVal || editStudentIdVal.startsWith('STD-')) {
-                            setEditStudentIdVal(`STD-${base}A`);
-                          }
-                        }}
-                        className={`py-1 text-[11px] font-bold rounded-md transition cursor-pointer ${
-                          editStudentSection === 'A'
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        Sec A
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditStudentSection('B');
-                          const base = (editStudentRoll || '1').replace(/[a-zA-Z]+$/, '');
-                          if (!editStudentIdVal || editStudentIdVal.startsWith('STD-')) {
-                            setEditStudentIdVal(`STD-${base}B`);
-                          }
-                        }}
-                        className={`py-1 text-[11px] font-bold rounded-md transition cursor-pointer ${
-                          editStudentSection === 'B'
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        Sec B
-                      </button>
-                    </div>
+                    <select
+                      value={editStudentSection}
+                      onChange={(e) => {
+                        const nextSec = e.target.value;
+                        const prevAuto = editStudentRoll.trim()
+                          ? `STD-${formatRollWithSection(editStudentRoll.trim(), editStudentSection)}`
+                          : '';
+                        setEditStudentSection(nextSec);
+                        if (!editStudentIdVal.trim() || editStudentIdVal.trim() === prevAuto) {
+                          const nextRoll = formatRollWithSection(editStudentRoll.trim() || '1', nextSec);
+                          setEditStudentIdVal(nextRoll ? `STD-${nextRoll}` : '');
+                        }
+                      }}
+                      className="input text-xs w-full py-1 cursor-pointer"
+                    >
+                      <option value="">Select Section</option>
+                      {STUDENT_SECTION_OPTIONS.map((sec) => (
+                        <option key={sec} value={sec}>Section {sec}</option>
+                      ))}
+                      {editStudentSection && !STUDENT_SECTION_OPTIONS.includes(editStudentSection as any) && (
+                        <option value={editStudentSection}>Section {editStudentSection}</option>
+                      )}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Class</label>
@@ -1707,7 +1786,10 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                 <div className="flex justify-end gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => setEditingStudent(null)}
+                    onClick={() => {
+                      setEditingStudent(null);
+                      setEditStudentPasswordVal('');
+                    }}
                     className="btn btn-secondary text-xs px-3 py-1 cursor-pointer"
                   >
                     Cancel
@@ -1738,6 +1820,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                 {filteredStudents.map((stu) => {
                   const isPwVisible = !!visiblePasswords[`stu-${stu.id}`];
                   const isConfirmingDelete = confirmDeleteStudentId === stu.id;
+                  const currentSec = resolveStudentSection(stu);
 
                   return (
                     <div
@@ -1762,33 +1845,21 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                                 Roll: {stu.rollNo}
                               </span>
                             )}
-                            {/* Section Quick Switcher (A / B) */}
-                            <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--surface)] border border-[var(--border)] shadow-2xs">
-                              <button
-                                type="button"
-                                onClick={() => handleQuickSwitchSection(stu, 'A')}
-                                className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition cursor-pointer ${
-                                  (detectSectionFromRoll(stu.rollNo) || stu.section || 'A') === 'A'
-                                    ? 'bg-blue-600 text-white shadow-2xs'
-                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                                }`}
-                                title="Switch to Section A"
-                              >
-                                Sec A
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleQuickSwitchSection(stu, 'B')}
-                                className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition cursor-pointer ${
-                                  (detectSectionFromRoll(stu.rollNo) || stu.section || 'A') === 'B'
-                                    ? 'bg-blue-600 text-white shadow-2xs'
-                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                                }`}
-                                title="Switch to Section B"
-                              >
-                                Sec B
-                              </button>
-                            </div>
+                            {/* Section Dropdown */}
+                            <select
+                              value={currentSec}
+                              onChange={(e) => handleQuickSwitchSection(stu, e.target.value)}
+                              className="px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--border)] text-[10px] font-bold text-[var(--ink)] outline-none cursor-pointer"
+                              aria-label={`Section for ${stu.name}`}
+                            >
+                              <option value="">Select Section</option>
+                              {STUDENT_SECTION_OPTIONS.map((sec) => (
+                                <option key={sec} value={sec}>Sec {sec}</option>
+                              ))}
+                              {currentSec && !STUDENT_SECTION_OPTIONS.includes(currentSec as any) && (
+                                <option value={currentSec}>Sec {currentSec}</option>
+                              )}
+                            </select>
                           </div>
                         </div>
                       </div>
@@ -1819,7 +1890,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                         <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs">
                           <span className="text-[10px] text-[var(--ink-muted)] font-semibold uppercase">PWD:</span>
                           <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                            {isPwVisible ? (stu.password || '••••') : '••••••'}
+                            {stu.password ? (isPwVisible ? stu.password : '••••••') : 'Not set'}
                           </span>
                           <button
                             type="button"
@@ -1870,9 +1941,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                             setEditStudentName(stu.name);
                             setEditStudentIdVal(stu.studentId);
                             setEditStudentClassId(stu.classId);
-                            const sec = detectSectionFromRoll(stu.rollNo) || 'A';
+                            setEditStudentPasswordVal(stu.password || '');
+                            const sec = resolveStudentSection(stu);
                             setEditStudentSection(sec);
-                            setEditStudentRoll(stu.rollNo ? stu.rollNo.replace(/[a-zA-Z]+$/, '') : '');
+                            const rawRoll = (stu.rollNo || '').trim();
+                            setEditStudentRoll(rawRoll ? (/^\d+[a-zA-Z]+$/.test(rawRoll) ? rawRoll.replace(/[a-zA-Z]+$/, '') : rawRoll) : '');
                           }}
                           className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-blue-500 hover:bg-blue-500/10 transition cursor-pointer"
                           title="Edit Student Profile"

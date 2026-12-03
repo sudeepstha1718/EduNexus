@@ -848,10 +848,16 @@ async function initDatabase() {
       );
     `);
 
-    // Ensure roll_no and section exist on students table, and draft_answers on quiz_attempts
+    // Ensure roll_no, section, and optional profile columns exist on students table, and draft_answers on quiz_attempts
     await client.query(`
       ALTER TABLE students ADD COLUMN IF NOT EXISTS roll_no TEXT;
       ALTER TABLE students ADD COLUMN IF NOT EXISTS section VARCHAR(10);
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS bio TEXT;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS address TEXT;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS father_name TEXT;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS mother_name TEXT;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS phone TEXT;
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar_url TEXT;
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS draft_answers JSONB;
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS randomization_map JSONB;
@@ -3183,7 +3189,8 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
           ? 's.*'
           : 's.id, s.quiz_id, s.student_name, s.student_roll, s.student_id, s.class_id, s.submitted_at, s.total_score, s.max_score, s.status, s.grade_letter'},
         COALESCE(q.title, s.quiz_title, 'Assessment') as quiz_title, 
-        COALESCE(q.subject, s.quiz_subject, 'General') as quiz_subject
+        COALESCE(q.subject, s.quiz_subject, 'General') as quiz_subject,
+        (SELECT st.section FROM students st WHERE LOWER(st.student_id) = LOWER(s.student_id) LIMIT 1) as student_section
       FROM quiz_submissions s
       LEFT JOIN quizzes q ON s.quiz_id = q.id
       WHERE 1=1
@@ -3203,8 +3210,9 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
     if (authUser.role === 'student') {
       const ownId = String(authUser.studentId || authUser.id || '').trim();
       const altOwnId = ownId.toUpperCase().startsWith('STD-') ? ownId.slice(4).trim() : `STD-${ownId}`;
-      params.push(ownId, altOwnId);
-      query += ` AND (LOWER(TRIM(s.student_id)) IN (LOWER($${params.length - 1}), LOWER($${params.length})))`;
+      const ownDbId = String(authUser.id || '').trim();
+      params.push(ownId, altOwnId, ownDbId);
+      query += ` AND (LOWER(TRIM(COALESCE(s.student_id, ''))) IN (LOWER($${params.length - 2}), LOWER($${params.length - 1}), LOWER($${params.length})))`;
     } else if (studentId) {
       params.push(studentId);
       query += ` AND (LOWER(TRIM(s.student_id)) = LOWER(TRIM($${params.length})) OR LOWER(TRIM(s.id)) = LOWER(TRIM($${params.length})))`;
@@ -3254,6 +3262,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
           quizSubject: r.quiz_subject,
           studentName: r.student_name,
           studentRoll: cleanRoll,
+          studentSection: r.student_section ? String(r.student_section).trim().toUpperCase() : '',
           studentId: r.student_id,
           classId: r.class_id,
           submittedAt: r.submitted_at,
@@ -3299,6 +3308,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
         quizSubject: r.quiz_subject,
         studentName: r.student_name,
         studentRoll: r.student_roll || '-',
+        studentSection: r.student_section ? String(r.student_section).trim().toUpperCase() : '',
         studentId: r.student_id,
         classId: r.class_id,
         submittedAt: r.submitted_at,
@@ -3714,7 +3724,8 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
     let query = `
       SELECT s.*, 
              COALESCE(q.title, s.quiz_title, s.ai_evaluation->>'quizTitle', 'Assessment') as quiz_title, 
-             COALESCE(q.subject, s.quiz_subject, s.ai_evaluation->>'subject', 'General') as quiz_subject
+             COALESCE(q.subject, s.quiz_subject, s.ai_evaluation->>'subject', 'General') as quiz_subject,
+             (SELECT st.section FROM students st WHERE LOWER(st.student_id) = LOWER(s.student_id) LIMIT 1) as student_section
       FROM quiz_submissions s
       LEFT JOIN quizzes q ON s.quiz_id = q.id
       WHERE 1=1
@@ -3737,6 +3748,8 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
     if (section && section !== 'all') {
       const targetSec = String(section).toUpperCase().trim();
       filteredRows = filteredRows.filter(r => {
+        const stuSec = String(r.student_section || '').toUpperCase().trim();
+        if (stuSec) return stuSec === targetSec;
         const roll = (r.student_roll && r.student_roll !== '-' ? r.student_roll : r.student_id || '').toUpperCase().trim();
         return roll.endsWith(targetSec);
       });
@@ -3840,7 +3853,7 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
   }
 });
 
-// Printable Blank Question Paper Only (Teacher Admin Only)
+// Printable Blank Question Paper Only (Teacher Admin Only — matches Individual Print without student name or answers)
 app.get('/api/print/quiz/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
@@ -3850,10 +3863,17 @@ app.get('/api/print/quiz/:id', requireAdmin, async (req, res) => {
     }
 
     const qRow = quizRows[0];
-    const { rows: qItems } = await pool.query(
-      `SELECT * FROM questions WHERE quiz_id = $1 ORDER BY order_index ASC, id ASC`,
-      [id]
-    );
+    const [qItemsRes, classRes] = await Promise.all([
+      pool.query(`SELECT * FROM questions WHERE quiz_id = $1 ORDER BY order_index ASC, id ASC`, [id]),
+      qRow.class_id && qRow.class_id !== 'all'
+        ? pool.query(`SELECT name, section FROM classes WHERE id = $1`, [qRow.class_id])
+        : Promise.resolve({ rows: [] as any[] }),
+    ]);
+
+    let classNameStr = qRow.class_id === 'all' ? 'All Classes' : (qRow.class_id || 'Class');
+    if (classRes.rows.length > 0) {
+      classNameStr = `${classRes.rows[0].name}${classRes.rows[0].section ? ` (${classRes.rows[0].section})` : ''}`;
+    }
 
     const quizObj = {
       id: qRow.id,
@@ -3863,7 +3883,8 @@ app.get('/api/print/quiz/:id', requireAdmin, async (req, res) => {
       subject: qRow.subject,
       timeLimitMinutes: Number(qRow.time_limit_minutes || 0),
       totalPoints: Number(qRow.total_points || 0),
-      questions: qItems.map(item => mapDbQuestion(item, false)),
+      createdAt: qRow.created_at,
+      questions: qItemsRes.rows.map(item => mapDbQuestion(item, false)),
     };
 
     const paperStyle = (req.query.style as any) || 'twocolumn';
@@ -3871,10 +3892,11 @@ app.get('/api/print/quiz/:id', requireAdmin, async (req, res) => {
 
     const html = generatePrintableQuestionsOnlyHtml(quizObj, {
       schoolName: 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+      className: classNameStr,
       paperStyle,
       fontSize,
       autoPrint: true,
-      showTickBoxes: true,
+      showTickBoxes: req.query.tickBoxes === 'true',
       tickBoxStyle: 'square',
       instructions: qRow.description || 'Answer all questions clearly.',
     });
@@ -3891,10 +3913,89 @@ app.get('/api/print/quiz/:id', requireAdmin, async (req, res) => {
 // 8. STUDENT AUTHENTICATION & ACCOUNT APIS
 // ==========================================
 
+function parseStudentRollSortKey(rollNo?: string | null, studentId?: string | null) {
+  const rawRoll = String(rollNo || '').trim();
+  if (rawRoll) {
+    const m = rawRoll.match(/^(\d+)\s*(.*)$/);
+    if (m) {
+      return {
+        hasNum: true,
+        num: parseInt(m[1], 10),
+        suffix: (m[2] || '').trim().toUpperCase(),
+        raw: rawRoll,
+      };
+    }
+    return {
+      hasNum: false,
+      num: Number.MAX_SAFE_INTEGER,
+      suffix: rawRoll.toUpperCase(),
+      raw: rawRoll,
+    };
+  }
+  const rawId = String(studentId || '').trim();
+  return {
+    hasNum: false,
+    num: Number.MAX_SAFE_INTEGER,
+    suffix: rawId.toUpperCase(),
+    raw: rawId,
+  };
+}
+
+function compareStudentRowsByRoll(a: { rollNo?: string; studentId?: string; name?: string }, b: { rollNo?: string; studentId?: string; name?: string }) {
+  const ka = parseStudentRollSortKey(a.rollNo, a.studentId);
+  const kb = parseStudentRollSortKey(b.rollNo, b.studentId);
+  if (ka.hasNum !== kb.hasNum) return ka.hasNum ? -1 : 1;
+  if (ka.num !== kb.num) return ka.num - kb.num;
+  const suffixCmp = ka.suffix.localeCompare(kb.suffix, undefined, { numeric: true, sensitivity: 'base' });
+  if (suffixCmp !== 0) return suffixCmp;
+  const idCmp = String(a.studentId || '').localeCompare(String(b.studentId || ''), undefined, { numeric: true, sensitivity: 'base' });
+  if (idCmp !== 0) return idCmp;
+  return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+}
+
+function mapStudentRowToClient(r: any, includePassword = false) {
+  const secMatch = r.roll_no ? String(r.roll_no).trim().match(/^\d+([A-Za-z])$/) : null;
+  const derivedSec = secMatch ? secMatch[1].toUpperCase() : '';
+  const resolvedSec = (r.section !== null && r.section !== undefined)
+    ? String(r.section).trim().toUpperCase()
+    : derivedSec;
+
+  const base: Record<string, any> = {
+    id: r.id,
+    studentId: r.student_id,
+    rollNo: r.roll_no || '',
+    section: resolvedSec,
+    name: r.name,
+    classId: r.class_id,
+    bio: r.bio || '',
+    address: r.address || '',
+    fatherName: r.father_name || '',
+    motherName: r.mother_name || '',
+    phone: r.phone || '',
+    avatarUrl: r.avatar_url || '',
+    createdAt: r.created_at,
+    lastLogin: r.last_login,
+  };
+  if (includePassword) {
+    base.password = decryptPassword(String(r.password || ''));
+  }
+  return base;
+}
+
+function sanitizeOptionalAvatarUrl(val: unknown): { valid: boolean; value: string } {
+  if (val === undefined || val === null) return { valid: true, value: '' };
+  const str = String(val).trim();
+  if (!str) return { valid: true, value: '' };
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str) && str.length <= 350000) {
+    return { valid: true, value: str };
+  }
+  return { valid: false, value: '' };
+}
+
 // Student Self-Registration (Validates fields + verifies classId + encrypts password + issues token)
 app.post('/api/students/register', async (req, res) => {
   try {
-    const { studentId, rollNo, name, classId, password } = req.body || {};
+    const { studentId, rollNo, name, classId, password, section } = req.body || {};
     if ((!studentId && !rollNo) || !name || !classId || !password) {
       return res.status(400).json({ error: 'Full Name, Roll No / Student ID, Class, and Password are required' });
     }
@@ -3903,6 +4004,15 @@ app.post('/api/students/register', async (req, res) => {
     const cleanStudentId = studentId ? String(studentId).trim().slice(0, 60) : (cleanRollNo ? `STD-${cleanRollNo}` : '');
     const cleanName = String(name).trim().slice(0, 120);
     const cleanPassword = String(password).trim();
+
+    let cleanSection = '';
+    if (section !== undefined) {
+      const s = String(section || '').trim().toUpperCase();
+      cleanSection = s && s !== 'NONE' ? s.slice(0, 10) : '';
+    } else if (cleanRollNo) {
+      const m = cleanRollNo.match(/^\d+([A-Za-z])$/);
+      cleanSection = m ? m[1].toUpperCase() : '';
+    }
 
     if (cleanName.length < 2) {
       return res.status(400).json({ error: 'Student Full Name must be at least 2 characters.' });
@@ -3941,9 +4051,9 @@ app.post('/api/students/register', async (req, res) => {
     const id = `student-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const encryptedPwd = encryptPassword(cleanPassword);
     await pool.query(
-      `INSERT INTO students (id, student_id, roll_no, name, class_id, password, created_at, last_login)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())`,
-      [id, cleanStudentId, cleanRollNo || null, cleanName, classId, encryptedPwd]
+      `INSERT INTO students (id, student_id, roll_no, section, name, class_id, password, created_at, last_login)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+      [id, cleanStudentId, cleanRollNo || null, cleanSection || null, cleanName, classId, encryptedPwd]
     );
     invalidateCachePrefix('live_student_meta');
 
@@ -3962,8 +4072,15 @@ app.post('/api/students/register', async (req, res) => {
         id,
         studentId: cleanStudentId,
         rollNo: cleanRollNo,
+        section: cleanSection,
         name: cleanName,
-        classId
+        classId,
+        bio: '',
+        address: '',
+        fatherName: '',
+        motherName: '',
+        phone: '',
+        avatarUrl: '',
       }
     });
   } catch (err: any) {
@@ -4038,8 +4155,14 @@ app.post('/api/students/login', async (req, res) => {
       });
     }
 
-    const student = rows[0];
-    if (!verifyPassword(cleanPassword, String(student.password || ''))) {
+    const exactIdMatch = rows.find(
+      (r) => String(r.student_id || '').toLowerCase() === cleanInput.toLowerCase()
+    );
+    const student = exactIdMatch
+      ? (verifyPassword(cleanPassword, String(exactIdMatch.password || '')) ? exactIdMatch : null)
+      : rows.find((r) => verifyPassword(cleanPassword, String(r.password || '')));
+
+    if (!student) {
       const failState = await recordLoginFailure(keys, 'student');
       if (failState.locked) {
         return res.status(429).json({
@@ -4074,39 +4197,344 @@ app.post('/api/students/login', async (req, res) => {
     res.json({
       success: true,
       token,
-      student: {
-        id: student.id,
-        studentId: student.student_id,
-        rollNo: student.roll_no || '',
-        name: student.name,
-        classId: student.class_id,
-        createdAt: student.created_at,
-        lastLogin: student.last_login
-      }
+      student: mapStudentRowToClient(student, false),
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Admin: Get all registered students (Teacher Admin Only — decrypts password for exam ID slips)
-app.get('/api/students', requireAdmin, async (req, res) => {
+// Student: Get own profile & activity overview
+app.get('/api/students/me', requireAuth, async (req, res) => {
   try {
-    const { rows } = await pool.query(`SELECT * FROM students ORDER BY created_at DESC`);
-    const students = rows.map(r => {
-      const derivedSec = (r.roll_no ? String(r.roll_no).match(/[a-zA-Z]+$/)?.[0]?.toUpperCase() : '') || 'A';
+    const authUser = (req as any).authUser as AuthTokenPayload;
+    if (!authUser || authUser.role !== 'student') {
+      return res.status(403).json({ error: 'Student authentication required.' });
+    }
+
+    const { rows } = await pool.query(`SELECT * FROM students WHERE id = $1`, [authUser.id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Student profile not found.' });
+    }
+    const stuRow = rows[0];
+    const student = mapStudentRowToClient(stuRow, false);
+
+    const ownId = String(stuRow.student_id || '').trim().toLowerCase();
+    const altOwnId = ownId
+      ? (ownId.startsWith('std-') ? ownId.slice(4).trim() : `std-${ownId}`)
+      : '';
+    const ownDbId = String(stuRow.id || '').trim().toLowerCase();
+    const ownRoll = String(stuRow.roll_no || '').trim().toLowerCase();
+    const ownName = String(stuRow.name || '').trim().toLowerCase();
+    const altRollId = ownRoll
+      ? (ownRoll.startsWith('std-') ? ownRoll : `std-${ownRoll}`)
+      : '';
+
+    const exactStudentIdMatches = Array.from(new Set([ownId, altOwnId, ownDbId].filter(Boolean)));
+    const classRollMatches = Array.from(new Set([ownId, altOwnId, ownDbId, ownRoll, altRollId].filter(Boolean)));
+
+    // Fetch all of this student's test submissions accurately using actual schema columns
+    const { rows: subRows } = await pool.query(
+      `SELECT s.id,
+              s.quiz_id,
+              COALESCE(q.title, s.quiz_title, s.ai_evaluation->>'quizTitle', 'Assessment') AS quiz_title,
+              COALESCE(q.subject, s.quiz_subject, s.ai_evaluation->>'subject', 'General') AS quiz_subject,
+              s.total_score,
+              s.max_score,
+              s.grade_letter,
+              s.ai_evaluation,
+              s.submitted_at
+       FROM quiz_submissions s
+       LEFT JOIN quizzes q ON s.quiz_id = q.id
+       WHERE LOWER(TRIM(COALESCE(s.student_id, ''))) = ANY($1::text[])
+          OR (
+            s.class_id = $2
+            AND $3 != ''
+            AND $5 != ''
+            AND LOWER(TRIM(COALESCE(s.student_name, ''))) = $5
+            AND (
+              LOWER(TRIM(COALESCE(s.student_roll, ''))) = $3
+              OR LOWER(TRIM(COALESCE(s.student_id, ''))) = ANY($4::text[])
+            )
+            AND (
+              COALESCE(TRIM(s.student_id), '') = ''
+              OR LOWER(TRIM(s.student_id)) LIKE 'guest_%'
+              OR LOWER(TRIM(s.student_id)) = ANY($4::text[])
+            )
+          )
+       ORDER BY s.submitted_at DESC`,
+      [exactStudentIdMatches, stuRow.class_id, ownRoll, classRollMatches, ownName]
+    );
+
+    const mappedSubmissions = subRows.map((sr: any) => {
+      let ev: Record<string, any> = {};
+      if (typeof sr.ai_evaluation === 'string') {
+        try {
+          ev = JSON.parse(sr.ai_evaluation || '{}');
+        } catch {
+          ev = {};
+        }
+      } else if (sr.ai_evaluation && typeof sr.ai_evaluation === 'object') {
+        ev = sr.ai_evaluation;
+      }
+
+      const dbTotal = sr.total_score !== null && sr.total_score !== undefined ? Number(sr.total_score) : NaN;
+      const dbMax = sr.max_score !== null && sr.max_score !== undefined ? Number(sr.max_score) : NaN;
+      const evTotal = ev.totalScore !== undefined ? Number(ev.totalScore) : NaN;
+      const evMax = ev.maxScore !== undefined ? Number(ev.maxScore) : NaN;
+
+      const maxScore = Number.isFinite(dbMax) && dbMax > 0
+        ? dbMax
+        : (Number.isFinite(evMax) && evMax > 0 ? evMax : 0);
+      const totalScore = Number.isFinite(dbTotal)
+        ? dbTotal
+        : (Number.isFinite(evTotal) ? evTotal : 0);
+
+      const exactPct = maxScore > 0
+        ? (totalScore / maxScore) * 100
+        : (Number.isFinite(Number(ev.percentage)) ? Number(ev.percentage) : 0);
+      const percentage = Math.round(exactPct);
+      const gradeLetter = sr.grade_letter || ev.gradeLetter || calcGradeLetter(percentage);
+
       return {
-        id: r.id,
-        studentId: r.student_id,
-        rollNo: r.roll_no || '',
-        section: r.section || derivedSec,
-        name: r.name,
-        classId: r.class_id,
-        password: decryptPassword(String(r.password || '')),
-        createdAt: r.created_at,
-        lastLogin: r.last_login
+        id: sr.id,
+        quizId: sr.quiz_id,
+        quizTitle: sr.quiz_title || ev.quizTitle || 'Assessment',
+        subject: sr.quiz_subject || ev.subject || 'General',
+        totalScore,
+        maxScore,
+        percentage,
+        exactPct,
+        gradeLetter,
+        submittedAt: sr.submitted_at,
       };
     });
+
+    const testsCompleted = mappedSubmissions.length;
+    const averagePercentage = testsCompleted > 0
+      ? Math.round(mappedSubmissions.reduce((acc, s) => acc + s.exactPct, 0) / testsCompleted)
+      : 0;
+    const totalMarksEarned = mappedSubmissions.reduce((acc, s) => acc + s.totalScore, 0);
+    const gradeOrder = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'F'];
+    const bestGrade = testsCompleted > 0
+      ? mappedSubmissions.reduce((best, s) => {
+          const bi = gradeOrder.indexOf(best);
+          const ci = gradeOrder.indexOf(s.gradeLetter);
+          if (bi === -1) return s.gradeLetter;
+          if (ci === -1) return best;
+          return ci < bi ? s.gradeLetter : best;
+        }, mappedSubmissions[0].gradeLetter)
+      : '—';
+
+    res.json({
+      student,
+      stats: {
+        testsCompleted,
+        averagePercentage,
+        bestGrade,
+        totalMarksEarned,
+      },
+      recentSubmissions: mappedSubmissions.slice(0, 36).map(({ exactPct: _exactPct, ...rest }) => rest),
+    });
+  } catch (err: any) {
+    console.error('GET /api/students/me error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Student: Update own account profile (name, username/studentId, password, and optional bio/address/parents/phone/avatar)
+app.put('/api/students/me/profile', requireAuth, async (req, res) => {
+  const authUser = (req as any).authUser as AuthTokenPayload;
+  if (!authUser || authUser.role !== 'student') {
+    return res.status(403).json({ error: 'Student authentication required.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    const {
+      name,
+      studentId,
+      bio,
+      address,
+      fatherName,
+      motherName,
+      phone,
+      avatarUrl,
+      currentPassword,
+      newPassword,
+    } = req.body || {};
+
+    await client.query('BEGIN');
+
+    const { rows: curRows } = await client.query(`SELECT * FROM students WHERE id = $1`, [authUser.id]);
+    if (curRows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Student account not found.' });
+    }
+    const cur = curRows[0];
+
+    const cleanName = name !== undefined ? String(name).trim().slice(0, 120) : String(cur.name || '').trim();
+    if (cleanName.length < 2) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Full Name must be at least 2 characters.' });
+    }
+
+    const cleanStudentId = studentId !== undefined ? String(studentId).trim().slice(0, 60) : String(cur.student_id || '').trim();
+    if (cleanStudentId.length < 2) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Username / Student ID must be at least 2 characters.' });
+    }
+
+    if (cleanStudentId.toLowerCase() === cleanName.toLowerCase()) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Username / Student ID and Full Name must be different.' });
+    }
+
+    if (cur.roll_no && String(cur.roll_no).trim().toLowerCase() === cleanName.toLowerCase()) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Roll No and Full Name must be different.' });
+    }
+
+    // Check username / student_id uniqueness across other students
+    const { rows: dupIdRows } = await client.query(
+      `SELECT id FROM students WHERE LOWER(student_id) = LOWER($1) AND id != $2 LIMIT 1`,
+      [cleanStudentId, cur.id]
+    );
+    if (dupIdRows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Username / Student ID "${cleanStudentId}" is already taken. Please choose another one.`
+      });
+    }
+
+    const cleanBio = bio !== undefined ? String(bio || '').trim().slice(0, 300) : (cur.bio || '');
+    const cleanAddress = address !== undefined ? String(address || '').trim().slice(0, 200) : (cur.address || '');
+    const cleanFather = fatherName !== undefined ? String(fatherName || '').trim().slice(0, 120) : (cur.father_name || '');
+    const cleanMother = motherName !== undefined ? String(motherName || '').trim().slice(0, 120) : (cur.mother_name || '');
+    const cleanPhone = phone !== undefined ? String(phone || '').trim().slice(0, 30) : (cur.phone || '');
+
+    let cleanAvatar = cur.avatar_url || '';
+    if (avatarUrl !== undefined) {
+      const parsedAvatar = sanitizeOptionalAvatarUrl(avatarUrl);
+      if (!parsedAvatar.valid) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid profile image format. Please choose a JPG, PNG, or WebP photo under 250KB.' });
+      }
+      cleanAvatar = parsedAvatar.value;
+    }
+
+    // Handle optional password change with currentPassword verification
+    let updatedEncryptedPassword = cur.password;
+    let passwordChanged = false;
+    if (newPassword !== undefined && String(newPassword).trim() !== '') {
+      const cleanNewPwd = String(newPassword).trim();
+      const cleanCurPwd = String(currentPassword || '').trim();
+      if (!cleanCurPwd) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Please enter your current password to set a new password.' });
+      }
+      if (!verifyPassword(cleanCurPwd, String(cur.password || ''))) {
+        await client.query('ROLLBACK');
+        return res.status(401).json({ error: 'Current password is incorrect.' });
+      }
+      if (cleanNewPwd.length < 3 || cleanNewPwd.length > 100) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'New password must be between 3 and 100 characters.' });
+      }
+      updatedEncryptedPassword = encryptPassword(cleanNewPwd);
+      passwordChanged = true;
+    }
+
+    const { rows: updatedRows } = await client.query(
+      `UPDATE students
+       SET student_id = $1,
+           name = $2,
+           bio = $3,
+           address = $4,
+           father_name = $5,
+           mother_name = $6,
+           phone = $7,
+           avatar_url = $8,
+           password = $9
+       WHERE id = $10
+       RETURNING *`,
+      [
+        cleanStudentId,
+        cleanName,
+        cleanBio || null,
+        cleanAddress || null,
+        cleanFather || null,
+        cleanMother || null,
+        cleanPhone || null,
+        cleanAvatar || null,
+        updatedEncryptedPassword,
+        cur.id,
+      ]
+    );
+
+    // Keep submissions and attempts synchronized if username / studentId or name changed
+    const oldStudentId = String(cur.student_id || '');
+    if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() || cleanName !== cur.name) {
+      await client.query(
+        `UPDATE quiz_submissions
+         SET student_id = $1, student_name = $2
+         WHERE LOWER(student_id) = LOWER($3)`,
+        [cleanStudentId, cleanName, oldStudentId]
+      );
+
+      if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase()) {
+        await client.query(
+          `UPDATE quiz_attempts qa
+           SET student_id = $1, student_name = $2
+           WHERE LOWER(qa.student_id) = LOWER($3)
+             AND NOT EXISTS (
+               SELECT 1 FROM quiz_attempts qa2
+               WHERE qa2.quiz_id = qa.quiz_id AND LOWER(qa2.student_id) = LOWER($1)
+             )`,
+          [cleanStudentId, cleanName, oldStudentId]
+        );
+      } else {
+        await client.query(
+          `UPDATE quiz_attempts SET student_name = $1 WHERE LOWER(student_id) = LOWER($2)`,
+          [cleanName, oldStudentId]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+    invalidateCachePrefix('live_student_meta');
+    invalidateCachePrefix('live_attempts');
+
+    const updatedStudent = mapStudentRowToClient(updatedRows[0], false);
+    const freshToken = signAuthToken({
+      role: 'student',
+      id: updatedStudent.id,
+      studentId: updatedStudent.studentId,
+      classId: updatedStudent.classId,
+      name: updatedStudent.name,
+    });
+
+    res.json({
+      success: true,
+      passwordChanged,
+      token: freshToken,
+      student: updatedStudent,
+    });
+  } catch (err: any) {
+    try { await client.query('ROLLBACK'); } catch {}
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Admin: Get all registered students (Teacher Admin Only — sorted by Roll No, decrypts password for exam ID slips)
+app.get('/api/students', requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`SELECT * FROM students ORDER BY created_at ASC`);
+    const students = rows
+      .map((r) => mapStudentRowToClient(r, true))
+      .sort((a: any, b: any) => compareStudentRowsByRoll(a, b));
     res.json(students);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -4115,59 +4543,173 @@ app.get('/api/students', requireAdmin, async (req, res) => {
 
 // Admin: Update Student Info (ID, Roll No, Name, Class, Password, Section)
 app.put('/api/students/:id', requireAdmin, async (req, res) => {
+  const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { studentId, rollNo, name, classId, password, section } = req.body;
+    const { studentId, rollNo, name, classId, password, section } = req.body || {};
 
-    const { rows: curRows } = await pool.query(`SELECT * FROM students WHERE id = $1`, [id]);
+    await client.query('BEGIN');
+
+    const { rows: curRows } = await client.query(`SELECT * FROM students WHERE id = $1`, [id]);
     if (curRows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Student not found' });
     }
     const cur = curRows[0];
 
-    const cleanName = name !== undefined && String(name).trim() ? String(name).trim() : cur.name;
-    let cleanRollNo = rollNo !== undefined ? String(rollNo).trim() : (cur.roll_no || '');
+    const cleanName = name !== undefined && String(name).trim()
+      ? String(name).trim().slice(0, 120)
+      : cur.name;
 
-    // If section ('A' | 'B') is specified, ensure roll ends with section
-    let cleanSection = section && (section === 'A' || section === 'B') ? section : (cur.section || '');
-    if (cleanSection) {
-      const numPart = cleanRollNo.replace(/[a-zA-Z]+$/, '').trim() || '1';
-      cleanRollNo = `${numPart}${cleanSection}`;
+    if (cleanName.length < 2) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Student Full Name must be at least 2 characters.' });
+    }
+
+    const cleanClassId = classId !== undefined && String(classId).trim()
+      ? String(classId).trim()
+      : cur.class_id;
+
+    if (classId !== undefined) {
+      const { rows: clsRows } = await client.query(`SELECT id FROM classes WHERE id = $1`, [cleanClassId]);
+      if (clsRows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Selected class does not exist.' });
+      }
+    }
+
+    let cleanSection = '';
+    if (section !== undefined) {
+      const rawSec = String(section || '').trim().toUpperCase();
+      cleanSection = rawSec && rawSec !== 'NONE' ? rawSec.slice(0, 10) : '';
+    } else if (rollNo !== undefined) {
+      const m = String(rollNo || '').trim().match(/^\d+([A-Za-z])$/);
+      cleanSection = m ? m[1].toUpperCase() : '';
     } else {
-      const extracted = cleanRollNo.match(/[a-zA-Z]+$/)?.[0]?.toUpperCase();
-      cleanSection = extracted || 'A';
+      cleanSection = cur.section ? String(cur.section).trim().toUpperCase() : '';
     }
 
-    let cleanStudentId = studentId !== undefined && String(studentId).trim() ? String(studentId).trim() : cur.student_id;
-    // If student ID follows standard STD- format, update it to match new roll
-    if (cleanStudentId.startsWith('STD-') && cleanRollNo) {
-      cleanStudentId = `STD-${cleanRollNo}`;
+    let cleanRollNo = rollNo !== undefined
+      ? String(rollNo).trim().slice(0, 40)
+      : (cur.roll_no ? String(cur.roll_no).trim() : '');
+
+    if (cleanRollNo) {
+      const basePart = /^\d+[A-Za-z]+$/.test(cleanRollNo)
+        ? cleanRollNo.replace(/[A-Za-z]+$/, '').trim()
+        : cleanRollNo;
+      if (cleanSection) {
+        cleanRollNo = `${basePart}${cleanSection}`;
+      } else if (section !== undefined) {
+        cleanRollNo = basePart;
+      }
     }
+
+    // Preserve explicit Student ID verbatim without overriding STD-* prefixes
+    const cleanStudentId = studentId !== undefined && String(studentId).trim()
+      ? String(studentId).trim().slice(0, 60)
+      : cur.student_id;
 
     if (cleanStudentId.toLowerCase() === cleanName.toLowerCase()) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Student ID and Student Name must be different' });
     }
 
-    const cleanClassId = classId !== undefined ? classId : cur.class_id;
+    if (cleanRollNo && cleanRollNo.toLowerCase() === cleanName.toLowerCase()) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Roll No and Student Name must be different' });
+    }
 
-    if (password && String(password).trim()) {
-      const encryptedPwd = encryptPassword(String(password).trim());
-      await pool.query(
+    // Check duplicate Student ID across other students
+    const { rows: dupIdRows } = await client.query(
+      `SELECT id, name FROM students WHERE LOWER(student_id) = LOWER($1) AND id != $2 LIMIT 1`,
+      [cleanStudentId, id]
+    );
+    if (dupIdRows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Student ID "${cleanStudentId}" is already assigned to "${dupIdRows[0].name}". Please use a unique Student ID.`
+      });
+    }
+
+    // Check duplicate Roll No in the same class across other students
+    if (cleanRollNo) {
+      const { rows: dupRollRows } = await client.query(
+        `SELECT id, name FROM students
+         WHERE class_id = $1 AND roll_no IS NOT NULL AND roll_no != '' AND LOWER(roll_no) = LOWER($2) AND id != $3
+         LIMIT 1`,
+        [cleanClassId, cleanRollNo, id]
+      );
+      if (dupRollRows.length > 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: `Roll No "${cleanRollNo}" is already registered to "${dupRollRows[0].name}" in this class.`
+        });
+      }
+    }
+
+    let plainPasswordOut = decryptPassword(String(cur.password || ''));
+    if (password !== undefined && String(password).trim() !== '') {
+      const cleanPwd = String(password).trim();
+      if (cleanPwd.length > 100) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Password must be 100 characters or fewer.' });
+      }
+      const encryptedPwd = encryptPassword(cleanPwd);
+      plainPasswordOut = cleanPwd;
+      await client.query(
         `UPDATE students
          SET student_id = $1, roll_no = $2, name = $3, class_id = $4, password = $5, section = $6
          WHERE id = $7`,
-        [cleanStudentId, cleanRollNo, cleanName, cleanClassId, encryptedPwd, cleanSection, id]
+        [cleanStudentId, cleanRollNo || null, cleanName, cleanClassId, encryptedPwd, cleanSection || null, id]
       );
     } else {
-      await pool.query(
+      await client.query(
         `UPDATE students
          SET student_id = $1, roll_no = $2, name = $3, class_id = $4, section = $5
          WHERE id = $6`,
-        [cleanStudentId, cleanRollNo, cleanName, cleanClassId, cleanSection, id]
+        [cleanStudentId, cleanRollNo || null, cleanName, cleanClassId, cleanSection || null, id]
       );
     }
 
+    // Keep submissions and attempts synchronized if studentId, name, or rollNo changed
+    const oldStudentId = String(cur.student_id || '');
+    if (
+      cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() ||
+      cleanName !== cur.name ||
+      cleanRollNo !== String(cur.roll_no || '')
+    ) {
+      await client.query(
+        `UPDATE quiz_submissions
+         SET student_id = $1,
+             student_name = $2,
+             student_roll = COALESCE(NULLIF($3, ''), student_roll)
+         WHERE LOWER(student_id) = LOWER($4)`,
+        [cleanStudentId, cleanName, cleanRollNo, oldStudentId]
+      );
+
+      if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase()) {
+        await client.query(
+          `UPDATE quiz_attempts qa
+           SET student_id = $1, student_name = $2
+           WHERE LOWER(qa.student_id) = LOWER($3)
+             AND NOT EXISTS (
+               SELECT 1 FROM quiz_attempts qa2
+               WHERE qa2.quiz_id = qa.quiz_id AND LOWER(qa2.student_id) = LOWER($1)
+             )`,
+          [cleanStudentId, cleanName, oldStudentId]
+        );
+      } else {
+        await client.query(
+          `UPDATE quiz_attempts SET student_name = $1 WHERE LOWER(student_id) = LOWER($2)`,
+          [cleanName, oldStudentId]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
     invalidateCachePrefix('live_student_meta');
+    invalidateCachePrefix('live_attempts');
+
     res.json({
       success: true,
       message: 'Student credentials updated successfully',
@@ -4177,11 +4719,15 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
         rollNo: cleanRollNo,
         section: cleanSection,
         name: cleanName,
-        classId: cleanClassId
+        classId: cleanClassId,
+        password: plainPasswordOut
       }
     });
   } catch (err: any) {
+    try { await client.query('ROLLBACK'); } catch {}
     res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 
@@ -4190,10 +4736,10 @@ app.post('/api/students/:id/reset-password', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { password } = req.body || {};
-    const newPwd = (password && String(password).trim()) ? String(password).trim() : 'password';
+    const newPwd = (password && String(password).trim()) ? String(password).trim().slice(0, 100) : 'password';
     const encryptedPwd = encryptPassword(newPwd);
     await pool.query(`UPDATE students SET password = $1 WHERE id = $2`, [encryptedPwd, id]);
-    res.json({ success: true, message: `Password has been reset to: ${newPwd}` });
+    res.json({ success: true, message: `Password has been reset to: ${newPwd}`, password: newPwd });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

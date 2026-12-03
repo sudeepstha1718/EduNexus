@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ClassItem, FileItem, FileType, SubjectCategory, StudentUser, QuizItem } from '../types';
 import { saveFileBlob } from '../lib/db';
-import { formatRollWithSection, detectSectionFromRoll } from './StudentIdPassModal';
+import { formatRollWithSection, resolveStudentSection, compareStudentsByRollNo, STUDENT_SECTION_OPTIONS } from './StudentIdPassModal';
 import {
   fetchStudents,
   registerStudent,
@@ -152,7 +152,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // New Student creation state
   const [newStudentRollNo, setNewStudentRollNo] = useState<string>('');
-  const [newStudentSection, setNewStudentSection] = useState<'A' | 'B'>('A');
+  const [newStudentSection, setNewStudentSection] = useState<string>('');
   const [newStudentId, setNewStudentId] = useState<string>('');
   const [newStudentName, setNewStudentName] = useState<string>('');
   const [newStudentClass, setNewStudentClass] = useState<string>(classes[0]?.id || 'grade-9');
@@ -161,7 +161,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Edit Student state
   const [editingStudent, setEditingStudent] = useState<StudentUser | null>(null);
   const [editStudentRollNo, setEditStudentRollNo] = useState<string>('');
-  const [editStudentSection, setEditStudentSection] = useState<'A' | 'B'>('A');
+  const [editStudentSection, setEditStudentSection] = useState<string>('');
   const [editStudentName, setEditStudentName] = useState<string>('');
   const [editStudentId, setEditStudentId] = useState<string>('');
   const [editStudentClass, setEditStudentClass] = useState<string>('');
@@ -196,6 +196,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [tab]);
 
+  const filteredStudentsList = useMemo(() => {
+    return students
+      .filter((s) => {
+        if (studentFilterClass !== 'all' && s.classId !== studentFilterClass) return false;
+        if (studentSearch.trim()) {
+          const q = studentSearch.toLowerCase();
+          return (
+            s.name.toLowerCase().includes(q) ||
+            s.studentId.toLowerCase().includes(q) ||
+            (s.rollNo && s.rollNo.toLowerCase().includes(q)) ||
+            (s.password && s.password.toLowerCase().includes(q))
+          );
+        }
+        return true;
+      })
+      .sort(compareStudentsByRollNo);
+  }, [students, studentFilterClass, studentSearch]);
+
+  const allStudentPasswordsRevealed =
+    filteredStudentsList.length > 0 && filteredStudentsList.every((s) => !!visiblePasswords[s.id]);
+
+  const toggleAllStudentPasswords = () => {
+    if (allStudentPasswordsRevealed) {
+      setVisiblePasswords({});
+    } else {
+      const next: Record<string, boolean> = {};
+      students.forEach((s) => {
+        next[s.id] = true;
+      });
+      setVisiblePasswords(next);
+    }
+  };
+
   const togglePasswordVisibility = (id: string) => {
     setVisiblePasswords((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -208,7 +241,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    const effectiveRoll = formatRollWithSection(newStudentRollNo.trim() || '1', newStudentSection);
+    const effectiveRoll = newStudentRollNo.trim()
+      ? formatRollWithSection(newStudentRollNo.trim(), newStudentSection)
+      : '';
     const effectiveId = newStudentId.trim() || (effectiveRoll ? `STD-${effectiveRoll}` : '');
     if (!effectiveId || !newStudentName.trim() || !newStudentPassword.trim()) {
       setStudentActionError('Please fill in Roll No / Student ID, Name, and Password.');
@@ -224,6 +259,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await registerStudent({
         studentId: effectiveId,
         rollNo: effectiveRoll,
+        section: newStudentSection,
         name: newStudentName.trim(),
         classId: newStudentClass,
         password: newStudentPassword.trim(),
@@ -234,7 +270,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setNewStudentPassword('password');
       setIsManualAddOpen(false);
       setStudentActionError(null);
-      setStudentActionNotice(`Student account "${newStudentName.trim()}" (Roll #${effectiveRoll}) created successfully.`);
+      setStudentActionNotice(`Student account "${newStudentName.trim()}" (${effectiveId}) created successfully.`);
       setTimeout(() => setStudentActionNotice(null), 3500);
       loadStudents();
     } catch (err: any) {
@@ -262,26 +298,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
     if (!editingStudent) return;
 
-    if (editStudentId.trim().toLowerCase() === editStudentName.trim().toLowerCase()) {
+    const cleanId = editStudentId.trim();
+    const cleanName = editStudentName.trim();
+    if (!cleanId || !cleanName) {
+      setStudentActionError('Student ID and Full Name are required.');
+      return;
+    }
+
+    if (cleanId.toLowerCase() === cleanName.toLowerCase()) {
       setStudentActionError('Student ID and Full Name must be different.');
       return;
     }
 
-    const effectiveRoll = formatRollWithSection(editStudentRollNo.trim() || '1', editStudentSection);
+    const effectiveRoll = editStudentRollNo.trim()
+      ? formatRollWithSection(editStudentRollNo.trim(), editStudentSection)
+      : '';
 
     try {
-      await updateStudent(editingStudent.id, {
-        studentId: editStudentId.trim(),
+      const res = await updateStudent(editingStudent.id, {
+        studentId: cleanId,
         rollNo: effectiveRoll,
-        name: editStudentName.trim(),
+        section: editStudentSection,
+        name: cleanName,
         classId: editStudentClass,
         password: editStudentPassword.trim() || undefined,
       });
+      if (res?.student) {
+        setStudents((prev) =>
+          prev.map((s) => (s.id === editingStudent.id ? { ...s, ...res.student } : s))
+        );
+      }
       setEditingStudent(null);
       setEditStudentPassword('');
       setEditStudentRollNo('');
       setStudentActionError(null);
-      setStudentActionNotice(`Student account updated successfully (Roll #${effectiveRoll}).`);
+      setStudentActionNotice(`Student "${cleanName}" (${cleanId}) updated successfully.`);
       setTimeout(() => setStudentActionNotice(null), 3500);
       loadStudents();
     } catch (err: any) {
@@ -1485,10 +1536,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={newStudentRollNo}
                         onChange={(e) => {
                           const val = e.target.value;
+                          const prevAuto = newStudentRollNo.trim()
+                            ? `STD-${formatRollWithSection(newStudentRollNo.trim(), newStudentSection)}`
+                            : '';
                           setNewStudentRollNo(val);
-                          const base = val.replace(/[a-zA-Z]+$/, '');
-                          if (!newStudentId || newStudentId.startsWith('STD-')) {
-                            setNewStudentId(base.trim() ? `STD-${base.trim()}${newStudentSection}` : '');
+                          if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                            const nextRoll = formatRollWithSection(val.trim(), newStudentSection);
+                            setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                           }
                         }}
                         className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-bold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
@@ -1547,42 +1601,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
                         Section (under Class)
                       </label>
-                      <div className="grid grid-cols-2 gap-1 bg-[#111113] border border-[rgba(242,242,244,0.1)] p-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewStudentSection('A');
-                            const base = (newStudentRollNo || '1').replace(/[a-zA-Z]+$/, '');
-                            if (!newStudentId || newStudentId.startsWith('STD-')) {
-                              setNewStudentId(`STD-${base}A`);
-                            }
-                          }}
-                          className={`py-1 text-xs font-bold transition cursor-pointer ${
-                            newStudentSection === 'A'
-                              ? 'bg-[#4cc9f0] text-[#111113]'
-                              : 'text-[#f2f2f4]/60 hover:text-[#f2f2f4]'
-                          }`}
-                        >
-                          Sec A
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewStudentSection('B');
-                            const base = (newStudentRollNo || '1').replace(/[a-zA-Z]+$/, '');
-                            if (!newStudentId || newStudentId.startsWith('STD-')) {
-                              setNewStudentId(`STD-${base}B`);
-                            }
-                          }}
-                          className={`py-1 text-xs font-bold transition cursor-pointer ${
-                            newStudentSection === 'B'
-                              ? 'bg-[#4cc9f0] text-[#111113]'
-                              : 'text-[#f2f2f4]/60 hover:text-[#f2f2f4]'
-                          }`}
-                        >
-                          Sec B
-                        </button>
-                      </div>
+                      <select
+                        value={newStudentSection}
+                        onChange={(e) => {
+                          const nextSec = e.target.value;
+                          const prevAuto = newStudentRollNo.trim()
+                            ? `STD-${formatRollWithSection(newStudentRollNo.trim(), newStudentSection)}`
+                            : '';
+                          setNewStudentSection(nextSec);
+                          if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                            const nextRoll = formatRollWithSection(newStudentRollNo.trim() || '1', nextSec);
+                            setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                          }
+                        }}
+                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-semibold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0] cursor-pointer"
+                      >
+                        <option value="">Select Section</option>
+                        {STUDENT_SECTION_OPTIONS.map((sec) => (
+                          <option key={sec} value={sec}>Section {sec}</option>
+                        ))}
+                      </select>
                     </div>
 
                     <div>
@@ -1632,7 +1670,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   />
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <select
                     value={studentFilterClass}
                     onChange={(e) => setStudentFilterClass(e.target.value)}
@@ -1648,6 +1686,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       );
                     })}
                   </select>
+                  <button
+                    type="button"
+                    onClick={toggleAllStudentPasswords}
+                    disabled={filteredStudentsList.length === 0}
+                    className={`px-3 py-2 border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-40 ${
+                      allStudentPasswordsRevealed
+                        ? 'border-[#ff9f1c]/40 bg-[#ff9f1c]/15 text-[#ff9f1c] hover:bg-[#ff9f1c]/25'
+                        : 'border-[rgba(242,242,244,0.1)] bg-[#1c1c1f] hover:bg-[#111113] text-[#f2f2f4]/90'
+                    }`}
+                    title={allStudentPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
+                  >
+                    {allStudentPasswordsRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{allStudentPasswordsRevealed ? 'Hide All Passwords' : 'Reveal All Passwords'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={loadStudents}
@@ -1670,25 +1722,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <>
                   {/* Mobile / Portrait Tablet Card View */}
                   <div className="lg:hidden divide-y divide-[rgba(242,242,244,0.08)] font-mono">
-                    {students
-                      .filter((s) => {
-                        if (studentFilterClass !== 'all' && s.classId !== studentFilterClass) return false;
-                        if (studentSearch.trim()) {
-                          const q = studentSearch.toLowerCase();
-                          return (
-                            s.name.toLowerCase().includes(q) ||
-                            s.studentId.toLowerCase().includes(q) ||
-                            (s.rollNo && s.rollNo.toLowerCase().includes(q)) ||
-                            (s.password && s.password.toLowerCase().includes(q))
-                          );
-                        }
-                        return true;
-                      })
-                      .map((stu) => {
+                    {filteredStudentsList.map((stu) => {
                         const cls = classes.find((c) => c.id === stu.classId);
                         const isEditingThis = editingStudent?.id === stu.id;
                         const isPwdVisible = visiblePasswords[stu.id] || false;
-                        const currentPassword = stu.password || 'password';
+                        const currentPassword = stu.password || '';
 
                         if (isEditingThis) {
                           return (
@@ -1723,26 +1761,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <input
                                       type="text"
                                       value={editStudentRollNo}
-                                      onChange={(e) => setEditStudentRollNo(e.target.value)}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const prevAuto = editStudentRollNo.trim()
+                                          ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
+                                          : '';
+                                        setEditStudentRollNo(val);
+                                        if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                                          const nextRoll = formatRollWithSection(val.trim(), editStudentSection);
+                                          setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                                        }
+                                      }}
                                       placeholder="Roll"
                                       className="flex-1 min-w-0 px-2 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-bold text-[#f2f2f4]"
                                     />
-                                    <div className="flex bg-[#111113] border border-[#4cc9f0] shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => setEditStudentSection('A')}
-                                        className={`px-2 py-1.5 text-[10px] font-bold ${editStudentSection === 'A' ? 'bg-[#4cc9f0] text-[#111113]' : 'text-[#f2f2f4]/60'}`}
-                                      >
-                                        A
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setEditStudentSection('B')}
-                                        className={`px-2 py-1.5 text-[10px] font-bold ${editStudentSection === 'B' ? 'bg-[#4cc9f0] text-[#111113]' : 'text-[#f2f2f4]/60'}`}
-                                      >
-                                        B
-                                      </button>
-                                    </div>
+                                    <select
+                                      value={editStudentSection}
+                                      onChange={(e) => {
+                                        const nextSec = e.target.value;
+                                        const prevAuto = editStudentRollNo.trim()
+                                          ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
+                                          : '';
+                                        setEditStudentSection(nextSec);
+                                        if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                                          const nextRoll = formatRollWithSection(editStudentRollNo.trim() || '1', nextSec);
+                                          setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                                        }
+                                      }}
+                                      className="px-2 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-bold text-[#f2f2f4] cursor-pointer shrink-0"
+                                      aria-label="Edit Section"
+                                    >
+                                      <option value="">Select Section</option>
+                                      {STUDENT_SECTION_OPTIONS.map((sec) => (
+                                        <option key={sec} value={sec}>Sec {sec}</option>
+                                      ))}
+                                      {editStudentSection && !STUDENT_SECTION_OPTIONS.includes(editStudentSection as any) && (
+                                        <option value={editStudentSection}>Sec {editStudentSection}</option>
+                                      )}
+                                    </select>
                                   </div>
                                 </div>
                                 <div>
@@ -1825,7 +1881,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <div className="inline-flex items-center gap-1.5 bg-[#111113] px-2.5 py-1 border border-[rgba(242,242,244,0.1)]">
                                 <Key className="w-3 h-3 text-[#f2f2f4]/40 shrink-0" />
                                 <span className="font-mono text-xs font-bold text-[#f2f2f4]">
-                                  {isPwdVisible ? currentPassword : '••••••••'}
+                                  {currentPassword ? (isPwdVisible ? currentPassword : '••••••••') : 'Not set'}
                                 </span>
                                 <button
                                   type="button"
@@ -1834,13 +1890,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 >
                                   {isPwdVisible ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => copyToClipboard(currentPassword, `pwd-m-${stu.id}`)}
-                                  className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] cursor-pointer"
-                                >
-                                  {copiedField === `pwd-m-${stu.id}` ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                                </button>
+                                {currentPassword && (
+                                  <button
+                                    type="button"
+                                    onClick={() => copyToClipboard(currentPassword, `pwd-m-${stu.id}`)}
+                                    className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] cursor-pointer"
+                                  >
+                                    {copiedField === `pwd-m-${stu.id}` ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                  </button>
+                                )}
                               </div>
                               <span className="text-[#f2f2f4]/40 text-[10px]">
                                 {stu.createdAt ? new Date(stu.createdAt).toLocaleDateString() : 'Active'}
@@ -1887,9 +1945,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 type="button"
                                 onClick={() => {
                                   setEditingStudent(stu);
-                                  const sec = detectSectionFromRoll(stu.rollNo) || 'A';
+                                  const sec = resolveStudentSection(stu);
                                   setEditStudentSection(sec);
-                                  setEditStudentRollNo(stu.rollNo ? stu.rollNo.replace(/[a-zA-Z]+$/, '') : '');
+                                  const rawRoll = (stu.rollNo || '').trim();
+                                  setEditStudentRollNo(rawRoll ? (/^\d+[a-zA-Z]+$/.test(rawRoll) ? rawRoll.replace(/[a-zA-Z]+$/, '') : rawRoll) : '');
                                   setEditStudentId(stu.studentId);
                                   setEditStudentName(stu.name);
                                   setEditStudentClass(stu.classId);
@@ -1912,10 +1971,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
                         );
                       })}
-                    {students.length === 0 && (
+                    {filteredStudentsList.length === 0 && (
                       <div className="py-12 px-4 text-center text-[#f2f2f4]/40 space-y-2">
                         <Users className="w-8 h-8 mx-auto text-[#f2f2f4]/30" />
-                        <p className="font-semibold text-[#f2f2f4]">No student accounts registered yet.</p>
+                        <p className="font-semibold text-[#f2f2f4]">No student accounts found.</p>
                       </div>
                     )}
                   </div>
@@ -1925,34 +1984,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <table className="w-full text-left text-xs min-w-[780px]">
                       <thead className="bg-[#111113] border-b border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/60 font-mono font-bold uppercase text-[10px] tracking-wider">
                         <tr>
-                          <th className="py-3.5 px-4 w-44">Student ID / Roll</th>
+                          <th className="py-3.5 px-4 w-52">Student ID / Roll</th>
                           <th className="py-3.5 px-4 min-w-[140px]">Full Name</th>
-                          <th className="py-3.5 px-4 w-44">Password</th>
+                          <th className="py-3.5 px-4 w-48">
+                            <div className="flex items-center gap-2">
+                              <span>Password</span>
+                              <button
+                                type="button"
+                                onClick={toggleAllStudentPasswords}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#1c1c1f] border border-[rgba(242,242,244,0.15)] text-[9px] normal-case text-[#f2f2f4] hover:border-[#4cc9f0]/50 cursor-pointer"
+                                title={allStudentPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
+                              >
+                                {allStudentPasswordsRevealed ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
+                                <span>{allStudentPasswordsRevealed ? 'Hide' : 'Reveal All'}</span>
+                              </button>
+                            </div>
+                          </th>
                           <th className="py-3.5 px-4 w-32">Class Grade</th>
                           <th className="py-3.5 px-4 w-28">Registration</th>
                           <th className="py-3.5 px-4 text-right min-w-[200px]">Actions & Answer Sheets</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[rgba(242,242,244,0.06)] font-mono">
-                        {students
-                          .filter((s) => {
-                            if (studentFilterClass !== 'all' && s.classId !== studentFilterClass) return false;
-                            if (studentSearch.trim()) {
-                              const q = studentSearch.toLowerCase();
-                              return (
-                                s.name.toLowerCase().includes(q) ||
-                                s.studentId.toLowerCase().includes(q) ||
-                                (s.rollNo && s.rollNo.toLowerCase().includes(q)) ||
-                                (s.password && s.password.toLowerCase().includes(q))
-                              );
-                            }
-                            return true;
-                          })
-                          .map((stu) => {
+                        {filteredStudentsList.map((stu) => {
                             const cls = classes.find((c) => c.id === stu.classId);
                             const isEditingThis = editingStudent?.id === stu.id;
                             const isPwdVisible = visiblePasswords[stu.id] || false;
-                            const currentPassword = stu.password || 'password';
+                            const currentPassword = stu.password || '';
 
                             if (isEditingThis) {
                               return (
@@ -1962,39 +2020,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       <input
                                         type="text"
                                         value={editStudentRollNo}
-                                        onChange={(e) => setEditStudentRollNo(e.target.value)}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          const prevAuto = editStudentRollNo.trim()
+                                            ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
+                                            : '';
+                                          setEditStudentRollNo(val);
+                                          if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                                            const nextRoll = formatRollWithSection(val.trim(), editStudentSection);
+                                            setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                                          }
+                                        }}
                                         placeholder="Roll"
                                         className="w-14 px-2 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-bold text-[#f2f2f4]"
                                         title="Roll number (e.g. 1)"
                                       />
-                                      <div className="flex bg-[#111113] border border-[#4cc9f0]">
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditStudentSection('A')}
-                                          className={`px-1.5 py-1 text-[10px] font-bold ${
-                                            editStudentSection === 'A' ? 'bg-[#4cc9f0] text-[#111113]' : 'text-[#f2f2f4]/60'
-                                          }`}
-                                          title="Section A"
-                                        >
-                                          A
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditStudentSection('B')}
-                                          className={`px-1.5 py-1 text-[10px] font-bold ${
-                                            editStudentSection === 'B' ? 'bg-[#4cc9f0] text-[#111113]' : 'text-[#f2f2f4]/60'
-                                          }`}
-                                          title="Section B"
-                                        >
-                                          B
-                                        </button>
-                                      </div>
+                                      <select
+                                        value={editStudentSection}
+                                        onChange={(e) => {
+                                          const nextSec = e.target.value;
+                                          const prevAuto = editStudentRollNo.trim()
+                                            ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
+                                            : '';
+                                          setEditStudentSection(nextSec);
+                                          if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                                            const nextRoll = formatRollWithSection(editStudentRollNo.trim() || '1', nextSec);
+                                            setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                                          }
+                                        }}
+                                        className="px-1.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-[11px] font-bold text-[#f2f2f4] cursor-pointer"
+                                        aria-label="Edit Section"
+                                      >
+                                        <option value="">Select Section</option>
+                                        {STUDENT_SECTION_OPTIONS.map((sec) => (
+                                          <option key={sec} value={sec}>Sec {sec}</option>
+                                        ))}
+                                        {editStudentSection && !STUDENT_SECTION_OPTIONS.includes(editStudentSection as any) && (
+                                          <option value={editStudentSection}>Sec {editStudentSection}</option>
+                                        )}
+                                      </select>
                                       <input
                                         type="text"
                                         value={editStudentId}
                                         onChange={(e) => setEditStudentId(e.target.value)}
                                         placeholder="Student ID"
-                                        className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-mono font-bold text-[#f2f2f4]"
+                                        className="w-full min-w-[95px] px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-mono font-bold text-[#f2f2f4]"
                                       />
                                     </div>
                                   </td>
@@ -2090,7 +2160,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <div className="inline-flex items-center gap-1.5 bg-[#111113] px-2.5 py-1 border border-[rgba(242,242,244,0.1)]">
                                     <Key className="w-3 h-3 text-[#f2f2f4]/40 shrink-0" />
                                     <span className="font-mono text-xs font-bold text-[#f2f2f4] tracking-wider">
-                                      {isPwdVisible ? currentPassword : '••••••••'}
+                                      {currentPassword ? (isPwdVisible ? currentPassword : '••••••••') : 'Not set'}
                                     </span>
                                     <button
                                       type="button"
@@ -2100,18 +2170,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     >
                                       {isPwdVisible ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => copyToClipboard(currentPassword, `pwd-${stu.id}`)}
-                                      className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] transition cursor-pointer"
-                                      title="Copy Password"
-                                    >
-                                      {copiedField === `pwd-${stu.id}` ? (
-                                        <Check className="w-3 h-3 text-emerald-400" />
-                                      ) : (
-                                        <Copy className="w-3 h-3" />
-                                      )}
-                                    </button>
+                                    {currentPassword && (
+                                      <button
+                                        type="button"
+                                        onClick={() => copyToClipboard(currentPassword, `pwd-${stu.id}`)}
+                                        className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] transition cursor-pointer"
+                                        title="Copy Password"
+                                      >
+                                        {copiedField === `pwd-${stu.id}` ? (
+                                          <Check className="w-3 h-3 text-emerald-400" />
+                                        ) : (
+                                          <Copy className="w-3 h-3" />
+                                        )}
+                                      </button>
+                                    )}
                                   </div>
                                 </td>
 
@@ -2179,9 +2251,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       type="button"
                                       onClick={() => {
                                         setEditingStudent(stu);
-                                        const sec = detectSectionFromRoll(stu.rollNo) || 'A';
+                                        const sec = resolveStudentSection(stu);
                                         setEditStudentSection(sec);
-                                        setEditStudentRollNo(stu.rollNo ? stu.rollNo.replace(/[a-zA-Z]+$/, '') : '');
+                                        const rawRoll = (stu.rollNo || '').trim();
+                                        setEditStudentRollNo(rawRoll ? (/^\d+[a-zA-Z]+$/.test(rawRoll) ? rawRoll.replace(/[a-zA-Z]+$/, '') : rawRoll) : '');
                                         setEditStudentId(stu.studentId);
                                         setEditStudentName(stu.name);
                                         setEditStudentClass(stu.classId);
@@ -2207,7 +2280,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </tr>
                             );
                           })}
-                        {students.length === 0 && (
+                        {filteredStudentsList.length === 0 && (
                           <tr>
                             <td colSpan={6} className="py-12 text-center text-[#f2f2f4]/40 space-y-2">
                               <Users className="w-8 h-8 mx-auto text-[#f2f2f4]/30" />
@@ -2748,6 +2821,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           classes={classes}
           initialStudent={idPassModalStudent}
           initialClassId={studentFilterClass}
+          onRefreshStudents={loadStudents}
         />
       )}
     </div>

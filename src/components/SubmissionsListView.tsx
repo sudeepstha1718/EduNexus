@@ -636,8 +636,9 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
     const filtered = submissions.filter((sub) => {
       if (selectedQuizId !== 'all' && sub.quizId !== selectedQuizId) return false;
       if (selectedSection !== 'all') {
+        const stuSec = String(sub.studentSection || '').toUpperCase().trim();
         const r = (sub.studentRoll && sub.studentRoll !== '-' ? sub.studentRoll : sub.studentId || '').toUpperCase().trim();
-        if (!r.endsWith(selectedSection)) return false;
+        if (stuSec ? stuSec !== selectedSection : !r.endsWith(selectedSection)) return false;
       }
       if (!search.trim()) return true;
       const q = search.toLowerCase().trim();

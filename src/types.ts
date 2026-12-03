@@ -186,6 +186,7 @@ export interface QuizSubmission {
   quizTitle?: string;
   studentName: string;
   studentRoll?: string;
+  studentSection?: string;
   studentId?: string; // Links to StudentUser.studentId
   attemptId?: string; // Unique attempt identifier
   classId: string;
@@ -207,8 +208,37 @@ export interface StudentUser {
   name: string;
   classId: string;
   password?: string; // Hidden on client except admin view
+  bio?: string;
+  address?: string;
+  fatherName?: string;
+  motherName?: string;
+  phone?: string;
+  avatarUrl?: string;
   createdAt?: string;
   lastLogin?: string;
+}
+
+export interface StudentProfileSubmissionSummary {
+  id: string;
+  quizId: string;
+  quizTitle: string;
+  subject: string;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  gradeLetter: string;
+  submittedAt: string;
+}
+
+export interface StudentProfileOverview {
+  student: StudentUser;
+  stats: {
+    testsCompleted: number;
+    averagePercentage: number;
+    bestGrade: string;
+    totalMarksEarned: number;
+  };
+  recentSubmissions: StudentProfileSubmissionSummary[];
 }
 
 export interface QuizAttempt {

@@ -563,13 +563,13 @@ export function renderStudentAnswerPagesHtml(
   const studentPageLabel = `${escapeHtml(submission.studentName || 'Student')}${cleanStudentRoll && cleanStudentRoll !== '-' ? ` (Roll: ${escapeHtml(cleanStudentRoll)})` : ''}`;
 
   return `
-    <div class="student-paper-bundle" data-student-index="${studentIndex}" data-student-name="${escapeHtml(submission.studentName)}" data-student-roll="${escapeHtml(cleanStudentRoll)}" data-paper-style="${paperStyle}" style="${studentIndex > 0 ? 'break-before: page !important; page-break-before: always !important;' : 'break-before: avoid !important; page-break-before: avoid !important;'}">
+    <div class="student-paper-bundle" data-student-index="${studentIndex}" data-student-name="${escapeHtml(submission.studentName)}" data-student-roll="${escapeHtml(cleanStudentRoll)}" data-paper-style="${paperStyle}">
       <div class="exam-page">
         <div class="page-main-flow" style="display: flex; flex-direction: column; width: 100%;">
           ${headerHtml}
           ${questionsContentHtml}
         </div>
-        <div class="page-student-name" style="position: absolute; bottom: 6.5mm; left: 0; right: 0; margin: 0 auto; padding: 0 16mm; font-size: 9px; font-weight: 600; color: #94a3b8; text-align: center; letter-spacing: 0.2px; line-height: 1.2; pointer-events: none; z-index: 20;">
+        <div class="page-student-name" style="position: absolute; bottom: 5.5mm; left: 0; right: 0; margin: 0 auto; padding: 0 16mm; font-size: 9px; font-weight: 600; color: #94a3b8; text-align: center; letter-spacing: 0.2px; line-height: 1.2; pointer-events: none; z-index: 20;">
           ${studentPageLabel}
         </div>
       </div>
@@ -584,6 +584,8 @@ export interface QuestionOnlyPrintOptions extends PrintAnswerSheetOptions {
   tickBoxStyle?: 'square' | 'circle' | 'bracket';
   tickedAnswers?: Record<string, number | boolean>;
   instructions?: string;
+  className?: string;
+  examDate?: string;
 }
 
 const TRANSPARENT_PLACEHOLDER_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -691,14 +693,14 @@ export function buildFullPrintHtmlDocument(
         max-width: 100% !important;
         margin: 0 auto 20px auto !important;
         background: #ffffff !important;
-        padding: 13mm 16mm !important;
+        padding: 13mm 16mm 16mm 16mm !important;
         border-radius: 6px;
         border: 1px solid #cbd5e1;
         box-shadow: 0 4px 14px rgba(0,0,0,0.06);
-        height: 296mm;
         min-height: 296mm;
+        height: auto;
         display: block !important;
-        overflow: hidden;
+        overflow: visible;
       }
       .exam-content-flow {
         column-count: 2 !important;
@@ -758,12 +760,14 @@ export function buildFullPrintHtmlDocument(
           box-shadow: none !important;
           border: none !important;
           border-radius: 0 !important;
-          padding: 13mm 16mm !important;
+          padding: ${totalStudents > 1 ? '10mm 16mm 11mm 16mm' : '13mm 16mm 16mm 16mm'} !important;
           margin: 0 auto !important;
           width: 210mm !important;
           max-width: 100% !important;
-          min-height: ${totalStudents === 1 ? '0' : '296mm'} !important;
-          ${totalStudents === 1 ? 'height: auto !important; overflow: visible !important;' : 'height: 296mm !important; max-height: 296mm !important; overflow: hidden !important;'}
+          min-height: ${totalStudents > 1 ? '294mm' : '0'} !important;
+          height: ${totalStudents > 1 ? '294mm' : 'auto'} !important;
+          max-height: none !important;
+          overflow: visible !important;
           display: block !important;
           box-sizing: border-box !important;
         }
@@ -779,9 +783,18 @@ export function buildFullPrintHtmlDocument(
           display: none !important;
         }
         ` : `
+        .student-paper-bundle:last-child {
+          break-after: avoid !important;
+          page-break-after: avoid !important;
+          margin-bottom: 0 !important;
+        }
+        .student-paper-bundle:last-child > .exam-page:last-child {
+          break-after: avoid !important;
+          page-break-after: avoid !important;
+        }
         .page-student-name {
           position: absolute !important;
-          bottom: 6.5mm !important;
+          bottom: 4mm !important;
           left: 0 !important;
           right: 0 !important;
           width: 100% !important;
@@ -799,7 +812,7 @@ export function buildFullPrintHtmlDocument(
           column-count: 2 !important;
           column-gap: 6mm !important;
           column-rule: 1.2px solid #e2e8f0 !important;
-          column-fill: auto !important;
+          ${totalStudents > 1 ? '' : 'column-fill: auto !important;'}
           width: 100% !important;
         }
         .exam-content-classic {
@@ -838,7 +851,7 @@ export function buildFullPrintHtmlDocument(
         </div>
       </div>
       <div style="display: flex; gap: 8px;">
-        <button id="main-print-btn" onclick="if (window.__paginateFlowIntoPages) window.__paginateFlowIntoPages(); window.print();" style="background: #2563eb; hover:background: #1d4ed8; color: #ffffff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">
+        <button id="main-print-btn" onclick="if (window.__paginateFlowIntoPages) window.__paginateFlowIntoPages(); window.print();" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
           ${printBtnLabel}
         </button>
@@ -862,6 +875,7 @@ export function buildFullPrintHtmlDocument(
             var pImg = pooledImgs[pi];
             var pIdx = parseInt(pImg.getAttribute('data-bimg') || '', 10);
             if (!isNaN(pIdx) && __batchImgPool[pIdx]) {
+              pImg.removeAttribute('data-bimg');
               pImg.src = __batchImgPool[pIdx];
             }
           }
@@ -871,14 +885,15 @@ export function buildFullPrintHtmlDocument(
           if (didPaginate) return;
           didPaginate = true;
           try {
-            // Full A4 height (295mm under 297mm A4) and 26mm vertical padding (13mm top + 13mm bottom)
+            var isBatchDoc = ${totalStudents > 1 ? 'true' : 'false'};
+            // 294mm sheet capacity minus 21mm batch padding (10mm top + 11mm bottom) maximizes Col 1 space (Q7 fits under Q6) inside A4 297mm
             var probe = document.createElement('div');
-            probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;height:295mm;visibility:hidden;padding:0;margin:0;';
+            probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;height:' + (isBatchDoc ? '294mm' : '286mm') + ';visibility:hidden;padding:0;margin:0;';
             document.body.appendChild(probe);
-            var safePageH = probe.getBoundingClientRect().height || 1115;
+            var safePageH = probe.getBoundingClientRect().height || (isBatchDoc ? 1111 : 1080);
 
-            probe.style.height = '26mm'; // 13mm top + 13mm bottom
-            var padV = probe.getBoundingClientRect().height || 98;
+            probe.style.height = isBatchDoc ? '21mm' : '29mm';
+            var padV = probe.getBoundingClientRect().height || (isBatchDoc ? 79 : 110);
             document.body.removeChild(probe);
 
             var bundles = Array.from(document.querySelectorAll('.student-paper-bundle'));
@@ -894,7 +909,6 @@ export function buildFullPrintHtmlDocument(
               var isTwoCol = flow.classList.contains('exam-content-flow');
               var mastheadH = masthead ? (masthead.getBoundingClientRect().height + 9) : 0;
 
-              // Student name tag sits inside the 13mm bottom margin, reserving 0px from questions
               var availH1 = Math.max(200, Math.floor(safePageH - padV - mastheadH));
               var availHNext = Math.max(250, Math.floor(safePageH - padV));
 
@@ -904,8 +918,7 @@ export function buildFullPrintHtmlDocument(
               // Helper to fit as many cards as possible from 'cardsPool' into 'targetFlow' of height 'maxH'
               function fillContainer(targetFlow, cardsPool, maxH, isTwoColumn) {
                 targetFlow.innerHTML = '';
-                // Add 7px trailing margin-bottom allowance so the last card's empty bottom margin never triggers false column overflow
-                var colBoxH = maxH + 7;
+                var colBoxH = maxH;
                 if (isTwoColumn) {
                   targetFlow.style.height = colBoxH + 'px';
                   targetFlow.style.columnCount = '2';
@@ -920,17 +933,41 @@ export function buildFullPrintHtmlDocument(
 
                 var overflow = [];
                 if (isTwoColumn) {
-                  while (cardsPool.length > 1 && (targetFlow.scrollWidth > targetFlow.clientWidth + 2 || targetFlow.scrollHeight > colBoxH + 2)) {
+                  while (cardsPool.length > 1 && (targetFlow.scrollWidth > targetFlow.clientWidth + 2 || targetFlow.scrollHeight > colBoxH + 1)) {
                     var removed = cardsPool.pop();
                     overflow.unshift(removed);
                     targetFlow.removeChild(removed);
                   }
-                  // If nothing overflowed (last page), let CSS flow naturally without fixed height clipping
-                  if (overflow.length === 0) {
+                  if (isBatchDoc) {
+                    var flowRect = targetFlow.getBoundingClientRect();
+                    var hasSecondColCard = false;
+                    var maxCardBottom = 0;
+                    for (var ci = 0; ci < cardsPool.length; ci++) {
+                      var cr = cardsPool[ci].getBoundingClientRect();
+                      if (cr.left - flowRect.left > flowRect.width * 0.4) {
+                        hasSecondColCard = true;
+                      }
+                      var relBottom = cr.bottom - flowRect.top;
+                      if (relBottom > maxCardBottom) {
+                        maxCardBottom = relBottom;
+                      }
+                    }
+                    if (hasSecondColCard) {
+                      // Pack Column 1 first (so Q7 fills below Q6) with +28px print font slack without stretching past 293mm
+                      var fittedH = Math.min(colBoxH, Math.max(120, Math.ceil(maxCardBottom + 28)));
+                      targetFlow.style.height = fittedH + 'px';
+                      targetFlow.style.columnFill = 'auto';
+                    } else {
+                      // Short last page with only a few cards balances cleanly at top
+                      targetFlow.style.height = 'auto';
+                      targetFlow.style.columnFill = 'balance';
+                    }
+                  } else if (overflow.length === 0) {
                     targetFlow.style.height = 'auto';
+                    targetFlow.style.columnFill = 'balance';
                   }
                 } else {
-                  while (cardsPool.length > 1 && targetFlow.scrollHeight > colBoxH + 2) {
+                  while (cardsPool.length > 1 && targetFlow.scrollHeight > colBoxH + 1) {
                     var removedClassic = cardsPool.pop();
                     overflow.unshift(removedClassic);
                     targetFlow.removeChild(removedClassic);
@@ -952,7 +989,7 @@ export function buildFullPrintHtmlDocument(
                 var nextFlow = document.createElement('div');
                 nextFlow.className = isTwoCol ? 'exam-content-flow' : 'exam-content-classic';
                 nextFlow.style.cssText = isTwoCol
-                  ? 'column-count: 2; column-gap: 6mm; column-fill: auto; width: 100%;'
+                  ? 'column-count: 2; column-gap: 6mm; column-rule: 1.2px solid #e2e8f0; column-fill: auto; width: 100%;'
                   : 'display: flex; flex-direction: column; width: 100%;';
 
                 nextMain.appendChild(nextFlow);
@@ -999,21 +1036,21 @@ export function buildFullPrintHtmlDocument(
           return;
         }
         images.forEach(function(img) {
-          if (img.complete && img.naturalWidth > 0) {
+          if (img.complete && img.naturalWidth > 0 && img.src.indexOf('R0lGODlhAQABAIAAAAAAAP') === -1) {
             pending--;
             if (pending <= 0) triggerPrint();
           } else {
             img.addEventListener('load', function() {
               pending--;
               if (pending <= 0) triggerPrint();
-            });
+            }, { once: true });
             img.addEventListener('error', function() {
               pending--;
               if (pending <= 0) triggerPrint();
-            });
+            }, { once: true });
           }
         });
-        setTimeout(triggerPrint, ${totalStudents > 1 ? 2500 : 900});
+        setTimeout(triggerPrint, ${totalStudents > 1 ? 3500 : 1000});
       })();
     </script>
   </body>
@@ -1053,7 +1090,7 @@ export function generateBatchPrintableStudentAnswersHtml(
   return buildFullPrintHtmlDocument(bundlesHtml, options, docTitle, subtitle, submissionsWithEval.length, 'answer_sheet', true);
 }
 
-// Printable Blank Question Paper Only (NO student name, NO class, NO roll no, NO bottom name, NO answers/keys)
+// Printable Blank Question Paper Only (Matches Individual Print layout & card styling, with NO student name and NO answers)
 export function generatePrintableQuestionsOnlyHtml(
   quiz: any,
   options: QuestionOnlyPrintOptions = {}
@@ -1064,22 +1101,26 @@ export function generatePrintableQuestionsOnlyHtml(
     columnLayout,
     fontSize = 'normal',
     autoPrint = true,
-    showTickBoxes = true,
+    showTickBoxes = false,
     tickBoxStyle = 'square',
-    instructions = '',
+    className = '',
+    examDate = '',
   } = options;
 
   const isTwoCol = columnLayout ? columnLayout !== 'single' : paperStyle !== 'classic';
   const questions: any[] = Array.isArray(quiz?.questions) ? quiz.questions : [];
-  const totalMarks = Number(quiz?.totalPoints || questions.reduce((sum: number, q: any) => sum + (Number(q?.points) || 1), 0));
+  const totalMarks = Number(
+    quiz?.totalPoints || questions.reduce((sum: number, q: any) => sum + (Number(q?.points) || 1), 0)
+  );
+  const resolvedDateStr = examDate || (quiz?.createdAt ? new Date(quiz.createdAt).toLocaleDateString() : new Date().toLocaleDateString());
 
   const renderTickBox = () => {
     if (!showTickBoxes) return '';
     if (tickBoxStyle === 'bracket') {
-      return `<span style="font-family: monospace; font-size: 9.5px; font-weight: 800; color: #64748b; flex-shrink: 0;">[&nbsp;&nbsp;]</span>`;
+      return `<span style="font-family: monospace; font-size: 9.5px; font-weight: 800; color: #64748b; flex-shrink: 0; margin-left: 3px;">[&nbsp;&nbsp;]</span>`;
     }
     const radius = tickBoxStyle === 'circle' ? '50%' : '3px';
-    return `<span style="width: 13px; height: 13px; border: 1.5px solid #94a3b8; border-radius: ${radius}; background: #ffffff; display: inline-block; flex-shrink: 0;"></span>`;
+    return `<span style="width: 13px; height: 13px; border: 1.5px solid #94a3b8; border-radius: ${radius}; background: #ffffff; display: inline-block; flex-shrink: 0; margin-left: 3px;"></span>`;
   };
 
   const renderQuestionOnlyCard = (q: any, globalIdx: number): string => {
@@ -1087,8 +1128,9 @@ export function generatePrintableQuestionsOnlyHtml(
     const maxPts = Number(q?.points || 1);
     const qType = String(q?.type || 'mcq').toLowerCase();
 
+    // Neutral marks badge matching Individual Print's markBadge footprint (no earned score / no answer status)
     const markBadge = `
-      <span style="display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 9.5px; font-weight: 800; white-space: nowrap; border: 1.2px solid #cbd5e1; background: #f8fafc; color: #334155;">
+      <span style="display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 800; white-space: nowrap; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155;">
         [ ${maxPts} ${maxPts === 1 ? 'Pt' : 'Pts'} ]
       </span>
     `;
@@ -1141,7 +1183,7 @@ export function generatePrintableQuestionsOnlyHtml(
         const sqText = sq.questionText || sq.text || '';
         const sqPts = Number(sq.points || 1);
         const sqOpts = Array.isArray(sq.options) ? sq.options : [];
-        const isSqMcq = (sq.type === 'mcq' || sqOpts.length > 0) && sqOpts.length > 0;
+        const isSqMcq = sqOpts.length > 0;
 
         const sqWorkspace = isSqMcq
           ? `
@@ -1149,10 +1191,10 @@ export function generatePrintableQuestionsOnlyHtml(
               ${sqOpts.map((opt: any, oIdx: number) => {
                 const letter = String.fromCharCode(65 + oIdx);
                 return `
-                  <div style="border: 1.1px solid #cbd5e1; background: #ffffff; border-radius: 5px; padding: 3px 6px; min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;">
+                  <div style="border: 1.2px solid #cbd5e1; background: #ffffff; border-radius: 6px; padding: 3px 6px; min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0;">
                     <div style="display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1;">
-                      <span style="width: 17px; height: 17px; border-radius: 50%; background: #e0e7ff; color: #1e3a8a; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; flex-shrink: 0;">${letter}</span>
-                      <span style="font-size: 10px; font-weight: 600; color: #1e293b; word-break: break-word; overflow-wrap: break-word; line-height: 1.25;">${escapeHtml(cleanOptionText(opt))}</span>
+                      <span style="width: 18px; height: 18px; border-radius: 50%; background: #e0e7ff; color: #1e3a8a; display: inline-flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 900; flex-shrink: 0;">${letter}</span>
+                      <span style="font-size: 10.5px; font-weight: 600; color: #1e293b; word-break: break-word; overflow-wrap: break-word; line-height: 1.25;">${escapeHtml(cleanOptionText(opt))}</span>
                     </div>
                     ${renderTickBox()}
                   </div>
@@ -1160,20 +1202,16 @@ export function generatePrintableQuestionsOnlyHtml(
               }).join('')}
             </div>
           `
-          : `
-            <div style="margin-top: 4px; border-bottom: 1.2px dashed #94a3b8; height: 16px; font-size: 8.5px; color: #64748b;">
-              Ans:
-            </div>
-          `;
+          : '';
 
         return `
-          <div style="padding: 4px 7px; border-radius: 4px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 10.5px; margin-top: 2px;">
+          <div style="padding: 4px 7px; border-radius: 4px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 11px; margin-top: 2px;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 4px;">
               <div style="color: #0f172a; font-size: 9.5px; line-height: 1.3; flex: 1; word-break: break-word;">
-                <strong style="color: #0b2545;">${escapeHtml(sqLabel.startsWith('Part') ? sqLabel : `Part ${sqLabel}`)}${sqText ? ':' : ''}</strong>
-                ${sqText ? ` <span style="font-weight: 600;">${escapeHtml(cleanQuestionPrompt(sqText))}</span>` : ''}
+                <strong style="color: #0b2545;">${escapeHtml(sqLabel.startsWith('Part') ? sqLabel : `Part (${String.fromCharCode(97 + sqIdx)}): ${sqLabel}`)}${sqText ? ':' : ''}</strong>
+                ${sqText ? ` <span style="font-weight: 600; color: #334155;">${escapeHtml(cleanQuestionPrompt(sqText))}</span>` : ''}
               </div>
-              <span style="font-weight: 800; font-size: 8px; padding: 1px 4px; border-radius: 3px; background: #ffffff; border: 1px solid #cbd5e1; color: #475569; white-space: nowrap; flex-shrink: 0;">
+              <span style="font-weight: 800; font-size: 7.5px; padding: 1px 4px; border-radius: 3px; background: #ffffff; border: 1px solid #cbd5e1; color: #475569; white-space: nowrap; flex-shrink: 0;">
                 ${sqPts} ${sqPts === 1 ? 'pt' : 'pts'}
               </span>
             </div>
@@ -1183,8 +1221,8 @@ export function generatePrintableQuestionsOnlyHtml(
       }).join('');
 
       const subFig = imgUrl ? `
-        <div style="margin: 3px 0; text-align: center; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 4px;">
-          <img src="${escapeHtml(imgUrl)}" alt="Figure Q${qNum}" style="max-height: 80px; max-width: 100%; object-fit: contain; border-radius: 3px; display: block; margin: 0 auto;" referrerpolicy="no-referrer" loading="eager" />
+        <div style="margin: 2px 0; text-align: center;">
+          <img src="${escapeHtml(imgUrl)}" alt="Figure Q${qNum}" style="max-height: 65px; max-width: 100%; object-fit: contain; border-radius: 3px;" referrerpolicy="no-referrer" loading="eager" />
         </div>
       ` : '';
 
@@ -1211,13 +1249,12 @@ export function generatePrintableQuestionsOnlyHtml(
         const rItem = scrambledRight[pIdx];
         const rightLabel = String.fromCharCode(65 + pIdx);
         const bg = pIdx % 2 === 0 ? '#ffffff' : '#f8fafc';
+        const rowBorder = pIdx < validPairs.length - 1 ? 'border-bottom: 1px solid #e2e8f0;' : '';
         return `
-          <div style="display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #e2e8f0; background: ${bg}; align-items: stretch; font-size: 8.5px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; ${rowBorder} background: ${bg}; align-items: stretch; font-size: 8.5px;">
             <div style="padding: 4px 6px; border-right: 1.2px solid #cbd5e1; display: flex; align-items: center; gap: 4px; min-width: 0;">
               <span style="font-weight: 900; color: #1e3a8a; min-width: 14px; flex-shrink: 0; font-family: monospace; font-size: 8px;">(${pIdx + 1})</span>
               <span style="font-weight: 700; color: #0f172a; word-break: break-word; line-height: 1.25; font-size: 8.5px;">${escapeHtml(p.left)}</span>
-              <span style="flex-grow: 1; border-bottom: 1.5px dotted #94a3b8; min-width: 8px; margin: 0 4px;"></span>
-              <span style="font-family: monospace; font-weight: 800; font-size: 7.5px; border: 1px solid #94a3b8; border-radius: 3px; padding: 1px 5px; background: #ffffff; color: #64748b; flex-shrink: 0;">[&nbsp;&nbsp;]</span>
             </div>
             <div style="padding: 4px 6px; display: flex; align-items: center; gap: 4px; min-width: 0;">
               <span style="font-weight: 900; color: #047857; min-width: 14px; flex-shrink: 0; font-family: monospace; font-size: 8px;">(${rightLabel})</span>
@@ -1227,14 +1264,6 @@ export function generatePrintableQuestionsOnlyHtml(
         `;
       }).join('');
 
-      const answerBoxesHtml = validPairs.map((_, i) => `
-        <span style="display: inline-flex; align-items: center; gap: 2px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1px 5px; font-size: 7.5px; font-family: monospace;">
-          <strong style="color: #1e3a8a;">(${i + 1})</strong>
-          <span style="color: #64748b;">➔</span>
-          <span style="display: inline-block; min-width: 16px; border-bottom: 1.2px solid #0f172a;">&nbsp;</span>
-        </span>
-      `).join('');
-
       bodyHtml = `
         <div style="margin: 4px 0 2px 0; border: 1px solid #cbd5e1; border-radius: 4px; overflow: hidden; background: #ffffff;">
           <div style="display: grid; grid-template-columns: 1fr 1fr; background: #f8fafc; border-bottom: 1.2px solid #cbd5e1; font-size: 7.5px; font-weight: 800; color: #475569; text-transform: uppercase;">
@@ -1242,12 +1271,6 @@ export function generatePrintableQuestionsOnlyHtml(
             <div style="padding: 3px 6px;">Column B (Matches)</div>
           </div>
           ${rowsHtml}
-          <div style="background: #f8fafc; border-top: 1px solid #cbd5e1; padding: 3px 6px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px;">
-            <span style="font-size: 7px; font-weight: 800; text-transform: uppercase; color: #64748b;">Match:</span>
-            <div style="display: flex; align-items: center; gap: 3px; flex-wrap: wrap;">
-              ${answerBoxesHtml}
-            </div>
-          </div>
         </div>
       `;
     } else if (qType === 'true_false' || rawOptions.length > 0) {
@@ -1259,7 +1282,7 @@ export function generatePrintableQuestionsOnlyHtml(
         const optImgHtml = optImg ? `<img src="${escapeHtml(optImg)}" alt="Opt ${optLetter}" style="max-height: 22px; max-width: 45px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 3px; vertical-align: middle; margin-left: 3px; display: inline-block;" referrerpolicy="no-referrer" />` : '';
 
         return `
-          <div style="border: 1.2px solid #cbd5e1; background: #ffffff; border-radius: 6px; padding: 4px 7px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0;">
+          <div style="border: 1.2px solid #cbd5e1; background: #ffffff; border-radius: 6px; padding: 4px 7px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0;">
             <div style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;">
               <span style="width: 20px; height: 20px; border-radius: 50%; background: #e0e7ff; color: #1e3a8a; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 900; flex-shrink: 0;">${optLetter}</span>
               <span style="font-size: 11px; font-weight: 600; color: #1e293b; word-break: break-word; overflow-wrap: break-word; white-space: normal; line-height: 1.3;">
@@ -1306,6 +1329,7 @@ export function generatePrintableQuestionsOnlyHtml(
         </div>
       ` : '';
 
+      const resolvedBlankTemplate = q.blankTemplate || q.blank_template || '';
       let blanksHtml = '';
       if (rawBlankItems.length > 0) {
         blanksHtml = rawBlankItems.map((bi: any, bIdx: number) => `
@@ -1319,45 +1343,27 @@ export function generatePrintableQuestionsOnlyHtml(
             ${bi.points ? `<span style="font-size: 8px; font-weight: 700; color: #64748b;">[${bi.points}pt]</span>` : ''}
           </div>
         `).join('');
-      } else if (q.blankTemplate) {
+      } else if (resolvedBlankTemplate) {
         blanksHtml = `
           <div style="margin-top: 3px; padding: 4px 7px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 10px; color: #0f172a; line-height: 1.4;">
-            ${escapeHtml(q.blankTemplate)}
-          </div>
-        `;
-      } else {
-        blanksHtml = `
-          <div style="margin-top: 4px; border-bottom: 1.2px dashed #94a3b8; height: 18px; font-size: 8.5px; color: #64748b;">
-            Answer:
+            ${escapeHtml(resolvedBlankTemplate)}
           </div>
         `;
       }
 
       bodyHtml = `${figHtml}${wordBankHtml}${blanksHtml}`;
     } else {
-      // Short Answer / Descriptive / Picture Question without subQuestions
-      const nonMcqFig = imgUrl ? `
-        <div style="margin: 3px 0; text-align: center;">
-          <img src="${escapeHtml(imgUrl)}" alt="Figure Q${qNum}" style="max-height: 75px; max-width: 100%; object-fit: contain; border-radius: 3px;" referrerpolicy="no-referrer" loading="eager" />
+      // Short Answer / Descriptive / Picture Question without subQuestions — clean figure only (no pre-filled answer box or extra clutter)
+      bodyHtml = imgUrl ? `
+        <div style="margin: 2px 0; text-align: center;">
+          <img src="${escapeHtml(imgUrl)}" alt="Figure Q${qNum}" style="max-height: 65px; max-width: 100%; object-fit: contain; border-radius: 3px;" referrerpolicy="no-referrer" loading="eager" />
         </div>
       ` : '';
-
-      const lineCount = maxPts >= 5 ? 4 : maxPts >= 3 ? 3 : 2;
-      const linesHtml = Array.from({ length: lineCount })
-        .map(() => `<div style="border-bottom: 1.2px dashed #94a3b8; height: 16px;"></div>`)
-        .join('');
-
-      bodyHtml = `
-        ${nonMcqFig}
-        <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 3px;">
-          ${linesHtml}
-        </div>
-      `;
     }
 
     return `
       <div class="q-card question-block" style="border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff; padding: 6.5px 10px; display: block; width: 100%; height: auto; min-height: 0; page-break-inside: avoid; break-inside: avoid; box-sizing: border-box; margin-bottom: 7px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 5px; margin-bottom: 3px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 5px;${bodyHtml ? ' margin-bottom: 3px;' : ''}">
           <div style="display: flex; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;">
             <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 5px; background: #0b2545; color: #ffffff; font-size: 11.5px; font-weight: 900; flex-shrink: 0; font-family: system-ui, -apple-system, sans-serif;">
               ${qNum}
@@ -1380,9 +1386,12 @@ export function generatePrintableQuestionsOnlyHtml(
     ? `<div class="exam-content-flow" style="column-count: 2; column-gap: 7mm; column-fill: auto; width: 100%;">${allCardsHtml}</div>`
     : `<div class="exam-content-classic" style="display: flex; flex-direction: column; width: 100%;">${allCardsHtml}</div>`;
 
-  // Questions-Only Masthead: Blank Student Name, Class, Roll No fill-in fields + Paper metadata (NO answers, NO bottom student name)
+  const resolvedClassLabel = className || (quiz?.classId && quiz.classId !== 'all' ? quiz.classId : 'All Classes');
+
+  // Masthead matches Individual Print structure identically, with NO student name / roll no and NO score
   const mastheadHtml = `
       <div class="exam-masthead" style="border: 1.5px solid #0b2545; border-radius: 6px; background: #ffffff; margin-bottom: 9px; box-sizing: border-box; overflow: hidden; box-shadow: 0 1px 3px rgba(11, 37, 69, 0.06);">
+        <!-- Top Institutional Bar with Crest & Board Identity -->
         <div style="padding: 8px 14px; background: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #0b2545;">
           <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
             <div style="width: 44px; height: 44px; border-radius: 8px; background: #0b2545; border: 2px solid #d97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 4px rgba(11,37,69,0.15);">
@@ -1393,70 +1402,63 @@ export function generatePrintableQuestionsOnlyHtml(
                 <path d="M6 14h6"/>
               </svg>
             </div>
+
             <div style="min-width: 0;">
               <div style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #b45309; line-height: 1.2;">
                 ${escapeHtml(schoolName || 'ACADEMIC EVALUATION & ASSESSMENT BOARD')}
               </div>
               <div style="font-size: 16px; font-weight: 900; color: #0b2545; letter-spacing: -0.3px; line-height: 1.2; margin-top: 2px; word-break: break-word;">
-                ${escapeHtml(quiz?.title || 'Question Paper')}
+                ${escapeHtml(quiz?.title || 'Continuous Assessment')}
               </div>
             </div>
           </div>
 
           <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
             ${quiz?.timeLimitMinutes && Number(quiz.timeLimitMinutes) > 0 ? `
-              <div style="background: #f8fafc; border: 1.2px solid #cbd5e1; border-radius: 5px; padding: 3px 8px; text-align: center; white-space: nowrap;">
-                <span style="font-size: 7.5px; font-weight: 900; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">TIME: </span>
-                <span style="font-size: 11px; font-weight: 900; color: #0b2545;">${Number(quiz.timeLimitMinutes)} Mins</span>
+              <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 7px; padding: 5px 10px; text-align: center; white-space: nowrap; display: flex; align-items: baseline; gap: 4px;">
+                <span style="font-size: 9px; font-weight: 900; text-transform: uppercase; color: #475569; letter-spacing: 0.5px;">TIME:</span>
+                <span style="font-size: 14px; font-weight: 900; color: #0b2545; line-height: 1;">${Number(quiz.timeLimitMinutes)}m</span>
               </div>
             ` : ''}
-            <div style="background: #ffffff; border: 1.5px solid #0b2545; border-radius: 5px; padding: 4px 10px; text-align: center; white-space: nowrap;">
-              <span style="font-size: 8px; font-weight: 900; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">TOTAL MARKS: </span>
-              <span style="font-size: 13px; font-weight: 900; color: #0b2545;">${totalMarks}</span>
+            <div style="background: #f8fafc; border: 2px solid #0b2545; border-radius: 7px; padding: 5px 14px; text-align: center; box-shadow: 0 1px 3px rgba(11, 37, 69, 0.08); white-space: nowrap; display: flex; align-items: baseline; gap: 6px;">
+              <span style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; color: #334155; letter-spacing: 0.6px;">TOTAL MARKS:</span>
+              <span style="font-size: 18px; font-weight: 900; color: #0b2545; line-height: 1;">${totalMarks}</span>
             </div>
           </div>
         </div>
 
+        <!-- Classical Academic Double Rule Divider -->
         <div style="height: 3px; border-top: 2px solid #0b2545; border-bottom: 1px solid #0b2545; background: #ffffff;"></div>
 
-        <!-- Blank Student Particulars Fill-In Row -->
-        <div style="background: #ffffff; padding: 6px 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; border-bottom: 1px dashed #cbd5e1; font-size: 9px;">
-          <div style="display: flex; align-items: flex-end; gap: 6px; flex: 2.2; min-width: 0;">
-            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #334155; letter-spacing: 0.4px; white-space: nowrap;">STUDENT NAME:</span>
-            <span style="flex: 1; border-bottom: 1.4px solid #334155; min-width: 90px; height: 14px; display: inline-block;"></span>
-          </div>
-          <div style="display: flex; align-items: flex-end; gap: 6px; flex: 1; min-width: 0;">
-            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #334155; letter-spacing: 0.4px; white-space: nowrap;">CLASS:</span>
-            <span style="flex: 1; border-bottom: 1.4px solid #334155; min-width: 55px; height: 14px; display: inline-block;"></span>
-          </div>
-          <div style="display: flex; align-items: flex-end; gap: 6px; flex: 0.9; min-width: 0;">
-            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #334155; letter-spacing: 0.4px; white-space: nowrap;">ROLL NO:</span>
-            <span style="flex: 1; border-bottom: 1.4px solid #334155; min-width: 45px; height: 14px; display: inline-block;"></span>
-          </div>
-        </div>
-
-        <!-- Subject, Questions Count & Instructions Strip -->
-        <div style="background: #f8fafc; padding: 5px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 9.5px; flex-wrap: nowrap; overflow: hidden;">
-          <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; overflow: hidden;">
+        <!-- Clean Single-Line Exam Metadata (NO Student Name, NO Candidate, NO Roll No) -->
+        <div style="background: #f8fafc; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 9px; flex-wrap: nowrap; overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; flex: 1; overflow: hidden;">
             <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-              <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">SUBJECT:</span>
-              <strong style="color: #0b2545; font-size: 11px; font-weight: 800; white-space: nowrap;">${escapeHtml(quiz?.subject || 'General')}</strong>
+              <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">CLASS:</span>
+              <strong style="color: #0b2545; font-size: 11px; font-weight: 800; white-space: nowrap;">${escapeHtml(resolvedClassLabel)}</strong>
             </div>
-            <div style="width: 1px; height: 14px; background: #cbd5e1; flex-shrink: 0;"></div>
+            <div style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></div>
+            <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;">
+              <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">SUBJECT:</span>
+              <strong style="color: #0f172a; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(quiz?.subject || 'General')}</strong>
+            </div>
+            <div style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></div>
             <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
               <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">QUESTIONS:</span>
-              <strong style="color: #0b2545; font-size: 11px; font-weight: 800; white-space: nowrap;">${questions.length}</strong>
+              <strong style="color: #0f172a; font-size: 11px; font-weight: 800; white-space: nowrap;">${questions.length}</strong>
             </div>
           </div>
-          <div style="font-size: 8.5px; color: #475569; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-            ${escapeHtml(instructions || 'Answer all questions clearly.')}
+
+          <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">DATE:</span>
+            <strong style="color: #0b2545; font-size: 11px; font-weight: 800; background: #ffffff; padding: 2px 7px; border-radius: 4px; border: 1.2px solid #cbd5e1; white-space: nowrap;">${escapeHtml(resolvedDateStr)}</strong>
           </div>
         </div>
       </div>
   `;
 
   const bundleHtml = `
-    <div class="student-paper-bundle" data-paper-style="${isTwoCol ? 'twocolumn' : 'classic'}" style="break-before: avoid !important; page-break-before: avoid !important;">
+    <div class="student-paper-bundle" data-paper-style="${isTwoCol ? 'twocolumn' : 'classic'}">
       <div class="exam-page">
         <div class="page-main-flow" style="display: flex; flex-direction: column; width: 100%;">
           ${mastheadHtml}

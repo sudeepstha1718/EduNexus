@@ -40,6 +40,7 @@ interface HeaderProps {
   onOpenStudentAuth?: () => void;
   onStudentLogout?: () => void;
   onOpenStudentSubmissions?: () => void;
+  onOpenStudentProfile?: () => void;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
   isTakingQuiz?: boolean;
@@ -68,6 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenStudentAuth,
   onStudentLogout,
   onOpenStudentSubmissions,
+  onOpenStudentProfile,
   theme = 'dark',
   onToggleTheme,
   isTakingQuiz = false,
@@ -141,17 +143,29 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {/* Student Status Profile Button */}
-          {!isAdmin && currentStudent && onOpenStudentSubmissions && (
+          {!isAdmin && currentStudent && (onOpenStudentProfile || onOpenStudentSubmissions) && (
             <button
               type="button"
-              onClick={onOpenStudentSubmissions}
-              className="h-[34px] sm:h-[36px] flex items-center justify-center gap-1.5 py-1 px-2 xs:px-2.5 sm:px-3 rounded-lg bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-xs font-semibold text-[var(--accent)] transition cursor-pointer active:scale-[0.98] shrink-0"
-              title="View My Marks & Submissions"
+              id="header-student-profile-btn"
+              onClick={onOpenStudentProfile || onOpenStudentSubmissions}
+              className="h-[34px] sm:h-[36px] flex items-center justify-center gap-1.5 py-1 px-2 xs:px-2.5 sm:px-3 rounded-lg bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer active:scale-[0.98] shrink-0"
+              title="Open My Student Profile"
             >
-              <div className="w-4 h-4 rounded-full bg-[var(--accent)]/20 text-[var(--accent)] font-bold text-[10px] flex items-center justify-center shrink-0">
-                {currentStudent.name.charAt(0).toUpperCase()}
+              <div className="w-5 h-5 rounded-full p-[1.5px] bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 flex items-center justify-center shrink-0">
+                <div className="w-full h-full rounded-full bg-[var(--surface)] overflow-hidden flex items-center justify-center text-[10px] font-bold text-[var(--ink)]">
+                  {currentStudent.avatarUrl ? (
+                    <img
+                      src={currentStudent.avatarUrl}
+                      alt={currentStudent.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    currentStudent.name.charAt(0).toUpperCase()
+                  )}
+                </div>
               </div>
-              <span className="max-w-[56px] xs:max-w-[75px] sm:max-w-[120px] truncate">
+              <span className="max-w-[56px] xs:max-w-[80px] sm:max-w-[125px] truncate">
                 {currentStudent.name.split(' ')[0]}
               </span>
             </button>

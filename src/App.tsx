@@ -62,6 +62,7 @@ import { SubmissionsListView } from './components/SubmissionsListView';
 import { PrintAssessmentModal } from './components/PrintAssessmentModal';
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { StudentIdPassModal } from './components/StudentIdPassModal';
+import { StudentProfileModal } from './components/StudentProfileModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeworkView } from './components/HomeworkView';
 import { LessonListView } from './components/LessonListView';
@@ -174,6 +175,7 @@ export default function App() {
   const [currentStudent, setCurrentStudent] = useState<StudentUser | null>(null);
   const [isStudentAuthOpen, setIsStudentAuthOpen] = useState<boolean>(false);
   const [studentAuthInitialMode, setStudentAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [isStudentProfileOpen, setIsStudentProfileOpen] = useState<boolean>(false);
 
   const handleOpenStudentAuth = (mode: 'login' | 'register' = 'login') => {
     setStudentAuthInitialMode(mode);
@@ -301,6 +303,7 @@ export default function App() {
     setIsAdminPanelOpen(false);
     setIsPinModalOpen(false);
     setIsStudentAuthOpen(false);
+    setIsStudentProfileOpen(false);
     setIsQuizEditorOpen(false);
     setIsPrintModalOpen(false);
     setPrintingQuiz(null);
@@ -1009,6 +1012,7 @@ export default function App() {
             onLoginSuccess={handleStudentLogin}
             onRegisterSuccess={handleStudentLogin}
             onLogout={handleStudentLogout}
+            onOpenProfile={() => setIsStudentProfileOpen(true)}
             initialMode={studentAuthInitialMode}
             defaultClassId={unlockedClassId || (selectedClassId !== 'all' ? selectedClassId : undefined)}
           />
@@ -1136,8 +1140,17 @@ export default function App() {
         onLoginSuccess={handleStudentLogin}
         onRegisterSuccess={handleStudentLogin}
         onLogout={handleStudentLogout}
+        onOpenProfile={() => setIsStudentProfileOpen(true)}
         initialMode={studentAuthInitialMode}
         defaultClassId={unlockedClassId || (selectedClassId !== 'all' ? selectedClassId : undefined)}
+      />
+
+      <StudentProfileModal
+        isOpen={isStudentProfileOpen}
+        onClose={() => setIsStudentProfileOpen(false)}
+        student={currentStudent}
+        classes={classes}
+        onStudentUpdated={(updated) => setCurrentStudent(updated)}
       />
 
       <HomeworkModal
@@ -1237,6 +1250,7 @@ export default function App() {
           onOpenStudentAuth={(mode) => handleOpenStudentAuth(mode || 'login')}
           onStudentLogout={handleStudentLogout}
           onOpenStudentSubmissions={() => handleOpenSubmissions()}
+          onOpenStudentProfile={() => setIsStudentProfileOpen(true)}
           onOpenUpload={() => {
             setEditingFile(null);
             setAdminPanelInitialTab('upload');
@@ -1283,6 +1297,7 @@ export default function App() {
             onOpenStudentAuth={() => setIsStudentAuthOpen(true)}
             onStudentLogout={handleStudentLogout}
             onOpenStudentSubmissions={() => handleOpenSubmissions()}
+            onOpenStudentProfile={() => setIsStudentProfileOpen(true)}
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onOpenStudentIdPass={handleOpenStudentIdPassModal}
@@ -1402,6 +1417,7 @@ export default function App() {
         onOpenStudentAuth={(mode) => handleOpenStudentAuth(mode || 'login')}
         onStudentLogout={handleStudentLogout}
         onOpenStudentSubmissions={() => handleOpenSubmissions()}
+        onOpenStudentProfile={() => setIsStudentProfileOpen(true)}
         onOpenUpload={() => {
           setEditingFile(null);
           setAdminPanelInitialTab('upload');
@@ -1464,6 +1480,7 @@ export default function App() {
           onOpenStudentAuth={() => setIsStudentAuthOpen(true)}
           onStudentLogout={handleStudentLogout}
           onOpenStudentSubmissions={() => handleOpenSubmissions()}
+          onOpenStudentProfile={() => setIsStudentProfileOpen(true)}
           theme={theme}
           onToggleTheme={handleToggleTheme}
           onOpenStudentIdPass={handleOpenStudentIdPassModal}

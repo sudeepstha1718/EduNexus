@@ -6,6 +6,7 @@ import {
   QuizSubmission,
   QuizEvaluationReport,
   StudentUser,
+  StudentProfileOverview,
   HomeworkItem,
   LessonItem,
   LessonStatus,
@@ -581,6 +582,7 @@ export async function restoreSubmissionBackup(backupId: string): Promise<{ succe
 export async function registerStudent(payload: {
   studentId: string;
   rollNo?: string;
+  section?: string;
   name: string;
   classId: string;
   password: string;
@@ -676,6 +678,42 @@ export async function resetStudentPassword(
 export async function deleteStudent(id: string): Promise<void> {
   const res = await resilientFetch(`/api/students/${id}`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Failed to delete student');
+}
+
+export async function fetchMyStudentProfile(): Promise<StudentProfileOverview> {
+  const res = await resilientFetch('/api/students/me');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Failed to load profile' }));
+    throw new Error(err.error || 'Failed to load profile');
+  }
+  return res.json();
+}
+
+export async function updateMyStudentProfile(payload: {
+  name?: string;
+  studentId?: string;
+  bio?: string;
+  address?: string;
+  fatherName?: string;
+  motherName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}): Promise<{ success: boolean; passwordChanged?: boolean; token?: string; student: StudentUser }> {
+  const res = await resilientFetch('/api/students/me/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({ error: 'Failed to update profile' }));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update profile');
+  }
+  if (data?.token) {
+    setStudentToken(data.token);
+  }
+  return data;
 }
 
 // ==========================================

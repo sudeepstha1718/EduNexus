@@ -19,15 +19,17 @@ export interface QuestionPaperOptions {
 
 export function generatePrintableQuestionPaperHtml(
   quiz: QuizItem,
-  _className = 'Academic Class',
+  className = 'Academic Class',
   options: QuestionPaperOptions = {}
 ): string {
   return generatePrintableQuestionsOnlyHtml(quiz, {
     schoolName: options.schoolName || 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+    className,
+    examDate: options.examDate,
     paperStyle: options.columnLayout === 'single' ? 'classic' : 'twocolumn',
     columnLayout: options.columnLayout,
     autoPrint: options.autoPrint ?? false,
-    showTickBoxes: options.showTickBoxes ?? true,
+    showTickBoxes: options.showTickBoxes ?? false,
     tickBoxStyle: options.tickBoxStyle || 'square',
     tickedAnswers: options.tickedAnswers,
     instructions: options.instructions,

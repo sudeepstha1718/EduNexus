@@ -50,6 +50,7 @@ export interface SidebarProps {
   onOpenStudentAuth?: (mode?: 'login' | 'register') => void;
   onStudentLogout?: () => void;
   onOpenStudentSubmissions?: () => void;
+  onOpenStudentProfile?: () => void;
   onOpenUpload?: () => void;
   onOpenCreateQuiz?: () => void;
   onOpenAddHomework?: () => void;
@@ -84,6 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenStudentAuth,
   onStudentLogout,
   onOpenStudentSubmissions,
+  onOpenStudentProfile,
   onOpenUpload,
   onOpenCreateQuiz,
   onOpenAddHomework,
@@ -440,21 +442,47 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {currentStudent ? (
                   <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-higher)]/60 p-3 space-y-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/30 text-[var(--accent)] font-bold text-sm flex items-center justify-center shrink-0">
-                        {currentStudent.name.charAt(0).toUpperCase()}
+                      <div className="w-9 h-9 rounded-full p-[2px] bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 flex items-center justify-center shrink-0">
+                        <div className="w-full h-full rounded-full bg-[var(--surface)] overflow-hidden flex items-center justify-center text-xs font-bold text-[var(--ink)]">
+                          {currentStudent.avatarUrl ? (
+                            <img
+                              src={currentStudent.avatarUrl}
+                              alt={currentStudent.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            currentStudent.name.charAt(0).toUpperCase()
+                          )}
+                        </div>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-[var(--ink)] truncate">
                           {currentStudent.name}
                         </div>
                         <div className="text-[10px] text-[var(--ink-muted)] font-mono truncate">
-                          ID: {currentStudent.studentId}
-                          {currentStudent.rollNumber && ` · Roll ${currentStudent.rollNumber}`}
+                          @{currentStudent.studentId}
+                          {currentStudent.rollNo && ` · Roll ${currentStudent.rollNo}`}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex flex-col gap-1.5">
+                      {!isTakingQuiz && onOpenStudentProfile && (
+                        <button
+                          type="button"
+                          id="sidebar-student-profile-btn"
+                          onClick={() => {
+                            onOpenStudentProfile();
+                            if (onClose) onClose();
+                          }}
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--ink)] transition cursor-pointer active:scale-[0.98]"
+                        >
+                          <User className="w-3.5 h-3.5 text-sky-500" />
+                          <span>My Profile</span>
+                        </button>
+                      )}
+
                       {onOpenStudentSubmissions && (
                         <button
                           type="button"
@@ -465,7 +493,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--accent)] text-white hover:opacity-95 transition cursor-pointer shadow-xs active:scale-[0.98]"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
-                          <span>My Marks & Submissions</span>
+                          <span>My Marks &amp; Submissions</span>
                         </button>
                       )}
 
