@@ -51,6 +51,8 @@ interface ClassManagerModalProps {
   onAddSubject?: (newSubject: SubjectCategory) => Promise<void>;
   onDeleteSubject?: (subjectId: string) => Promise<void>;
   onAdminProfileUpdated?: (name: string, username: string) => void;
+  initialTab?: 'classes' | 'subjects' | 'passcode' | 'students';
+  sectionOnly?: boolean;
 }
 
 export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
@@ -64,9 +66,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   onAddSubject,
   onDeleteSubject,
   onAdminProfileUpdated,
+  initialTab = 'classes',
+  sectionOnly = false,
 }) => {
   // Main view tab: 'classes' | 'subjects' | 'passcode' | 'students'
-  const [activeTab, setActiveTab] = useState<'classes' | 'subjects' | 'passcode' | 'students'>('classes');
+  const [activeTab, setActiveTab] = useState<'classes' | 'subjects' | 'passcode' | 'students'>(initialTab || 'classes');
 
   // ==========================================
   // CLASSES MANAGEMENT STATE
@@ -298,6 +302,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setActiveTab(initialTab || 'classes');
       loadStudents();
       fetchAdminCredentials()
         .then((d) => {
@@ -314,7 +319,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         setNewStudentClassId(classes[0].id);
       }
     }
-  }, [isOpen, classes]);
+  }, [isOpen, initialTab, classes]);
 
   if (!isOpen) return null;
 
@@ -664,17 +669,41 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {/* MODAL HEADER WITH DIFFERENTIATED TABS                    */}
         {/* ========================================================= */}
         <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[var(--border)] bg-[var(--surface-higher)] shrink-0">
-          <div className="flex items-center justify-between gap-2 mb-3">
+          <div className={`flex items-center justify-between gap-2 ${sectionOnly ? '' : 'mb-3'}`}>
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5" />
+                {sectionOnly && activeTab === 'subjects' ? (
+                  <Tag className="w-5 h-5" />
+                ) : sectionOnly && activeTab === 'students' ? (
+                  <Users className="w-5 h-5" />
+                ) : sectionOnly && activeTab === 'passcode' ? (
+                  <User className="w-5 h-5" />
+                ) : (
+                  <GraduationCap className="w-5 h-5" />
+                )}
               </div>
               <div className="min-w-0">
                 <h2 className="font-bold text-sm sm:text-base text-[var(--ink)] truncate">
-                  Manage Classes &amp; Student Credentials
+                  {sectionOnly
+                    ? activeTab === 'classes'
+                      ? 'Manage Classes'
+                      : activeTab === 'subjects'
+                      ? 'Manage Subjects'
+                      : activeTab === 'students'
+                      ? 'Student Passwords'
+                      : 'My Profile'
+                    : 'Manage Classes & Student Credentials'}
                 </h2>
                 <p className="text-[11px] text-[var(--ink-muted)] truncate">
-                  Configure class grades and access every student's registered ID &amp; password
+                  {sectionOnly
+                    ? activeTab === 'classes'
+                      ? 'Create class grades, sections, and student class passcodes'
+                      : activeTab === 'subjects'
+                      ? 'Create and organize subjects across your classes'
+                      : activeTab === 'students'
+                      ? 'View, add, reset, and manage registered student IDs & passwords'
+                      : 'Manage your administrator profile and password'
+                    : 'Configure class grades, subjects, and registered student credentials'}
                 </p>
               </div>
             </div>
@@ -688,6 +717,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
           </div>
 
           {/* Differentiated Segmented Tab Bar */}
+          {!sectionOnly && (
           <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] w-full sm:w-fit">
             <button
               type="button"
@@ -756,6 +786,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
               </span>
             </button>
           </div>
+          )}
         </div>
 
         {/* Global Notices */}
@@ -1997,6 +2028,8 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
           <span className="text-[11px] text-[var(--ink-muted)]">
             {activeTab === 'classes'
               ? `${classes.length} academic classes configured`
+              : activeTab === 'subjects'
+              ? `${subjects.filter(s => s.id !== 'all').length} subjects configured`
               : `${students.length} registered student credentials`}
           </span>
           <button

@@ -75,6 +75,7 @@ interface AdminPanelProps {
   editingFile?: FileItem | null;
   onOpenSubmissions?: (studentNameOrId?: string, quizId?: string) => void;
   initialTab?: 'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings';
+  profileOnly?: boolean;
   defaultClassId?: string;
   defaultSubject?: string;
   adminName?: string;
@@ -101,12 +102,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   editingFile,
   onOpenSubmissions,
   initialTab = 'upload',
+  profileOnly = false,
   defaultClassId,
   defaultSubject,
   adminName = 'Sudeep Shrestha',
   onAdminProfileUpdated,
 }) => {
-  const [tab, setTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>(initialTab || 'upload');
+  const [tab, setTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>(profileOnly ? 'settings' : (initialTab || 'upload'));
 
   // Tests / Assessment Management state
   const [testSearch, setTestSearch] = useState<string>('');
@@ -128,10 +130,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const settingsTabBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (initialTab && isOpen) {
-      setTab(initialTab);
+    if (isOpen) {
+      setTab(profileOnly ? 'settings' : (initialTab || 'upload'));
     }
-  }, [initialTab, isOpen]);
+  }, [initialTab, profileOnly, isOpen]);
 
   useEffect(() => {
     if (isOpen && tab === 'settings' && settingsTabBtnRef.current) {
@@ -191,10 +193,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   useEffect(() => {
-    if (tab === 'students') {
+    if (isOpen && (!profileOnly || tab === 'students')) {
       loadStudents();
     }
-  }, [tab]);
+  }, [isOpen, profileOnly, tab]);
 
   const filteredStudentsList = useMemo(() => {
     return students
@@ -730,114 +732,149 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 xs:p-2 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
       <div
-        className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] flex flex-col overflow-hidden text-[var(--ink)] transition-all duration-200"
+        className={`bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl w-full ${
+          profileOnly ? 'max-w-2xl' : 'max-w-4xl'
+        } max-h-[94vh] sm:max-h-[90vh] flex flex-col overflow-hidden text-[var(--ink)] transition-all duration-200`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-[var(--border)] flex items-center justify-between gap-2.5 bg-[var(--surface-higher)] shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Upload className="w-4 h-4" />
+        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[var(--border)] bg-[var(--surface-higher)] shrink-0 space-y-3">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                {profileOnly ? <User className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-bold text-sm sm:text-base text-[var(--ink)] leading-tight truncate">
+                  {profileOnly ? 'My Profile' : editingFile ? 'Edit Class Material' : 'Teacher Admin Portal'}
+                </h2>
+                <p className="text-[11px] sm:text-xs text-[var(--ink-muted)] truncate">
+                  {profileOnly
+                    ? 'Manage your administrator name, username, and login password'
+                    : 'Upload files, manage class materials, and organize content'}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="font-bold text-xs sm:text-sm text-[var(--ink)] leading-tight truncate">
-                {editingFile ? 'Edit Class Material' : 'Teacher Admin Portal'}
-              </h2>
-              <p className="text-[10.5px] text-[var(--ink-muted)] truncate">
-                Upload files, manage class materials, and organize content
-              </p>
-            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] rounded-xl transition cursor-pointer shrink-0"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] rounded-lg border border-transparent hover:border-[var(--border)] transition cursor-pointer shrink-0"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+          {/* Clean Segmented Button Bar (Hidden in focused My Profile dialog) */}
+          {!profileOnly && (
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] w-full">
+              <button
+                type="button"
+                onClick={() => setTab('upload')}
+                id="tab-upload"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  tab === 'upload'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload Material</span>
+              </button>
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center border-b border-[var(--border)] bg-[var(--surface-higher)]/70 px-3 sm:px-5 gap-1 sm:gap-1.5 overflow-x-auto text-xs font-semibold no-scrollbar shrink-0">
-          <button
-            onClick={() => setTab('upload')}
-            id="tab-upload"
-            className={`py-2 px-2.5 sm:px-3 border-b-2 flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
-              tab === 'upload'
-                ? 'border-[var(--accent)] text-[var(--accent)] font-bold'
-                : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload Material</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setTab('classes')}
+                id="tab-classes"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  tab === 'classes'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                }`}
+              >
+                <School className="w-3.5 h-3.5" />
+                <span>Classes</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  tab === 'classes' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                }`}>
+                  {classes.length}
+                </span>
+              </button>
 
-          <button
-            onClick={() => setTab('classes')}
-            id="tab-classes"
-            className={`py-2.5 sm:py-3 px-3 sm:px-3.5 border-b-2 flex items-center gap-1.5 sm:gap-2 transition shrink-0 cursor-pointer ${
-              tab === 'classes'
-                ? 'border-[var(--accent)] text-[var(--accent)] font-bold'
-                : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <School className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>Classes ({classes.length})</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setTab('subjects')}
+                id="tab-subjects"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  tab === 'subjects'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                }`}
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>Subjects</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  tab === 'subjects' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                }`}>
+                  {subjects.filter(s => s.id !== 'all').length}
+                </span>
+              </button>
 
-          <button
-            onClick={() => setTab('subjects')}
-            id="tab-subjects"
-            className={`py-2.5 sm:py-3 px-3 sm:px-3.5 border-b-2 flex items-center gap-1.5 sm:gap-2 transition shrink-0 cursor-pointer ${
-              tab === 'subjects'
-                ? 'border-[var(--accent)] text-[var(--accent)] font-bold'
-                : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <Tag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>Subjects ({subjects.filter(s => s.id !== 'all').length})</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setTab('students')}
+                id="tab-students"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  tab === 'students'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Students</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  tab === 'students' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                }`}>
+                  {students.length}
+                </span>
+              </button>
 
-          <button
-            onClick={() => setTab('students')}
-            id="tab-students"
-            className={`py-2.5 sm:py-3 px-3 sm:px-3.5 border-b-2 flex items-center gap-1.5 sm:gap-2 transition shrink-0 cursor-pointer ${
-              tab === 'students'
-                ? 'border-[var(--accent)] text-[var(--accent)] font-bold'
-                : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>Students ({students.length})</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setTab('tests')}
+                id="tab-tests"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  tab === 'tests'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                }`}
+              >
+                <FileQuestion className="w-3.5 h-3.5" />
+                <span>Tests &amp; Quizzes</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  tab === 'tests' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                }`}>
+                  {quizzes.length}
+                </span>
+              </button>
 
-          <button
-            onClick={() => setTab('tests')}
-            id="tab-tests"
-            className={`py-2.5 sm:py-3 px-3 sm:px-3.5 border-b-2 flex items-center gap-1.5 sm:gap-2 transition shrink-0 cursor-pointer ${
-              tab === 'tests'
-                ? 'border-[var(--accent)] text-[var(--accent)] font-bold'
-                : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <FileQuestion className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>Tests & Quizzes ({quizzes.length})</span>
-          </button>
-
-          <button
-            ref={settingsTabBtnRef}
-            onClick={() => setTab('settings')}
-            id="tab-settings"
-            className={`py-2.5 sm:py-3 px-3 sm:px-3.5 border-b-2 flex items-center gap-1.5 sm:gap-2 transition shrink-0 cursor-pointer ${
-              tab === 'settings'
-                ? 'border-[var(--accent)] text-[var(--accent)] font-bold'
-                : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>My Profile</span>
-          </button>
+              <button
+                ref={settingsTabBtnRef}
+                type="button"
+                onClick={() => setTab('settings')}
+                id="tab-settings"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  tab === 'settings'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>My Profile</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Body Content */}
@@ -2633,7 +2670,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {tab === 'settings' && (() => {
             const pwdCheck = validateAdminPasswordFormat(newPasswordInput);
             return (
-              <div className="max-w-xl space-y-5">
+              <div className={profileOnly ? 'w-full space-y-4' : 'max-w-xl space-y-5'}>
                 {/* Profile Overview Card (Name & Username only — password is never exposed) */}
                 <div className="bg-[var(--surface-higher)] p-5 border border-[var(--border)] rounded-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
@@ -2806,6 +2843,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             );
           })()}
+        </div>
+
+        {/* Clean Modal Footer */}
+        <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--surface-higher)] flex items-center justify-between gap-2 shrink-0">
+          <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+            {profileOnly ? 'Administrator profile settings' : `${classes.length} classes • ${students.length} students`}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn btn-secondary px-4 py-1.5 text-xs font-bold cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       </div>
 

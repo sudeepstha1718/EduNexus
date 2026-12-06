@@ -686,6 +686,9 @@ export function buildFullPrintHtmlDocument(
         page-break-before: always !important;
         margin-top: 0 !important;
       }
+      .student-paper-bundle:last-child {
+        margin-bottom: 0 !important;
+      }
       .exam-page, .academic-paper-layout {
         position: relative !important;
         box-sizing: border-box !important;
@@ -693,11 +696,11 @@ export function buildFullPrintHtmlDocument(
         max-width: 100% !important;
         margin: 0 auto 20px auto !important;
         background: #ffffff !important;
-        padding: 13mm 16mm 16mm 16mm !important;
+        padding: 10mm 16mm 12mm 16mm !important;
         border-radius: 6px;
         border: 1px solid #cbd5e1;
         box-shadow: 0 4px 14px rgba(0,0,0,0.06);
-        min-height: 296mm;
+        min-height: 292mm;
         height: auto;
         display: block !important;
         overflow: visible;
@@ -709,9 +712,39 @@ export function buildFullPrintHtmlDocument(
         column-fill: auto !important;
         width: 100% !important;
       }
+      .exam-two-col-grid {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+        gap: 0 !important;
+        align-items: stretch !important;
+        width: 100% !important;
+      }
+      .exam-col-left {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6.5px !important;
+        padding-right: 3mm !important;
+        border-right: 1.2px solid #e2e8f0 !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .exam-col-right {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6.5px !important;
+        padding-left: 3mm !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .exam-col-left > .q-card,
+      .exam-col-right > .q-card,
+      .exam-content-classic > .q-card {
+        margin-bottom: 0 !important;
+      }
       .exam-content-classic {
         display: flex;
         flex-direction: column;
+        gap: 6.5px;
         width: 100%;
       }
       .q-card {
@@ -721,7 +754,6 @@ export function buildFullPrintHtmlDocument(
         box-shadow: none !important;
         break-inside: avoid !important;
         page-break-inside: avoid !important;
-        -webkit-column-break-inside: avoid !important;
         display: block !important;
         width: 100%;
         box-sizing: border-box;
@@ -744,6 +776,8 @@ export function buildFullPrintHtmlDocument(
           margin: 0 !important;
           background: #ffffff !important;
           width: 210mm !important;
+          height: auto !important;
+          min-height: 0 !important;
         }
         .no-print {
           display: none !important;
@@ -755,38 +789,31 @@ export function buildFullPrintHtmlDocument(
         .page-footer {
           display: none !important;
         }
+        .student-paper-bundle:last-child {
+          break-after: avoid !important;
+          page-break-after: avoid !important;
+          margin-bottom: 0 !important;
+        }
         .exam-page, .academic-paper-layout {
           position: relative !important;
           box-shadow: none !important;
           border: none !important;
           border-radius: 0 !important;
-          padding: ${totalStudents > 1 ? '10mm 16mm 11mm 16mm' : '13mm 16mm 16mm 16mm'} !important;
+          padding: 10mm 16mm 12mm 16mm !important;
           margin: 0 auto !important;
           width: 210mm !important;
           max-width: 100% !important;
-          min-height: ${totalStudents > 1 ? '294mm' : '0'} !important;
-          height: ${totalStudents > 1 ? '294mm' : 'auto'} !important;
+          min-height: 292mm !important;
+          height: 292mm !important;
           max-height: none !important;
           overflow: visible !important;
           display: block !important;
           box-sizing: border-box !important;
         }
-        ${totalStudents === 1 ? `
-        .student-paper-bundle > .exam-page:first-child .page-student-name {
-          position: fixed !important;
-          bottom: 6.5mm !important;
-          left: 0 !important;
-          right: 0 !important;
-          z-index: 9999 !important;
-        }
-        .student-paper-bundle > .exam-page + .exam-page .page-student-name {
-          display: none !important;
-        }
-        ` : `
-        .student-paper-bundle:last-child {
-          break-after: avoid !important;
-          page-break-after: avoid !important;
-          margin-bottom: 0 !important;
+        .exam-page.exam-page-tall, .academic-paper-layout.exam-page-tall {
+          height: auto !important;
+          min-height: 292mm !important;
+          padding-bottom: 16mm !important;
         }
         .student-paper-bundle:last-child > .exam-page:last-child {
           break-after: avoid !important;
@@ -794,7 +821,7 @@ export function buildFullPrintHtmlDocument(
         }
         .page-student-name {
           position: absolute !important;
-          bottom: 4mm !important;
+          bottom: 4.5mm !important;
           left: 0 !important;
           right: 0 !important;
           width: 100% !important;
@@ -803,21 +830,47 @@ export function buildFullPrintHtmlDocument(
           text-align: center !important;
           z-index: 9999 !important;
         }
-        `}
         .exam-page + .exam-page {
           break-before: page !important;
           page-break-before: always !important;
+        }
+        .exam-two-col-grid {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+          gap: 0 !important;
+          align-items: stretch !important;
+          width: 100% !important;
+        }
+        .exam-col-left {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 6.5px !important;
+          padding-right: 3mm !important;
+          border-right: 1.2px solid #e2e8f0 !important;
+          min-width: 0 !important;
+        }
+        .exam-col-right {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 6.5px !important;
+          padding-left: 3mm !important;
+          min-width: 0 !important;
+        }
+        .exam-col-left > .q-card,
+        .exam-col-right > .q-card,
+        .exam-content-classic > .q-card {
+          margin-bottom: 0 !important;
         }
         .exam-content-flow {
           column-count: 2 !important;
           column-gap: 6mm !important;
           column-rule: 1.2px solid #e2e8f0 !important;
-          ${totalStudents > 1 ? '' : 'column-fill: auto !important;'}
           width: 100% !important;
         }
         .exam-content-classic {
           display: flex !important;
           flex-direction: column !important;
+          gap: 6.5px !important;
           width: 100% !important;
         }
         .q-card {
@@ -826,7 +879,6 @@ export function buildFullPrintHtmlDocument(
           box-shadow: none !important;
           break-inside: avoid !important;
           page-break-inside: avoid !important;
-          -webkit-column-break-inside: avoid !important;
           display: block !important;
           width: 100% !important;
           box-sizing: border-box !important;
@@ -851,7 +903,7 @@ export function buildFullPrintHtmlDocument(
         </div>
       </div>
       <div style="display: flex; gap: 8px;">
-        <button id="main-print-btn" onclick="if (window.__paginateFlowIntoPages) window.__paginateFlowIntoPages(); window.print();" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">
+        <button id="main-print-btn" onclick="if (window.__paginateFlowIntoPages) window.__paginateFlowIntoPages(true); window.print();" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
           ${printBtnLabel}
         </button>
@@ -880,103 +932,161 @@ export function buildFullPrintHtmlDocument(
             }
           }
         }
-        var didPaginate = false;
-        function paginateFlowIntoPages() {
-          if (didPaginate) return;
-          didPaginate = true;
+        function paginateFlowIntoPages(forcePrintWidth) {
           try {
-            var isBatchDoc = ${totalStudents > 1 ? 'true' : 'false'};
-            // 294mm sheet capacity minus 21mm batch padding (10mm top + 11mm bottom) maximizes Col 1 space (Q7 fits under Q6) inside A4 297mm
+            // Unified 291mm A4 budget minus 22mm padding (10mm top + 12mm bottom) inside 292mm fixed page height (< 297mm A4)
             var probe = document.createElement('div');
-            probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;height:' + (isBatchDoc ? '294mm' : '286mm') + ';visibility:hidden;padding:0;margin:0;';
+            probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;height:291mm;visibility:hidden;padding:0;margin:0;';
             document.body.appendChild(probe);
-            var safePageH = probe.getBoundingClientRect().height || (isBatchDoc ? 1111 : 1080);
+            var safePageH = probe.getBoundingClientRect().height || 1100;
 
-            probe.style.height = isBatchDoc ? '21mm' : '29mm';
-            var padV = probe.getBoundingClientRect().height || (isBatchDoc ? 79 : 110);
+            probe.style.height = '22mm'; // 10mm top + 12mm bottom
+            var padV = probe.getBoundingClientRect().height || 83;
             document.body.removeChild(probe);
 
             var bundles = Array.from(document.querySelectorAll('.student-paper-bundle'));
             bundles.forEach(function(bundle) {
-              var firstPage = bundle.querySelector('.exam-page');
-              if (!firstPage) return;
+              var pages = Array.from(bundle.querySelectorAll(':scope > .exam-page'));
+              if (!pages.length) return;
+              var firstPage = pages[0];
 
               var masthead = firstPage.querySelector('.exam-masthead');
               var studentTag = firstPage.querySelector('.page-student-name');
-              var flow = firstPage.querySelector('.exam-content-flow') || firstPage.querySelector('.exam-content-classic');
+              var flow = firstPage.querySelector('.exam-content-flow') || firstPage.querySelector('.exam-two-col-grid') || firstPage.querySelector('.exam-content-classic');
               if (!flow) return;
 
-              var isTwoCol = flow.classList.contains('exam-content-flow');
-              var mastheadH = masthead ? (masthead.getBoundingClientRect().height + 9) : 0;
+              var isTwoCol = flow.classList.contains('exam-content-flow') || flow.classList.contains('exam-two-col-grid');
 
-              var availH1 = Math.max(200, Math.floor(safePageH - padV - mastheadH));
-              var availHNext = Math.max(250, Math.floor(safePageH - padV));
-
-              var allCards = Array.from(flow.querySelectorAll(':scope > .q-card'));
+              // Idempotent card collection across all pages (handles re-runs on beforeprint or image load)
+              var allCards = [];
+              pages.forEach(function(pg) {
+                Array.from(pg.querySelectorAll('.q-card')).forEach(function(c) {
+                  allCards.push(c);
+                });
+              });
               if (!allCards.length) return;
 
-              // Helper to fit as many cards as possible from 'cardsPool' into 'targetFlow' of height 'maxH'
-              function fillContainer(targetFlow, cardsPool, maxH, isTwoColumn) {
+              for (var extraIdx = 1; extraIdx < pages.length; extraIdx++) {
+                if (pages[extraIdx].parentNode === bundle) {
+                  bundle.removeChild(pages[extraIdx]);
+                }
+              }
+
+              // Temporarily measure at exact 210mm borderless A4 print geometry even on narrow viewports
+              var prevWidth = firstPage.style.width;
+              var prevMaxWidth = firstPage.style.maxWidth;
+              var prevMinHeight = firstPage.style.minHeight;
+              var prevBorder = firstPage.style.borderWidth;
+              if (forcePrintWidth !== false) {
+                firstPage.style.setProperty('width', '210mm', 'important');
+                firstPage.style.setProperty('max-width', 'none', 'important');
+                firstPage.style.setProperty('min-height', '0', 'important');
+                firstPage.style.setProperty('border-width', '0px', 'important');
+              }
+
+              var mastheadH = masthead ? Math.ceil(masthead.getBoundingClientRect().height + 9) : 0;
+
+              var maxMainH = Math.max(250, Math.floor(safePageH - padV - 4));
+              var availH1 = Math.max(200, Math.floor(maxMainH - mastheadH));
+              var availHNext = maxMainH;
+
+              // Deterministic explicit 2-column filler: packs Column 1 completely first, then Column 2
+              function fillExplicitTwoCol(targetFlow, cardsPool, maxH) {
+                targetFlow.className = 'exam-two-col-grid';
+                targetFlow.removeAttribute('style');
                 targetFlow.innerHTML = '';
-                var colBoxH = maxH;
-                if (isTwoColumn) {
-                  targetFlow.style.height = colBoxH + 'px';
-                  targetFlow.style.columnCount = '2';
-                  targetFlow.style.columnGap = '6mm';
-                  targetFlow.style.columnRule = '1.2px solid #e2e8f0';
-                  targetFlow.style.columnFill = 'auto';
-                } else {
-                  targetFlow.style.height = 'auto';
+
+                var colLeft = document.createElement('div');
+                colLeft.className = 'exam-col-left';
+                var colRight = document.createElement('div');
+                colRight.className = 'exam-col-right';
+                targetFlow.appendChild(colLeft);
+                targetFlow.appendChild(colRight);
+
+                var leftCards = [];
+                var rightCards = [];
+                var overflow = [];
+                var idx = 0;
+
+                // 1. Pack Column 1 completely up to maxH
+                while (idx < cardsPool.length) {
+                  var card = cardsPool[idx];
+                  colLeft.appendChild(card);
+                  if (leftCards.length > 0 && colLeft.getBoundingClientRect().height > maxH) {
+                    colLeft.removeChild(card);
+                    break;
+                  }
+                  leftCards.push(card);
+                  idx++;
                 }
 
-                cardsPool.forEach(function(c) { targetFlow.appendChild(c); });
+                // 2. Pack Column 2 completely up to maxH
+                while (idx < cardsPool.length) {
+                  var rCard = cardsPool[idx];
+                  colRight.appendChild(rCard);
+                  if (rightCards.length > 0 && colRight.getBoundingClientRect().height > maxH) {
+                    colRight.removeChild(rCard);
+                    break;
+                  }
+                  // If even the first card in Column 2 exceeds maxH when Column 1 was short, keep at least 1 card only if Column 1 is empty; otherwise overflow
+                  if (rightCards.length === 0 && colRight.getBoundingClientRect().height > maxH && leftCards.length > 0) {
+                    colRight.removeChild(rCard);
+                    break;
+                  }
+                  rightCards.push(rCard);
+                  idx++;
+                }
 
-                var overflow = [];
+                // Remaining cards overflow to the next page
+                while (idx < cardsPool.length) {
+                  overflow.push(cardsPool[idx]);
+                  idx++;
+                }
+
+                // 3. If ALL cards fit on this single/last page and Column 2 ended up empty (short quiz or sparse final page), balance evenly across both columns
+                if (overflow.length === 0 && rightCards.length === 0 && leftCards.length >= 2) {
+                  var splitAt = Math.ceil(leftCards.length / 2);
+                  colLeft.innerHTML = '';
+                  colRight.innerHTML = '';
+                  for (var li = 0; li < leftCards.length; li++) {
+                    if (li < splitAt) colLeft.appendChild(leftCards[li]);
+                    else colRight.appendChild(leftCards[li]);
+                  }
+                }
+
+                return overflow;
+              }
+
+              function fillContainer(targetFlow, cardsPool, maxH, isTwoColumn) {
                 if (isTwoColumn) {
-                  while (cardsPool.length > 1 && (targetFlow.scrollWidth > targetFlow.clientWidth + 2 || targetFlow.scrollHeight > colBoxH + 1)) {
-                    var removed = cardsPool.pop();
-                    overflow.unshift(removed);
-                    targetFlow.removeChild(removed);
-                  }
-                  if (isBatchDoc) {
-                    var flowRect = targetFlow.getBoundingClientRect();
-                    var hasSecondColCard = false;
-                    var maxCardBottom = 0;
-                    for (var ci = 0; ci < cardsPool.length; ci++) {
-                      var cr = cardsPool[ci].getBoundingClientRect();
-                      if (cr.left - flowRect.left > flowRect.width * 0.4) {
-                        hasSecondColCard = true;
-                      }
-                      var relBottom = cr.bottom - flowRect.top;
-                      if (relBottom > maxCardBottom) {
-                        maxCardBottom = relBottom;
-                      }
+                  return fillExplicitTwoCol(targetFlow, cardsPool, maxH);
+                }
+                targetFlow.innerHTML = '';
+                targetFlow.style.height = 'auto';
+                var placed = [];
+                var overflow = [];
+                for (var i = 0; i < cardsPool.length; i++) {
+                  var c = cardsPool[i];
+                  targetFlow.appendChild(c);
+                  if (placed.length > 0 && targetFlow.getBoundingClientRect().height > maxH) {
+                    targetFlow.removeChild(c);
+                    for (var j = i; j < cardsPool.length; j++) {
+                      overflow.push(cardsPool[j]);
                     }
-                    if (hasSecondColCard) {
-                      // Pack Column 1 first (so Q7 fills below Q6) with +28px print font slack without stretching past 293mm
-                      var fittedH = Math.min(colBoxH, Math.max(120, Math.ceil(maxCardBottom + 28)));
-                      targetFlow.style.height = fittedH + 'px';
-                      targetFlow.style.columnFill = 'auto';
-                    } else {
-                      // Short last page with only a few cards balances cleanly at top
-                      targetFlow.style.height = 'auto';
-                      targetFlow.style.columnFill = 'balance';
-                    }
-                  } else if (overflow.length === 0) {
-                    targetFlow.style.height = 'auto';
-                    targetFlow.style.columnFill = 'balance';
+                    break;
                   }
-                } else {
-                  while (cardsPool.length > 1 && targetFlow.scrollHeight > colBoxH + 1) {
-                    var removedClassic = cardsPool.pop();
-                    overflow.unshift(removedClassic);
-                    targetFlow.removeChild(removedClassic);
-                  }
+                  placed.push(c);
                 }
                 return overflow;
               }
 
               var remaining = fillContainer(flow, allCards.slice(), availH1, isTwoCol);
+              var firstMain = firstPage.querySelector('.page-main-flow');
+              if (firstMain && firstMain.getBoundingClientRect().height > maxMainH + 2) {
+                firstPage.classList.add('exam-page-tall');
+              } else {
+                firstPage.classList.remove('exam-page-tall');
+              }
 
               while (remaining.length > 0) {
                 var nextPage = document.createElement('div');
@@ -987,10 +1097,7 @@ export function buildFullPrintHtmlDocument(
                 nextMain.style.cssText = 'display: flex; flex-direction: column; width: 100%;';
 
                 var nextFlow = document.createElement('div');
-                nextFlow.className = isTwoCol ? 'exam-content-flow' : 'exam-content-classic';
-                nextFlow.style.cssText = isTwoCol
-                  ? 'column-count: 2; column-gap: 6mm; column-rule: 1.2px solid #e2e8f0; column-fill: auto; width: 100%;'
-                  : 'display: flex; flex-direction: column; width: 100%;';
+                nextFlow.className = isTwoCol ? 'exam-two-col-grid' : 'exam-content-classic';
 
                 nextMain.appendChild(nextFlow);
                 nextPage.appendChild(nextMain);
@@ -999,8 +1106,33 @@ export function buildFullPrintHtmlDocument(
                   nextPage.appendChild(studentTag.cloneNode(true));
                 }
 
+                if (forcePrintWidth !== false) {
+                  nextPage.style.setProperty('width', '210mm', 'important');
+                  nextPage.style.setProperty('max-width', 'none', 'important');
+                  nextPage.style.setProperty('min-height', '0', 'important');
+                  nextPage.style.setProperty('border-width', '0px', 'important');
+                }
+
                 bundle.appendChild(nextPage);
                 remaining = fillContainer(nextFlow, remaining, availHNext, isTwoCol);
+
+                if (nextMain.getBoundingClientRect().height > maxMainH + 2) {
+                  nextPage.classList.add('exam-page-tall');
+                }
+
+                if (forcePrintWidth !== false) {
+                  nextPage.style.width = '';
+                  nextPage.style.maxWidth = '';
+                  nextPage.style.minHeight = '';
+                  nextPage.style.borderWidth = '';
+                }
+              }
+
+              if (forcePrintWidth !== false) {
+                firstPage.style.width = prevWidth;
+                firstPage.style.maxWidth = prevMaxWidth;
+                firstPage.style.minHeight = prevMinHeight;
+                firstPage.style.borderWidth = prevBorder;
               }
             });
           } catch (err) {
@@ -1009,7 +1141,7 @@ export function buildFullPrintHtmlDocument(
         }
 
         window.__paginateFlowIntoPages = paginateFlowIntoPages;
-        window.addEventListener('beforeprint', paginateFlowIntoPages);
+        window.addEventListener('beforeprint', function() { paginateFlowIntoPages(true); });
 
         var images = Array.from(document.querySelectorAll('img'));
         var pending = images.length;
@@ -1018,7 +1150,7 @@ export function buildFullPrintHtmlDocument(
         function triggerPrint() {
           if (!executed) {
             executed = true;
-            paginateFlowIntoPages();
+            paginateFlowIntoPages(true);
             if (!shouldAutoPrint) return;
             setTimeout(function() {
               window.focus();
@@ -1386,9 +1518,7 @@ export function generatePrintableQuestionsOnlyHtml(
     ? `<div class="exam-content-flow" style="column-count: 2; column-gap: 7mm; column-fill: auto; width: 100%;">${allCardsHtml}</div>`
     : `<div class="exam-content-classic" style="display: flex; flex-direction: column; width: 100%;">${allCardsHtml}</div>`;
 
-  const resolvedClassLabel = className || (quiz?.classId && quiz.classId !== 'all' ? quiz.classId : 'All Classes');
-
-  // Masthead matches Individual Print structure identically, with NO student name / roll no and NO score
+  // Masthead matches Individual Print structure identically, with clean write-in blanks for Name, Roll No, and Class (and NO answers/score)
   const mastheadHtml = `
       <div class="exam-masthead" style="border: 1.5px solid #0b2545; border-radius: 6px; background: #ffffff; margin-bottom: 9px; box-sizing: border-box; overflow: hidden; box-shadow: 0 1px 3px rgba(11, 37, 69, 0.06);">
         <!-- Top Institutional Bar with Crest & Board Identity -->
@@ -1421,8 +1551,11 @@ export function generatePrintableQuestionsOnlyHtml(
               </div>
             ` : ''}
             <div style="background: #f8fafc; border: 2px solid #0b2545; border-radius: 7px; padding: 5px 14px; text-align: center; box-shadow: 0 1px 3px rgba(11, 37, 69, 0.08); white-space: nowrap; display: flex; align-items: baseline; gap: 6px;">
-              <span style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; color: #334155; letter-spacing: 0.6px;">TOTAL MARKS:</span>
-              <span style="font-size: 18px; font-weight: 900; color: #0b2545; line-height: 1;">${totalMarks}</span>
+              <span style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; color: #334155; letter-spacing: 0.6px;">SCORE:</span>
+              <span style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 18px; font-weight: 900; color: #0b2545; line-height: 1;">
+                <span style="display: inline-block; width: 34px; border-bottom: 1.5px solid #334155; height: 14px;"></span>
+                <span style="font-size: 13.5px; font-weight: 800; color: #475569;">/ ${totalMarks}</span>
+              </span>
             </div>
           </div>
         </div>
@@ -1430,17 +1563,28 @@ export function generatePrintableQuestionsOnlyHtml(
         <!-- Classical Academic Double Rule Divider -->
         <div style="height: 3px; border-top: 2px solid #0b2545; border-bottom: 1px solid #0b2545; background: #ffffff;"></div>
 
-        <!-- Clean Single-Line Exam Metadata (NO Student Name, NO Candidate, NO Roll No) -->
-        <div style="background: #f8fafc; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 9px; flex-wrap: nowrap; overflow: hidden;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; flex: 1; overflow: hidden;">
-            <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-              <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">CLASS:</span>
-              <strong style="color: #0b2545; font-size: 11px; font-weight: 800; white-space: nowrap;">${escapeHtml(resolvedClassLabel)}</strong>
-            </div>
-            <div style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></div>
-            <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;">
-              <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px;">SUBJECT:</span>
-              <strong style="color: #0f172a; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(quiz?.subject || 'General')}</strong>
+        <!-- Blank Student Particulars Write-In Row (Name, Roll No, Class) -->
+        <div style="background: #ffffff; padding: 7px 14px 6px 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; border-bottom: 1px dashed #cbd5e1; flex-wrap: nowrap;">
+          <div style="display: flex; align-items: flex-end; gap: 6px; flex: 2.2; min-width: 0;">
+            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #475569; letter-spacing: 0.4px; white-space: nowrap;">NAME:</span>
+            <span style="flex: 1; border-bottom: 1.4px solid #334155; height: 13px; display: inline-block; min-width: 80px;"></span>
+          </div>
+          <div style="display: flex; align-items: flex-end; gap: 6px; flex: 0.9; min-width: 0;">
+            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #475569; letter-spacing: 0.4px; white-space: nowrap;">ROLL NO:</span>
+            <span style="flex: 1; border-bottom: 1.4px solid #334155; height: 13px; display: inline-block; min-width: 45px;"></span>
+          </div>
+          <div style="display: flex; align-items: flex-end; gap: 6px; flex: 1; min-width: 0;">
+            <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #475569; letter-spacing: 0.4px; white-space: nowrap;">CLASS:</span>
+            <span style="flex: 1; border-bottom: 1.4px solid #334155; height: 13px; display: inline-block; min-width: 55px;"></span>
+          </div>
+        </div>
+
+        <!-- Compact Exam Metadata Strip (Subject left blank for write-in) -->
+        <div style="background: #f8fafc; padding: 5px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 9px; flex-wrap: nowrap; overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; flex: 1; overflow: hidden;">
+            <div style="display: flex; align-items: flex-end; gap: 5px; flex: 1; min-width: 110px; max-width: 210px;">
+              <span style="font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px; white-space: nowrap;">SUBJECT:</span>
+              <span style="flex: 1; border-bottom: 1.4px solid #334155; height: 12px; display: inline-block; min-width: 75px;"></span>
             </div>
             <div style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></div>
             <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">

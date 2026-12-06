@@ -22,6 +22,8 @@ import {
   CheckCircle2,
   FolderOpen,
   User,
+  Tag,
+  KeyRound,
 } from 'lucide-react';
 import { ClassItem, StudentUser } from '../types';
 import { AppLogo } from './AppLogo';
@@ -38,6 +40,8 @@ export interface SidebarProps {
   selectedClassId: string;
   onSelectClass?: (classId: string) => void;
   onManageClasses?: () => void;
+  onManageSubjects?: () => void;
+  onManageStudents?: () => void;
   onSwitchClass?: () => void;
   activeTab: 'files' | 'quizzes' | 'homework' | 'lessons';
   onTabChange: (tab: 'files' | 'quizzes' | 'homework' | 'lessons') => void;
@@ -73,6 +77,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   selectedClassId,
   onSelectClass,
   onManageClasses,
+  onManageSubjects,
+  onManageStudents,
   onSwitchClass,
   activeTab,
   onTabChange,
@@ -412,6 +418,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <Plus className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                     <span>Add Syllabus Topic</span>
+                  </button>
+                )}
+
+                {onManageSubjects && (
+                  <button
+                    type="button"
+                    id="sidebar-manage-subjects-btn"
+                    onClick={() => {
+                      onManageSubjects();
+                      if (onClose) onClose();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
+                  >
+                    <Tag className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>Manage Subjects</span>
+                  </button>
+                )}
+
+                {onManageStudents && (
+                  <button
+                    type="button"
+                    id="sidebar-manage-students-btn"
+                    onClick={() => {
+                      onManageStudents();
+                      if (onClose) onClose();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+                    <span>Student Passwords</span>
                   </button>
                 )}
 

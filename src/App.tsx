@@ -144,7 +144,9 @@ export default function App() {
   const [isPinModalOpen, setIsPinModalOpen] = useState<boolean>(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState<boolean>(false);
   const [adminPanelInitialTab, setAdminPanelInitialTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>('upload');
+  const [adminPanelProfileOnly, setAdminPanelProfileOnly] = useState<boolean>(false);
   const [isClassManagerOpen, setIsClassManagerOpen] = useState<boolean>(false);
+  const [classManagerInitialTab, setClassManagerInitialTab] = useState<'classes' | 'subjects' | 'students'>('classes');
   const [editingFile, setEditingFile] = useState<FileItem | null>(null);
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
 
@@ -938,6 +940,7 @@ export default function App() {
             onToggleAdmin={handleToggleAdmin}
             onOpenUpload={() => {
               setEditingFile(null);
+              setAdminPanelProfileOnly(false);
               setIsAdminPanelOpen(true);
             }}
             totalFilesCount={filteredFiles.length}
@@ -1024,6 +1027,7 @@ export default function App() {
   const openAdminProfile = () => {
     setEditingFile(null);
     setAdminPanelInitialTab('settings');
+    setAdminPanelProfileOnly(true);
     setIsAdminPanelOpen(true);
   };
 
@@ -1050,6 +1054,7 @@ export default function App() {
           setIsAdminPanelOpen(false);
           setEditingFile(null);
           setAdminPanelInitialTab('upload');
+          setAdminPanelProfileOnly(false);
         }}
         classes={classes}
         subjects={subjects}
@@ -1078,6 +1083,7 @@ export default function App() {
           handleOpenSubmissions(targetQuiz, studentQuery);
         }}
         initialTab={adminPanelInitialTab}
+        profileOnly={adminPanelProfileOnly}
         defaultClassId={effectiveClassId}
         defaultSubject={selectedSubject}
         adminName={adminName}
@@ -1194,6 +1200,8 @@ export default function App() {
         onAddSubject={handleAddSubject}
         onDeleteSubject={handleDeleteSubject}
         onAdminProfileUpdated={(updatedName) => setAdminName(updatedName)}
+        initialTab={classManagerInitialTab}
+        sectionOnly={true}
       />
 
       {/* Toast Notification */}
@@ -1233,7 +1241,18 @@ export default function App() {
             setSelectedSubject('all');
             setSearchQuery('');
           }}
-          onManageClasses={() => setIsClassManagerOpen(true)}
+          onManageClasses={() => {
+            setClassManagerInitialTab('classes');
+            setIsClassManagerOpen(true);
+          }}
+          onManageSubjects={() => {
+            setClassManagerInitialTab('subjects');
+            setIsClassManagerOpen(true);
+          }}
+          onManageStudents={() => {
+            setClassManagerInitialTab('students');
+            setIsClassManagerOpen(true);
+          }}
           onSwitchClass={handleSwitchClass}
           activeTab={activeTab}
           onTabChange={(tab) => {
@@ -1254,6 +1273,7 @@ export default function App() {
           onOpenUpload={() => {
             setEditingFile(null);
             setAdminPanelInitialTab('upload');
+            setAdminPanelProfileOnly(false);
             setIsAdminPanelOpen(true);
           }}
           onOpenCreateQuiz={() => {
@@ -1282,6 +1302,7 @@ export default function App() {
             onOpenUpload={() => {
               setEditingFile(null);
               setAdminPanelInitialTab('upload');
+              setAdminPanelProfileOnly(false);
               setIsAdminPanelOpen(true);
             }}
             totalFilesCount={filteredFiles.length}
@@ -1401,7 +1422,18 @@ export default function App() {
           setSelectedSubject('all');
           setSearchQuery('');
         }}
-        onManageClasses={() => setIsClassManagerOpen(true)}
+        onManageClasses={() => {
+          setClassManagerInitialTab('classes');
+          setIsClassManagerOpen(true);
+        }}
+        onManageSubjects={() => {
+          setClassManagerInitialTab('subjects');
+          setIsClassManagerOpen(true);
+        }}
+        onManageStudents={() => {
+          setClassManagerInitialTab('students');
+          setIsClassManagerOpen(true);
+        }}
         onSwitchClass={handleSwitchClass}
         activeTab={activeTab}
         onTabChange={(tab) => {
@@ -1421,6 +1453,7 @@ export default function App() {
         onOpenUpload={() => {
           setEditingFile(null);
           setAdminPanelInitialTab('upload');
+          setAdminPanelProfileOnly(false);
           setIsAdminPanelOpen(true);
         }}
         onOpenCreateQuiz={() => {
@@ -1452,6 +1485,7 @@ export default function App() {
           onOpenUpload={() => {
             setEditingFile(null);
             setAdminPanelInitialTab('upload');
+            setAdminPanelProfileOnly(false);
             setIsAdminPanelOpen(true);
           }}
           onOpenCreateQuiz={() => {
@@ -1592,6 +1626,7 @@ export default function App() {
                       onClick={() => {
                         setEditingFile(null);
                         setAdminPanelInitialTab('upload');
+                        setAdminPanelProfileOnly(false);
                         setIsAdminPanelOpen(true);
                       }}
                       className="btn btn-primary w-full xs:w-auto justify-center py-2 px-3.5 text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
@@ -1671,6 +1706,7 @@ export default function App() {
                           onPinToggle={handlePinToggleFile}
                           onEdit={(f) => {
                             setEditingFile(f);
+                            setAdminPanelProfileOnly(false);
                             setIsAdminPanelOpen(true);
                           }}
                           onDelete={handleDeleteFile}
@@ -1728,6 +1764,8 @@ export default function App() {
                             type="button"
                             onClick={() => {
                               setEditingFile(null);
+                              setAdminPanelInitialTab('upload');
+                              setAdminPanelProfileOnly(false);
                               setIsAdminPanelOpen(true);
                             }}
                             className="w-full xs:w-auto justify-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-sm"
