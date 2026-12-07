@@ -123,10 +123,10 @@ export const QuizList: React.FC<QuizListProps> = ({
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">{filteredQuizzes.length} test{filteredQuizzes.length === 1 ? '' : 's'} available</span>
           </div>
-          <h1 className="font-display font-bold text-lg sm:text-xl tracking-tight text-[var(--ink)] break-words">
+          <h1 className="font-display font-bold text-xl sm:text-2xl tracking-tight text-[var(--ink)] break-words">
             Interactive Tests &amp; Automated Grading
           </h1>
-          <p className="text-xs text-[var(--ink-muted)] leading-relaxed break-words">
+          <p className="text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed break-words">
             Practice questions, MCQ tests, and subjective problems with instant evaluation.
           </p>
         </div>
@@ -295,14 +295,14 @@ export const QuizList: React.FC<QuizListProps> = ({
                   key={quiz.id}
                   className="group bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/40 p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3 @3xl:gap-4 shadow-2xs hover:shadow-md overflow-hidden"
                 >
-                  <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
-                      <FileQuestion className="w-4 h-4" />
+                  <div className="flex items-center gap-3 sm:gap-3.5 flex-1 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
+                      <FileQuestion className="w-5 h-5" />
                     </div>
 
                     <div className="flex-1 min-w-0">
                       {/* Metadata kicker */}
-                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--ink-muted)] mb-1">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-[13px] text-[var(--ink-muted)] mb-1">
                         <span className="font-semibold text-[var(--ink)]">{quiz.subject}</span>
                         {selectedClassId === 'all' && (
                           <>
@@ -311,31 +311,31 @@ export const QuizList: React.FC<QuizListProps> = ({
                           </>
                         )}
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[11px]">{questionCount} Qs</span>
+                        <span className="font-mono text-[11px] sm:text-xs">{questionCount} Qs</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[11px] font-semibold text-amber-500">{quiz.totalPoints} Marks</span>
+                        <span className="font-mono text-[11px] sm:text-xs font-semibold text-amber-500">{quiz.totalPoints} Marks</span>
                         {quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono text-[11px]">{quiz.timeLimitMinutes}m</span>
+                            <span className="font-mono text-[11px] sm:text-xs">{quiz.timeLimitMinutes}m</span>
                           </>
                         ) : null}
                         {isAdmin && !quiz.isPublished && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-amber-500 flex items-center gap-1 text-[10.5px]">
+                            <span className="font-semibold text-amber-500 flex items-center gap-1 text-[11px]">
                               <EyeOff className="w-3 h-3" /> Draft
                             </span>
                           </>
                         )}
                       </div>
 
-                      <h3 className="font-bold text-[var(--ink)] text-sm leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
+                      <h3 className="font-bold text-[var(--ink)] text-sm sm:text-base leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
                         {quiz.title}
                       </h3>
 
                       {quiz.description && (
-                        <p className="text-xs text-[var(--ink-muted)] line-clamp-1 mt-0.5 break-words">
+                        <p className="text-xs sm:text-[13px] text-[var(--ink-muted)] line-clamp-1 mt-0.5 break-words">
                           {quiz.description}
                         </p>
                       )}
@@ -467,12 +467,12 @@ export const QuizList: React.FC<QuizListProps> = ({
                     )}
                   </div>
 
-                  <h3 className="font-semibold text-sm text-[var(--ink)] group-hover:text-[var(--accent)] transition leading-snug line-clamp-2 break-words">
+                  <h3 className="font-semibold text-sm sm:text-base text-[var(--ink)] group-hover:text-[var(--accent)] transition leading-snug line-clamp-2 break-words">
                     {quiz.title}
                   </h3>
 
                   {quiz.description && (
-                    <p className="text-xs text-[var(--ink-muted)] line-clamp-2 leading-relaxed font-sans break-words">
+                    <p className="text-xs sm:text-[13px] text-[var(--ink-muted)] line-clamp-2 leading-relaxed font-sans break-words">
                       {quiz.description}
                     </p>
                   )}

@@ -136,10 +136,10 @@ export const LessonListView: React.FC<LessonListViewProps> = ({
               {termMetrics.completed}/{termMetrics.total} covered ({termMetrics.percent}%)
             </span>
           </div>
-          <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] break-words">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] break-words">
             Syllabus &amp; Lesson Guide
           </h1>
-          <p className="text-xs text-[var(--ink-muted)] break-words leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--ink-muted)] break-words leading-relaxed">
             Term-by-term curriculum progression, chapters, and completion status.
           </p>
         </div>
@@ -311,14 +311,14 @@ export const LessonListView: React.FC<LessonListViewProps> = ({
                     : 'border-[var(--border)] hover:border-[var(--accent)]/40'
                 } p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3 @2xl:gap-4 shadow-2xs hover:shadow-md overflow-hidden`}
               >
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
-                    <GraduationCap className="w-4 h-4" />
+                <div className="flex items-center gap-3 sm:gap-3.5 flex-1 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
+                    <GraduationCap className="w-5 h-5" />
                   </div>
 
                   <div className="flex-1 min-w-0">
                     {/* Metadata kicker */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-muted)] mb-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px] text-[var(--ink-muted)] mb-1">
                       {displayUnit && (
                         <span className="font-bold text-[var(--accent)]">{displayUnit}</span>
                       )}
@@ -341,14 +341,14 @@ export const LessonListView: React.FC<LessonListViewProps> = ({
                       )}
                     </div>
 
-                    <h3 className={`font-bold text-sm leading-snug line-clamp-2 break-words transition-colors ${
+                    <h3 className={`font-bold text-sm sm:text-base leading-snug line-clamp-2 break-words transition-colors ${
                       isCompleted ? 'text-[var(--ink)] line-through decoration-emerald-500/40 opacity-80' : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
                     }`}>
                       {lesson.title}
                     </h3>
 
                     {lesson.description && (
-                      <p className="text-xs text-[var(--ink-muted)] line-clamp-1 break-words mt-0.5">
+                      <p className="text-xs sm:text-[13px] text-[var(--ink-muted)] line-clamp-1 break-words mt-0.5">
                         {lesson.description}
                       </p>
                     )}

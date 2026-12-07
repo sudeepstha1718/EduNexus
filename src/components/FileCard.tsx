@@ -147,16 +147,16 @@ export const FileCard: React.FC<FileCardProps> = ({
             : 'border-[var(--border)] hover:border-[var(--accent)]/40'
         } p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3 @2xl:gap-4 shadow-2xs hover:shadow-md overflow-hidden`}
       >
-        <div className="flex items-start gap-2.5 sm:gap-3.5 flex-1 min-w-0">
+        <div className="flex items-center gap-3 sm:gap-3.5 flex-1 min-w-0">
           <div
-            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 border ${badgeInfo.bg}`}
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${badgeInfo.bg}`}
           >
             {badgeInfo.icon}
           </div>
 
           <div className="flex-1 min-w-0">
             {/* Quiet 1-line metadata kicker: Subject · Class · Pinned · Locked */}
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--ink-muted)] mb-1">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-[13px] text-[var(--ink-muted)] mb-1">
               {file.isPinned && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-500">
                   <Pin className="w-3 h-3 fill-amber-500" /> Pinned
@@ -183,12 +183,12 @@ export const FileCard: React.FC<FileCardProps> = ({
               )}
             </div>
 
-            <h3 className="font-bold text-[var(--ink)] text-sm leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
+            <h3 className="font-bold text-[var(--ink)] text-sm sm:text-base leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
               {file.title}
             </h3>
 
             {file.description && (
-              <p className="text-xs text-[var(--ink-muted)] line-clamp-1 break-words mt-0.5">
+              <p className="text-xs sm:text-[13px] text-[var(--ink-muted)] line-clamp-1 break-words mt-0.5">
                 {file.description}
               </p>
             )}

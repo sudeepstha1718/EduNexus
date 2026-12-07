@@ -184,17 +184,17 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 flex justify-center lg:justify-start"
+            className="lg:col-span-6 flex justify-center lg:justify-center"
           >
             <div className="w-full max-w-[480px] flex flex-col items-center text-center space-y-4">
               <div className="flex flex-col items-center">
                 <div className="flex items-center gap-2.5">
-                  <AppLogo size={34} />
-                  <span className="font-display font-extrabold text-2xl sm:text-[28px] tracking-tight text-[var(--ink)]">
+                  <AppLogo size={36} />
+                  <span className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
                     Edu<span className="text-[var(--accent)]">Nexus</span>
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] mt-1">
+                <p className="text-sm sm:text-base font-semibold text-[var(--ink)] mt-1.5">
                   &ldquo;Your Integrated Digital Learning Portal&rdquo;
                 </p>
               </div>
@@ -218,7 +218,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
           >
             <div className="w-full max-w-[460px] bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] rounded-3xl p-5 sm:p-7 shadow-xl">
               <div className="mb-4 px-1">
-                <h1 className="font-display font-bold text-lg sm:text-xl text-[var(--ink)] tracking-tight leading-snug">
+                <h1 className="font-display font-bold text-xl sm:text-2xl text-[var(--ink)] tracking-tight leading-snug">
                   Classroom Access
                 </h1>
                 <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-0.5">

@@ -128,10 +128,10 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums text-[11px]">{totalClassHomework} task{totalClassHomework === 1 ? '' : 's'}</span>
           </div>
-          <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] break-words">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] break-words">
             Daily Homework
           </h1>
-          <p className="text-xs text-[var(--ink-muted)] break-words leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--ink-muted)] break-words leading-relaxed">
             Browse daily assignments, exercises, and submission deadlines.
           </p>
         </div>
@@ -242,14 +242,14 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                     : 'border-[var(--border)] hover:border-[var(--accent)]/40'
                 } p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3 @2xl:gap-4 shadow-2xs hover:shadow-md overflow-hidden`}
               >
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
-                    <BookOpen className="w-4 h-4" />
+                <div className="flex items-center gap-3 sm:gap-3.5 flex-1 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
+                    <BookOpen className="w-5 h-5" />
                   </div>
 
                   <div className="flex-1 min-w-0">
                     {/* Metadata kicker */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-muted)] mb-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px] text-[var(--ink-muted)] mb-1">
                       {isLatest && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--accent)]">
                           <Star className="w-3 h-3 fill-[var(--accent)]" /> New
@@ -279,12 +279,12 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                       )}
                     </div>
 
-                    <h3 className="font-bold text-[var(--ink)] text-sm leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
+                    <h3 className="font-bold text-[var(--ink)] text-sm sm:text-base leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
                       {item.title}
                     </h3>
 
                     {item.description && (
-                      <p className="text-xs text-[var(--ink-muted)] line-clamp-1 break-words mt-0.5">
+                      <p className="text-xs sm:text-[13px] text-[var(--ink-muted)] line-clamp-1 break-words mt-0.5">
                         {item.description}
                       </p>
                     )}
