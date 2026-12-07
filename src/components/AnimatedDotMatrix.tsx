@@ -63,14 +63,14 @@ export const getStoredBackgroundSettings = (): BackgroundSettings => {
     ];
 
     return {
-      style: validStyles.includes(savedStyle) ? savedStyle : 'aurora',
+      style: validStyles.includes(savedStyle) ? savedStyle : 'minimal',
       wallpaperUrl: savedUrl || CURATED_WALLPAPERS[0].url,
       intensity: savedIntensity ? parseFloat(savedIntensity) : 0.85,
       particles: savedParticles !== null ? savedParticles === 'true' : false,
     };
   } catch {
     return {
-      style: 'aurora',
+      style: 'minimal',
       wallpaperUrl: CURATED_WALLPAPERS[0].url,
       intensity: 0.85,
       particles: false,
@@ -255,7 +255,7 @@ export const AnimatedDotMatrix: React.FC<AnimatedDotMatrixProps> = ({
       // 1. BASE BACKGROUND FILL (If not wallpaper)
       // =========================================================
       if (!transparentBg && currentStyle !== 'wallpaper') {
-        ctx.fillStyle = isLight ? '#f8fafc' : '#07070b';
+        ctx.fillStyle = isLight ? '#ffffff' : '#0d101b';
         ctx.fillRect(0, 0, width, height);
       }
 
@@ -627,20 +627,29 @@ export const AnimatedDotMatrix: React.FC<AnimatedDotMatrixProps> = ({
   }, [transparentBg, styleOverride, settings]);
 
   const currentStyle = styleOverride || settings.style;
+  const [wallpaperError, setWallpaperError] = useState<boolean>(false);
+
+  useEffect(() => {
+    setWallpaperError(false);
+  }, [settings.wallpaperUrl]);
 
   return (
     <>
       {/* 1. Wallpaper Image Layer (if style is 'wallpaper') */}
-      {currentStyle === 'wallpaper' && (
+      {currentStyle === 'wallpaper' && settings.wallpaperUrl && !wallpaperError && (
         <div
-          className="fixed inset-0 pointer-events-none z-0 transition-all duration-700 bg-cover bg-center bg-no-repeat"
-          style={{
-            backgroundImage: `url(${settings.wallpaperUrl})`,
-            opacity: settings.intensity,
-          }}
+          className="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-opacity duration-500"
+          style={{ opacity: settings.intensity }}
         >
-          {/* Frosted readability overlay for light / dark mode */}
-          <div className="absolute inset-0 bg-white/40 dark:bg-black/60 backdrop-blur-[2px]" />
+          <img
+            src={settings.wallpaperUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setWallpaperError(true)}
+            className="w-full h-full object-cover object-center select-none"
+          />
+          {/* Subtle readability overlay for light / dark mode */}
+          <div className="absolute inset-0 bg-white/30 dark:bg-black/45 backdrop-blur-[1px]" />
         </div>
       )}
 

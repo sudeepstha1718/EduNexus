@@ -113,6 +113,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Tests / Assessment Management state
   const [testSearch, setTestSearch] = useState<string>('');
   const [testFilterClass, setTestFilterClass] = useState<string>('all');
+  const [quizToDelete, setQuizToDelete] = useState<QuizItem | null>(null);
 
   const filteredTests = useMemo(() => {
     return quizzes.filter((q) => {
@@ -729,28 +730,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  const isFocusedMaterialMode = !profileOnly && (Boolean(editingFile) || initialTab === 'upload');
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 xs:p-2 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 xs:p-2 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200">
       <div
-        className={`bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl w-full ${
-          profileOnly ? 'max-w-2xl' : 'max-w-4xl'
+        className={`bg-[var(--surface)] border border-[var(--border)] rounded-3xl shadow-2xl w-full ${
+          profileOnly || isFocusedMaterialMode ? 'max-w-2xl' : 'max-w-4xl'
         } max-h-[94vh] sm:max-h-[90vh] flex flex-col overflow-hidden text-[var(--ink)] transition-all duration-200`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[var(--border)] bg-[var(--surface-higher)] shrink-0 space-y-3">
+        <div className="px-4 sm:px-6 pt-4 pb-3.5 border-b border-[var(--border)] bg-[var(--surface-higher)]/70 shrink-0 space-y-3">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center shrink-0">
                 {profileOnly ? <User className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
               </div>
               <div className="min-w-0">
                 <h2 className="font-bold text-sm sm:text-base text-[var(--ink)] leading-tight truncate">
-                  {profileOnly ? 'My Profile' : editingFile ? 'Edit Class Material' : 'Teacher Admin Portal'}
+                  {profileOnly ? 'My Profile' : editingFile ? 'Edit Class Material' : isFocusedMaterialMode ? 'Upload Class Material' : 'Teacher Admin Portal'}
                 </h2>
                 <p className="text-[11px] sm:text-xs text-[var(--ink-muted)] truncate">
                   {profileOnly
                     ? 'Manage your administrator name, username, and login password'
+                    : editingFile
+                    ? 'Update study material details, target class, and file attachment'
+                    : isFocusedMaterialMode
+                    ? 'Publish notes, files, or web links to a classroom'
                     : 'Upload files, manage class materials, and organize content'}
                 </p>
               </div>
@@ -759,24 +766,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] rounded-xl transition cursor-pointer shrink-0"
+              className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Clean Segmented Button Bar (Hidden in focused My Profile dialog) */}
-          {!profileOnly && (
-            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] w-full">
+          {/* Clean Segmented Button Bar (Hidden in focused My Profile or Upload/Edit Material dialog) */}
+          {!profileOnly && !isFocusedMaterialMode && (
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 rounded-full bg-[var(--input-bg)] w-full sm:w-fit">
               <button
                 type="button"
                 onClick={() => setTab('upload')}
                 id="tab-upload"
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   tab === 'upload'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -787,16 +794,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setTab('classes')}
                 id="tab-classes"
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   tab === 'classes'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <School className="w-3.5 h-3.5" />
                 <span>Classes</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  tab === 'classes' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  tab === 'classes' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
                 }`}>
                   {classes.length}
                 </span>
@@ -806,16 +813,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setTab('subjects')}
                 id="tab-subjects"
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   tab === 'subjects'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <Tag className="w-3.5 h-3.5" />
                 <span>Subjects</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  tab === 'subjects' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  tab === 'subjects' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
                 }`}>
                   {subjects.filter(s => s.id !== 'all').length}
                 </span>
@@ -825,16 +832,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setTab('students')}
                 id="tab-students"
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   tab === 'students'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>Students</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  tab === 'students' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  tab === 'students' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
                 }`}>
                   {students.length}
                 </span>
@@ -844,16 +851,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setTab('tests')}
                 id="tab-tests"
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   tab === 'tests'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <FileQuestion className="w-3.5 h-3.5" />
                 <span>Tests &amp; Quizzes</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  tab === 'tests' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  tab === 'tests' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
                 }`}>
                   {quizzes.length}
                 </span>
@@ -864,10 +871,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setTab('settings')}
                 id="tab-settings"
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   tab === 'settings'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
@@ -878,7 +885,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-3 xs:p-4 sm:p-6 space-y-4 sm:space-y-5 bg-[var(--bg)]">
+        <div className="flex-1 overflow-y-auto p-3.5 xs:p-4 sm:p-6 space-y-4 sm:space-y-5 bg-[var(--bg)]">
           {tab === 'upload' && (
             <form onSubmit={handleFileSubmit} className="space-y-4">
               {/* Material Format Selector */}
@@ -891,10 +898,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="button"
                     onClick={() => setUploadType('file')}
                     id="type-file-btn"
-                    className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer ${
+                    className={`p-3 rounded-full border flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer ${
                       uploadType === 'file'
-                        ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400 font-bold shadow-xs'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-bold shadow-xs'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)]'
                     }`}
                   >
                     <FileText className="w-4 h-4" />
@@ -905,10 +912,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="button"
                     onClick={() => setUploadType('note')}
                     id="type-note-btn"
-                    className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer ${
+                    className={`p-3 rounded-full border flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer ${
                       uploadType === 'note'
-                        ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400 font-bold shadow-xs'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-bold shadow-xs'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)]'
                     }`}
                   >
                     <StickyNote className="w-4 h-4" />
@@ -919,10 +926,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="button"
                     onClick={() => setUploadType('link')}
                     id="type-link-btn"
-                    className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer ${
+                    className={`p-3 rounded-full border flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer ${
                       uploadType === 'link'
-                        ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400 font-bold shadow-xs'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-bold shadow-xs'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)]'
                     }`}
                   >
                     <LinkIcon className="w-4 h-4" />
@@ -944,7 +951,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Chapter 4 Practice Exam & Homework Solutions"
                     id="upload-title-input"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-blue-500 shadow-2xs"
+                    className="w-full px-4 py-2.5 rounded-full border border-[var(--input-border)] bg-[var(--input-bg)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
                   />
                 </div>
 
@@ -956,7 +963,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={classId}
                     onChange={(e) => setClassId(e.target.value)}
                     id="upload-class-select"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-blue-500 shadow-2xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                    className="w-full px-4 py-2.5 rounded-full border border-[var(--input-border)] bg-[var(--input-bg)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] cursor-pointer"
                   >
                     <option value="all">📢 All Classes (Global Notice)</option>
                     {classes.map((c) => (
@@ -975,7 +982,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     id="upload-subject-select"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-blue-500 shadow-2xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                    className="w-full px-4 py-2.5 rounded-full border border-[var(--input-border)] bg-[var(--input-bg)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] cursor-pointer"
                   >
                     {validSubjects.length === 0 ? (
                       <option value="" disabled>
@@ -1005,7 +1012,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
                     Choose File to Upload
                   </label>
-                  <div className="border-2 border-dashed border-[var(--border)] rounded-2xl p-4 sm:p-5 text-center bg-[var(--surface)] hover:border-blue-500/50 hover:bg-[var(--surface-higher)] transition shadow-2xs overflow-hidden">
+                  <div className="border-2 border-dashed border-[var(--border)] rounded-3xl p-4 sm:p-5 text-center bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:bg-[var(--surface-higher)]/60 transition shadow-2xs overflow-hidden">
                     <input
                       type="file"
                       onChange={(e) => {
@@ -1020,7 +1027,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       htmlFor="binary-file-input"
                       className="cursor-pointer flex flex-col items-center justify-center gap-2 min-w-0 max-w-full"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
                         <Upload className="w-5 h-5" />
                       </div>
                       <span className="text-xs sm:text-sm font-semibold text-[var(--ink)] break-all max-w-full">
@@ -1047,7 +1054,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) => setNoteText(e.target.value)}
                     placeholder="Type the full homework, notice, or study guide text here..."
                     id="note-text-textarea"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-blue-500 shadow-2xs"
+                    className="w-full px-4 py-3 rounded-2xl border border-[var(--input-border)] bg-[var(--input-bg)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
                   />
                 </div>
               )}
@@ -1064,7 +1071,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) => setExternalUrl(e.target.value)}
                     placeholder="https://drive.google.com/file/d/..."
                     id="external-link-input"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-blue-500 shadow-2xs"
+                    className="w-full px-4 py-2.5 rounded-full border border-[var(--input-border)] bg-[var(--input-bg)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
                   />
                 </div>
               )}
@@ -1080,7 +1087,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Instructions for students regarding this download..."
                   id="upload-desc-textarea"
-                  className="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-blue-500 shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-2xl border border-[var(--input-border)] bg-[var(--input-bg)] text-xs sm:text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
                 />
               </div>
 
@@ -1095,11 +1102,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={uploaderName}
                     onChange={(e) => setUploaderName(e.target.value)}
                     placeholder="e.g. Prof. Smith"
-                    className="w-full sm:w-64 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink)] shadow-2xs"
+                    className="w-full sm:w-64 px-4 py-2 rounded-full border border-[var(--input-border)] bg-[var(--input-bg)] text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
 
-                <label className="flex items-center gap-2 cursor-pointer bg-[var(--surface)] p-2.5 rounded-xl border border-[var(--border)] self-start sm:self-auto shadow-2xs">
+                <label className="flex items-center gap-2 cursor-pointer bg-[var(--surface)] p-2.5 px-4 rounded-full border border-[var(--border)] self-start sm:self-auto shadow-2xs">
                   <input
                     type="checkbox"
                     checked={isPinned}
@@ -1115,7 +1122,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* File Passcode Lock Protection Option */}
-              <div className="p-3.5 sm:p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 space-y-3">
+              <div className="p-4 sm:p-5 rounded-3xl border border-amber-500/30 bg-amber-500/10 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="flex items-center gap-2.5 cursor-pointer">
                     <input
@@ -1141,7 +1148,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       type="button"
                       onClick={generateRandomPin}
                       id="generate-pin-btn"
-                      className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/20 hover:bg-amber-500/30 px-3 py-1.5 rounded-xl border border-amber-500/30 transition cursor-pointer self-start sm:self-auto"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/20 hover:bg-amber-500/30 px-3.5 py-1.5 rounded-full border border-amber-500/30 transition cursor-pointer self-start sm:self-auto"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Auto-Generate 4-Digit PIN</span>
@@ -1163,7 +1170,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) => setFilePassword(e.target.value)}
                         placeholder="e.g. 8421"
                         id="file-password-input"
-                        className="w-full px-3 py-2 rounded-xl border border-amber-500/40 bg-[var(--surface)] text-sm font-mono font-bold text-[var(--ink)] tracking-wider focus:outline-none focus:border-amber-500"
+                        className="w-full px-4 py-2 rounded-full border border-amber-500/40 bg-[var(--surface)] text-sm font-mono font-bold text-[var(--ink)] tracking-wider focus:outline-none focus:border-amber-500"
                       />
                     </div>
                     <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80 italic shrink-1 pt-1 sm:pt-4">
@@ -1174,7 +1181,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {uploadError && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-500 dark:text-rose-300 flex items-center gap-2 font-medium">
+                <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-500 dark:text-rose-300 flex items-center gap-2 font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{uploadError}</span>
                 </div>
@@ -1186,7 +1193,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="button"
                   disabled={isSavingUpload}
                   onClick={onClose}
-                  className="w-full xs:w-auto px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="btn btn-secondary w-full xs:w-auto px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -1194,7 +1201,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="submit"
                   disabled={isSavingUpload}
                   id="submit-material-btn"
-                  className="btn btn-primary w-full xs:w-auto justify-center px-5 sm:px-6 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-xs disabled:opacity-60"
+                  className="btn btn-primary w-full xs:w-auto justify-center px-6 py-2 rounded-full text-xs font-bold transition cursor-pointer shadow-xs disabled:opacity-60"
                 >
                   {isSavingUpload ? 'Publishing...' : editingFile ? 'Save Changes' : 'Publish to Board'}
                 </button>
@@ -1206,9 +1213,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {tab === 'classes' && (
             <div className="space-y-6 font-sans">
               {/* Add New Class Form */}
-              <form onSubmit={handleCreateClass} className="bg-[var(--surface-higher)] p-4 rounded-xl border border-[var(--border)] space-y-3">
+              <form onSubmit={handleCreateClass} className="bg-[var(--surface-higher)]/70 p-4 sm:p-5 rounded-3xl border border-[var(--border)] space-y-3">
                 <h3 className="font-bold text-xs text-[var(--ink)] flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-blue-500" /> Add New Class Grade
+                  <Plus className="w-4 h-4 text-[var(--accent)]" /> Add New Class Grade
                 </h3>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1249,7 +1256,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       placeholder="Passcode for students..."
                       value={newClassPassword}
                       onChange={(e) => setNewClassPassword(e.target.value)}
-                      className="input text-xs w-full py-1.5 font-mono font-bold text-blue-600 dark:text-blue-400"
+                      className="input text-xs w-full py-1.5 font-mono font-bold text-[var(--accent)]"
                     />
                   </div>
                 </div>
@@ -1270,7 +1277,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
-                    className="btn btn-primary px-4 py-1.5 text-xs font-bold transition cursor-pointer"
+                    className="btn btn-primary px-5 py-2 text-xs font-bold transition cursor-pointer"
                   >
                     Create Class
                   </button>
@@ -1280,24 +1287,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* Existing Classes List */}
               <div className="space-y-3">
                 <h3 className="font-bold text-xs text-[var(--ink)] flex items-center gap-2">
-                  <School className="w-4 h-4 text-blue-500" /> Current Active Classes ({classes.length})
+                  <School className="w-4 h-4 text-[var(--accent)]" /> Current Active Classes ({classes.length})
                 </h3>
 
                 <div className="space-y-2.5">
                   {classes.map((cls) => (
                     <div
                       key={cls.id}
-                      className="p-3.5 border border-[var(--border)] bg-[var(--surface-higher)] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-blue-500/30 transition"
+                      className="p-4 border border-[var(--border)] bg-[var(--surface-higher)]/70 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[var(--accent)]/35 transition"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center font-bold text-xs shrink-0">
                           <GraduationCap className="w-4 h-4" />
                         </div>
                         <div>
                           <div className="font-bold text-xs sm:text-sm text-[var(--ink)] flex items-center gap-2">
                             <span>{cls.name}</span>
                             {cls.section && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface)] text-[var(--ink-muted)] border border-[var(--border)]">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--input-bg)] text-[var(--ink-muted)]">
                                 {cls.section}
                               </span>
                             )}
@@ -1321,20 +1328,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             />
                             <button
                               onClick={() => handleSaveClassPassword(cls)}
-                              className="btn btn-primary px-3 py-1 text-xs font-bold transition cursor-pointer"
+                              className="btn btn-primary px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
                             >
                               Save
                             </button>
                             <button
                               onClick={() => setEditingClassId(null)}
-                              className="btn btn-secondary px-2.5 py-1 text-xs transition cursor-pointer"
+                              className="btn btn-secondary px-3 py-1.5 text-xs transition cursor-pointer"
                             >
                               Cancel
                             </button>
                           </div>
                         ) : (
                           <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs">
+                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--input-bg)] text-xs">
                               <Lock className="w-3 h-3 text-amber-500" />
                               <span className="font-mono font-bold text-[var(--ink)]">
                                 {visiblePasswords[cls.id] ? (cls.password || '1234') : '••••'}
@@ -1359,7 +1366,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 setEditingClassId(cls.id);
                                 setEditClassPasswordInput(cls.password || '');
                               }}
-                              className="p-1.5 text-[var(--ink-muted)] hover:text-blue-500 hover:bg-blue-500/10 rounded-lg transition cursor-pointer text-xs"
+                              className="p-2 text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] rounded-full transition cursor-pointer text-xs"
                               title="Change Class Passcode"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -1370,7 +1377,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               onClick={() => {
                                 onDeleteClass(cls.id);
                               }}
-                              className="p-1.5 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition cursor-pointer text-xs"
+                              className="p-2 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer text-xs"
                               title="Delete Class"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1389,11 +1396,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {tab === 'subjects' && (
             <div className="space-y-6">
               {/* Add Subject Form */}
-              <div className="bg-[var(--surface-higher)] p-5 border border-[var(--border)] rounded-xl space-y-4">
+              <div className="bg-[var(--surface-higher)]/70 p-4 sm:p-5 border border-[var(--border)] rounded-3xl space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                   <div>
                     <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-blue-500" /> Add New Subject Category
+                      <Plus className="w-4 h-4 text-[var(--accent)]" /> Add New Subject Category
                     </h3>
                     <p className="text-xs text-[var(--ink-muted)]">
                       Create subjects for assignments, syllabus topics, and class quizzes
@@ -1417,7 +1424,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         }
                       }
                     }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="px-3.5 py-2 rounded-full text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>+ Load Standard Nepali Subjects</span>
@@ -1431,7 +1438,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     placeholder="Subject Name (e.g. Mathematics, Science, Social Studies)"
                     value={newSubjectName}
                     onChange={(e) => setNewSubjectName(e.target.value)}
-                    className="flex-1 input text-xs font-medium py-2.5 w-full bg-[var(--surface)]"
+                    className="flex-1 input text-xs font-medium py-2.5 w-full"
                   />
                   <button
                     type="submit"
@@ -1443,8 +1450,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Subjects List */}
-              <div className="bg-[var(--surface-higher)] p-5 border border-[var(--border)] rounded-xl space-y-3">
-                <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+              <div className="bg-[var(--surface-higher)]/70 p-4 sm:p-5 border border-[var(--border)] rounded-3xl space-y-3">
+                <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                   <h3 className="font-bold text-sm text-[var(--ink)]">
                     Current Subject Categories ({subjects.filter(s => s.id !== 'all').length})
                   </h3>
@@ -1462,10 +1469,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       .map((sub) => (
                         <div
                           key={sub.id}
-                          className="flex items-center justify-between p-3 border border-[var(--border)] bg-[var(--surface)] rounded-xl shadow-2xs hover:border-blue-500/40 transition"
+                          className="flex items-center justify-between p-3 border border-[var(--border)] bg-[var(--surface)] rounded-2xl shadow-2xs hover:border-[var(--accent)]/40 transition"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] shrink-0" />
                             <span className="font-bold text-xs text-[var(--ink)] truncate">
                               {sub.name}
                             </span>
@@ -1473,7 +1480,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteSubject(sub.id)}
-                            className="p-1.5 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition cursor-pointer shrink-0"
+                            className="p-1.5 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer shrink-0"
                             title="Delete Subject"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1490,31 +1497,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {tab === 'students' && (
             <div className="space-y-6">
               {/* Informational Banner */}
-              <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] p-3.5 sm:p-5">
+              <div className="bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-3xl p-4 sm:p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="w-8 h-8 bg-[#4cc9f0]/15 border border-[#4cc9f0]/30 text-[#4cc9f0] flex items-center justify-center font-bold text-sm shrink-0">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center font-bold text-sm shrink-0">
                         <Users className="w-4 h-4" />
                       </div>
-                      <h3 className="font-syne font-bold text-sm sm:text-base text-[#f2f2f4]">Student Directory & Credentials</h3>
-                      <span className="px-2.5 py-0.5 bg-[#4cc9f0]/15 text-[#4cc9f0] text-[11px] font-mono font-bold border border-[#4cc9f0]/30 shrink-0">
+                      <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">Student Directory &amp; Credentials</h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-bold border border-[var(--accent)]/20 shrink-0">
                         {students.length} Registered
                       </span>
                     </div>
-                    <p className="text-xs text-[#f2f2f4]/60 max-w-2xl leading-relaxed font-sans">
-                      Students self-register their own Student ID & Password when taking tests. As an administrator, you have complete visibility over all credentials, can reset passwords, edit student profiles, permanently delete accounts, and inspect or print student answer sheets.
+                    <p className="text-xs text-[var(--ink-muted)] max-w-2xl leading-relaxed">
+                      Students self-register their own Student ID &amp; Password when taking tests. As an administrator, you have complete visibility over all credentials, can reset passwords, edit student profiles, permanently delete accounts, and inspect or print student answer sheets.
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 flex-wrap font-mono">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
                         setIdPassModalStudent(null);
                         setIsIdPassModalOpen(true);
                       }}
-                      className="btn btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 transition cursor-pointer"
+                      className="btn btn-primary px-4 py-2 rounded-full text-xs flex items-center gap-1.5 transition cursor-pointer"
                       title="Print Official Student ID & Password Examination Passes"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
@@ -1524,9 +1531,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsManualAddOpen(!isManualAddOpen)}
-                      className="px-3.5 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] hover:bg-[#1c1c1f] text-[#4cc9f0] font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                      className="btn btn-secondary px-4 py-2 rounded-full text-xs flex items-center gap-1.5 transition cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5 text-[var(--accent)]" />
                       <span>{isManualAddOpen ? 'Hide Manual Form' : 'Register Student Manually'}</span>
                       {isManualAddOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
@@ -1536,35 +1543,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* Action Notification Alert */}
               {studentActionNotice && (
-                <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-400 font-mono font-bold animate-in fade-in">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-xs text-emerald-600 dark:text-emerald-400 font-bold animate-in fade-in">
+                  <Check className="w-4 h-4 shrink-0" />
                   <span>{studentActionNotice}</span>
                 </div>
               )}
 
               {/* Action Error Alert */}
               {studentActionError && (
-                <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-400 font-mono font-bold animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-center gap-2.5 text-xs text-rose-600 dark:text-rose-400 font-bold animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{studentActionError}</span>
                 </div>
               )}
 
               {/* Collapsible Manual Registration Form */}
               {isManualAddOpen && (
-                <form onSubmit={handleAddStudent} className="bg-[#1c1c1f] p-3.5 sm:p-5 border border-[rgba(242,242,244,0.1)] space-y-4 animate-in fade-in duration-150 font-mono">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[rgba(242,242,244,0.1)]">
-                    <h4 className="font-syne font-bold text-sm text-[#f2f2f4] flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-[#4cc9f0] shrink-0" /> Manual Student Registration (Teacher Override)
+                <form onSubmit={handleAddStudent} className="bg-[var(--surface-higher)]/70 p-4 sm:p-5 border border-[var(--border)] rounded-3xl space-y-4 animate-in fade-in duration-150">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+                    <h4 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
+                      <Plus className="w-4 h-4 text-[var(--accent)] shrink-0" /> Manual Student Registration (Teacher Override)
                     </h4>
-                    <span className="text-[11px] text-[#f2f2f4]/50">
+                    <span className="text-[11px] text-[var(--ink-muted)]">
                       Note: Students normally create their own account at test start
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
+                      <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Roll No. *
                       </label>
                       <input
@@ -1582,15 +1589,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                           }
                         }}
-                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-bold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-bold text-[var(--ink)] outline-none transition"
                       />
-                      <span className="text-[10px] text-[#4cc9f0] font-mono mt-1 block">
+                      <span className="text-[10px] text-[var(--accent)] font-mono mt-1 block px-1">
                         Saved: {formatRollWithSection(newStudentRollNo || '1', newStudentSection)}
                       </span>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
+                      <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Student ID / Code *
                       </label>
                       <input
@@ -1599,12 +1606,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         placeholder="e.g. STD-1A or STU101"
                         value={newStudentId}
                         onChange={(e) => setNewStudentId(e.target.value)}
-                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-semibold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-mono font-semibold text-[var(--ink)] outline-none transition"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
+                      <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Student Full Name *
                       </label>
                       <input
@@ -1613,18 +1620,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         placeholder="e.g. Maya Johnson"
                         value={newStudentName}
                         onChange={(e) => setNewStudentName(e.target.value)}
-                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-semibold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
+                      <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Class Grade *
                       </label>
                       <select
                         value={newStudentClass}
                         onChange={(e) => setNewStudentClass(e.target.value)}
-                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-semibold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer"
                       >
                         {classes.map((cls) => (
                           <option key={cls.id} value={cls.id}>
@@ -1635,7 +1642,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
+                      <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Section (under Class)
                       </label>
                       <select
@@ -1651,7 +1658,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                           }
                         }}
-                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-semibold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0] cursor-pointer"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer"
                       >
                         <option value="">Select Section</option>
                         {STUDENT_SECTION_OPTIONS.map((sec) => (
@@ -1661,7 +1668,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-[#f2f2f4]/80 mb-1">
+                      <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Initial Password *
                       </label>
                       <input
@@ -1670,7 +1677,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         placeholder="e.g. password"
                         value={newStudentPassword}
                         onChange={(e) => setNewStudentPassword(e.target.value)}
-                        className="w-full px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] text-xs font-semibold text-[#f2f2f4] font-mono focus:outline-none focus:border-[#4cc9f0]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] font-mono outline-none transition"
                       />
                     </div>
                   </div>
@@ -1679,13 +1686,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsManualAddOpen(false)}
-                      className="px-4 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] hover:bg-[#1c1c1f] text-[#f2f2f4]/70 text-xs font-semibold cursor-pointer text-center"
+                      className="btn btn-secondary px-4 py-2 rounded-full text-xs font-semibold cursor-pointer text-center"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="btn btn-primary px-5 py-2 text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                      className="btn btn-primary px-5 py-2 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Create Student Account</span>
@@ -1695,15 +1702,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               )}
 
               {/* Student Search & Filters */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 font-mono">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="relative w-full sm:w-80 min-w-0">
-                  <Search className="w-3.5 h-3.5 text-[#f2f2f4]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
                     placeholder="Search by student name, ID, or password..."
-                    className="w-full pl-9 pr-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#1c1c1f] text-xs text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs text-[var(--ink)] outline-none transition"
                   />
                 </div>
 
@@ -1711,7 +1718,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <select
                     value={studentFilterClass}
                     onChange={(e) => setStudentFilterClass(e.target.value)}
-                    className="flex-1 sm:flex-none min-w-0 px-3 py-2 border border-[rgba(242,242,244,0.1)] bg-[#1c1c1f] text-xs font-semibold text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+                    className="flex-1 sm:flex-none min-w-0 px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer"
                   >
                     <option value="all">All Classes ({students.length})</option>
                     {classes.map((cls) => {
@@ -1727,10 +1734,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="button"
                     onClick={toggleAllStudentPasswords}
                     disabled={filteredStudentsList.length === 0}
-                    className={`px-3 py-2 border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-40 ${
+                    className={`px-3.5 py-2 rounded-full border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-40 ${
                       allStudentPasswordsRevealed
-                        ? 'border-[#ff9f1c]/40 bg-[#ff9f1c]/15 text-[#ff9f1c] hover:bg-[#ff9f1c]/25'
-                        : 'border-[rgba(242,242,244,0.1)] bg-[#1c1c1f] hover:bg-[#111113] text-[#f2f2f4]/90'
+                        ? 'border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)]'
                     }`}
                     title={allStudentPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
                   >
@@ -1740,7 +1747,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     type="button"
                     onClick={loadStudents}
-                    className="p-2 border border-[rgba(242,242,244,0.1)] bg-[#1c1c1f] hover:bg-[#111113] text-[#f2f2f4]/80 text-xs transition cursor-pointer shrink-0"
+                    className="p-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs transition cursor-pointer shrink-0"
                     title="Reload Student Directory"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -1749,16 +1756,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Student Accounts Table & Mobile/Tablet Card View */}
-              <div className="border border-[rgba(242,242,244,0.1)] overflow-hidden bg-[#1c1c1f]">
+              <div className="border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--surface)]">
                 {studentsLoading ? (
-                  <div className="p-12 text-center text-xs text-[#f2f2f4]/50 space-y-2 font-mono">
-                    <RotateCcw className="w-5 h-5 animate-spin mx-auto text-[#4cc9f0]" />
+                  <div className="p-12 text-center text-xs text-[var(--ink-muted)] space-y-2">
+                    <RotateCcw className="w-5 h-5 animate-spin mx-auto text-[var(--accent)]" />
                     <p>Loading student directory...</p>
                   </div>
                 ) : (
                   <>
                   {/* Mobile / Portrait Tablet Card View */}
-                  <div className="lg:hidden divide-y divide-[rgba(242,242,244,0.08)] font-mono">
+                  <div className="lg:hidden divide-y divide-[var(--border)]">
                     {filteredStudentsList.map((stu) => {
                         const cls = classes.find((c) => c.id === stu.classId);
                         const isEditingThis = editingStudent?.id === stu.id;
@@ -1767,34 +1774,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                         if (isEditingThis) {
                           return (
-                            <div key={stu.id} className="p-3.5 bg-[#4cc9f0]/10 space-y-3">
+                            <div key={stu.id} className="p-4 bg-[var(--accent-soft)]/50 space-y-3">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-[#4cc9f0]">Editing Student</span>
+                                <span className="text-xs font-bold text-[var(--accent)]">Editing Student</span>
                               </div>
                               <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5">
                                 <div>
-                                  <label className="block text-[10px] text-[#f2f2f4]/70 mb-1">Full Name</label>
+                                  <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Full Name</label>
                                   <input
                                     type="text"
                                     value={editStudentName}
                                     onChange={(e) => setEditStudentName(e.target.value)}
                                     placeholder="Full Name"
-                                    className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-semibold text-[#f2f2f4]"
+                                    className="w-full px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)] outline-none"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] text-[#f2f2f4]/70 mb-1">Student ID</label>
+                                  <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Student ID</label>
                                   <input
                                     type="text"
                                     value={editStudentId}
                                     onChange={(e) => setEditStudentId(e.target.value)}
                                     placeholder="Student ID"
-                                    className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-mono font-bold text-[#f2f2f4]"
+                                    className="w-full px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-mono font-bold text-[var(--ink)] outline-none"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] text-[#f2f2f4]/70 mb-1">Roll No &amp; Section</label>
-                                  <div className="flex items-center gap-1">
+                                  <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Roll No &amp; Section</label>
+                                  <div className="flex items-center gap-1.5">
                                     <input
                                       type="text"
                                       value={editStudentRollNo}
@@ -1810,7 +1817,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         }
                                       }}
                                       placeholder="Roll"
-                                      className="flex-1 min-w-0 px-2 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-bold text-[#f2f2f4]"
+                                      className="flex-1 min-w-0 px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] outline-none"
                                     />
                                     <select
                                       value={editStudentSection}
@@ -1825,7 +1832,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                           setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
                                         }
                                       }}
-                                      className="px-2 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-bold text-[#f2f2f4] cursor-pointer shrink-0"
+                                      className="px-2.5 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] cursor-pointer shrink-0 outline-none"
                                       aria-label="Edit Section"
                                     >
                                       <option value="">Select Section</option>
@@ -1839,11 +1846,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   </div>
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] text-[#f2f2f4]/70 mb-1">Class</label>
+                                  <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Class</label>
                                   <select
                                     value={editStudentClass}
                                     onChange={(e) => setEditStudentClass(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-semibold text-[#f2f2f4]"
+                                    className="w-full px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer"
                                   >
                                     {classes.map((c) => (
                                       <option key={c.id} value={c.id}>
@@ -1853,13 +1860,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   </select>
                                 </div>
                                 <div className="xs:col-span-2">
-                                  <label className="block text-[10px] text-[#f2f2f4]/70 mb-1">Password</label>
+                                  <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Password</label>
                                   <input
                                     type="text"
                                     value={editStudentPassword}
                                     onChange={(e) => setEditStudentPassword(e.target.value)}
                                     placeholder="New Password (optional)"
-                                    className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-mono font-semibold text-[#f2f2f4]"
+                                    className="w-full px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-mono font-semibold text-[var(--ink)] outline-none"
                                   />
                                 </div>
                               </div>
@@ -1871,14 +1878,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     setEditStudentPassword('');
                                     setEditStudentRollNo('');
                                   }}
-                                  className="px-3 py-1.5 bg-[#111113] border border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/70 text-xs font-semibold cursor-pointer"
+                                  className="btn btn-secondary px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
                                 >
                                   Cancel
                                 </button>
                                 <button
                                   type="button"
                                   onClick={handleUpdateStudentSubmit}
-                                  className="btn btn-primary px-3 py-1.5 text-xs font-bold cursor-pointer justify-center"
+                                  className="btn btn-primary px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer justify-center"
                                 >
                                   Save Changes
                                 </button>
@@ -1888,42 +1895,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         }
 
                         return (
-                          <div key={stu.id} className="p-3.5 space-y-2.5">
+                          <div key={stu.id} className="p-4 space-y-2.5">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-sans font-bold text-sm text-[#f2f2f4] truncate">{stu.name}</div>
+                                <div className="font-bold text-sm text-[var(--ink)] truncate">{stu.name}</div>
                                 <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
                                   {stu.rollNo && (
-                                    <span className="px-1.5 py-0.5 bg-[#ff9f1c]/15 text-[#ff9f1c] border border-[#ff9f1c]/30 text-[10px] font-bold">
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 text-[10px] font-bold">
                                       Roll #{stu.rollNo}
                                     </span>
                                   )}
-                                  <span className="text-[#f2f2f4]/80 font-bold">{stu.studentId}</span>
+                                  <span className="text-[var(--ink)] font-mono font-bold">{stu.studentId}</span>
                                   <button
                                     type="button"
                                     onClick={() => copyToClipboard(stu.studentId, `id-m-${stu.id}`)}
-                                    className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] cursor-pointer"
+                                    className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                                     title="Copy Student ID"
                                   >
-                                    {copiedField === `id-m-${stu.id}` ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                    {copiedField === `id-m-${stu.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                                   </button>
                                 </div>
                               </div>
-                              <span className="px-2 py-0.5 bg-[#4cc9f0]/15 font-bold text-[#4cc9f0] border border-[#4cc9f0]/30 text-[10px] shrink-0">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] font-bold text-[var(--accent)] border border-[var(--accent)]/20 text-[10px] shrink-0">
                                 {cls ? cls.name : stu.classId}
                               </span>
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                              <div className="inline-flex items-center gap-1.5 bg-[#111113] px-2.5 py-1 border border-[rgba(242,242,244,0.1)]">
-                                <Key className="w-3 h-3 text-[#f2f2f4]/40 shrink-0" />
-                                <span className="font-mono text-xs font-bold text-[#f2f2f4]">
+                              <div className="inline-flex items-center gap-1.5 bg-[var(--input-bg)] px-3 py-1 rounded-full">
+                                <Key className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
+                                <span className="font-mono text-xs font-bold text-[var(--ink)]">
                                   {currentPassword ? (isPwdVisible ? currentPassword : '••••••••') : 'Not set'}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => togglePasswordVisibility(stu.id)}
-                                  className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] cursor-pointer"
+                                  className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                                 >
                                   {isPwdVisible ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                                 </button>
@@ -1931,13 +1938,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => copyToClipboard(currentPassword, `pwd-m-${stu.id}`)}
-                                    className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] cursor-pointer"
+                                    className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                                   >
-                                    {copiedField === `pwd-m-${stu.id}` ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                    {copiedField === `pwd-m-${stu.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                                   </button>
                                 )}
                               </div>
-                              <span className="text-[#f2f2f4]/40 text-[10px]">
+                              <span className="text-[var(--ink-muted)] text-[10px]">
                                 {stu.createdAt ? new Date(stu.createdAt).toLocaleDateString() : 'Active'}
                               </span>
                             </div>
@@ -1950,7 +1957,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     onClose();
                                     onOpenSubmissions(stu.studentId);
                                   }}
-                                  className="px-2.5 py-1.5 border border-[#4cc9f0]/30 bg-[#4cc9f0]/15 text-[#4cc9f0] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                  className="px-3 py-1.5 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                                 >
                                   <Printer className="w-3 h-3" />
                                   <span>Sheets</span>
@@ -1962,9 +1969,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   setIdPassModalStudent(stu);
                                   setIsIdPassModalOpen(true);
                                 }}
-                                className="px-2.5 py-1.5 border border-[rgba(242,242,244,0.15)] bg-[#111113] text-[#f2f2f4] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                className="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-higher)] text-[var(--ink)] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                               >
-                                <CreditCard className="w-3 h-3 text-[#4cc9f0]" />
+                                <CreditCard className="w-3 h-3 text-[var(--accent)]" />
                                 <span>ID Pass</span>
                               </button>
                               <button
@@ -1973,7 +1980,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   setResetModalStudent(stu);
                                   setCustomResetPassword('password');
                                 }}
-                                className="px-2.5 py-1.5 border border-[#ff9f1c]/30 bg-[#ff9f1c]/15 text-[#ff9f1c] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                className="px-3 py-1.5 rounded-full border border-amber-500/25 bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                               >
                                 <RotateCcw className="w-3 h-3" />
                                 <span>Reset</span>
@@ -1991,7 +1998,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   setEditStudentClass(stu.classId);
                                   setEditStudentPassword(stu.password || '');
                                 }}
-                                className="p-1.5 text-[#f2f2f4]/70 hover:text-[#4cc9f0] border border-[rgba(242,242,244,0.1)] bg-[#111113] cursor-pointer ml-auto"
+                                className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--accent)] border border-[var(--border)] bg-[var(--surface-higher)] cursor-pointer ml-auto"
                                 title="Edit Student"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -1999,7 +2006,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setDeleteModalStudent(stu)}
-                                className="p-1.5 text-rose-400 border border-rose-500/20 bg-rose-500/10 cursor-pointer"
+                                className="p-2 rounded-full text-rose-500 border border-rose-500/25 bg-rose-500/10 cursor-pointer"
                                 title="Delete Student"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2009,9 +2016,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         );
                       })}
                     {filteredStudentsList.length === 0 && (
-                      <div className="py-12 px-4 text-center text-[#f2f2f4]/40 space-y-2">
-                        <Users className="w-8 h-8 mx-auto text-[#f2f2f4]/30" />
-                        <p className="font-semibold text-[#f2f2f4]">No student accounts found.</p>
+                      <div className="py-12 px-4 text-center text-[var(--ink-muted)] space-y-2">
+                        <Users className="w-8 h-8 mx-auto opacity-40" />
+                        <p className="font-semibold text-[var(--ink)]">No student accounts found.</p>
                       </div>
                     )}
                   </div>
@@ -2019,7 +2026,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Desktop Table View */}
                   <div className="hidden lg:block overflow-x-auto">
                     <table className="w-full text-left text-xs min-w-[780px]">
-                      <thead className="bg-[#111113] border-b border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/60 font-mono font-bold uppercase text-[10px] tracking-wider">
+                      <thead className="bg-[var(--surface-higher)]/80 border-b border-[var(--border)] text-[var(--ink-muted)] font-bold uppercase text-[10px] tracking-wider">
                         <tr>
                           <th className="py-3.5 px-4 w-52">Student ID / Roll</th>
                           <th className="py-3.5 px-4 min-w-[140px]">Full Name</th>
@@ -2029,7 +2036,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={toggleAllStudentPasswords}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#1c1c1f] border border-[rgba(242,242,244,0.15)] text-[9px] normal-case text-[#f2f2f4] hover:border-[#4cc9f0]/50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[9px] normal-case text-[var(--ink)] hover:border-[var(--accent)]/50 cursor-pointer"
                                 title={allStudentPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
                               >
                                 {allStudentPasswordsRevealed ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
@@ -2039,10 +2046,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </th>
                           <th className="py-3.5 px-4 w-32">Class Grade</th>
                           <th className="py-3.5 px-4 w-28">Registration</th>
-                          <th className="py-3.5 px-4 text-right min-w-[200px]">Actions & Answer Sheets</th>
+                          <th className="py-3.5 px-4 text-right min-w-[200px]">Actions &amp; Answer Sheets</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[rgba(242,242,244,0.06)] font-mono">
+                      <tbody className="divide-y divide-[var(--border)]">
                         {filteredStudentsList.map((stu) => {
                             const cls = classes.find((c) => c.id === stu.classId);
                             const isEditingThis = editingStudent?.id === stu.id;
@@ -2051,7 +2058,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                             if (isEditingThis) {
                               return (
-                                <tr key={stu.id} className="bg-[#4cc9f0]/10">
+                                <tr key={stu.id} className="bg-[var(--accent-soft)]/40">
                                   <td className="py-3 px-4">
                                     <div className="flex items-center gap-1">
                                       <input
@@ -2069,7 +2076,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                           }
                                         }}
                                         placeholder="Roll"
-                                        className="w-14 px-2 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-bold text-[#f2f2f4]"
+                                        className="w-14 px-2.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] outline-none"
                                         title="Roll number (e.g. 1)"
                                       />
                                       <select
@@ -2085,7 +2092,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                             setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
                                           }
                                         }}
-                                        className="px-1.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-[11px] font-bold text-[#f2f2f4] cursor-pointer"
+                                        className="px-2 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-[11px] font-bold text-[var(--ink)] cursor-pointer outline-none"
                                         aria-label="Edit Section"
                                       >
                                         <option value="">Select Section</option>
@@ -2101,7 +2108,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         value={editStudentId}
                                         onChange={(e) => setEditStudentId(e.target.value)}
                                         placeholder="Student ID"
-                                        className="w-full min-w-[95px] px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-mono font-bold text-[#f2f2f4]"
+                                        className="w-full min-w-[95px] px-2.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-mono font-bold text-[var(--ink)] outline-none"
                                       />
                                     </div>
                                   </td>
@@ -2111,7 +2118,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       value={editStudentName}
                                       onChange={(e) => setEditStudentName(e.target.value)}
                                       placeholder="Full Name"
-                                      className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-semibold text-[#f2f2f4]"
+                                      className="w-full px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)] outline-none"
                                     />
                                   </td>
                                   <td className="py-3 px-4">
@@ -2120,14 +2127,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       value={editStudentPassword}
                                       onChange={(e) => setEditStudentPassword(e.target.value)}
                                       placeholder="New Password (optional)"
-                                      className="w-full px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-mono font-semibold text-[#f2f2f4]"
+                                      className="w-full px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-mono font-semibold text-[var(--ink)] outline-none"
                                     />
                                   </td>
                                   <td className="py-3 px-4">
                                     <select
                                       value={editStudentClass}
                                       onChange={(e) => setEditStudentClass(e.target.value)}
-                                      className="px-2.5 py-1.5 bg-[#111113] border border-[#4cc9f0] text-xs font-semibold text-[#f2f2f4]"
+                                      className="px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer"
                                     >
                                       {classes.map((c) => (
                                         <option key={c.id} value={c.id}>
@@ -2136,12 +2143,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       ))}
                                     </select>
                                   </td>
-                                  <td className="py-3 px-4 text-[#f2f2f4]/40 text-[11px]">Editing...</td>
+                                  <td className="py-3 px-4 text-[var(--ink-muted)] text-[11px]">Editing...</td>
                                   <td className="py-3 px-4 text-right space-x-2">
                                     <button
                                       type="button"
                                       onClick={handleUpdateStudentSubmit}
-                                      className="btn btn-primary px-3 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                                      className="btn btn-primary px-3.5 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer"
                                     >
                                       Save Changes
                                     </button>
@@ -2152,7 +2159,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         setEditStudentPassword('');
                                         setEditStudentRollNo('');
                                       }}
-                                      className="px-3 py-1.5 bg-[#111113] hover:bg-[#252529] border border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/70 text-[11px] font-semibold transition cursor-pointer"
+                                      className="btn btn-secondary px-3.5 py-1.5 rounded-full text-[11px] font-semibold transition cursor-pointer"
                                     >
                                       Cancel
                                     </button>
@@ -2162,12 +2169,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             }
 
                             return (
-                              <tr key={stu.id} className="hover:bg-[#111113]/50 transition">
+                              <tr key={stu.id} className="hover:bg-[var(--surface-higher)]/50 transition">
                                 {/* Student ID & Roll No */}
-                                <td className="py-3.5 px-4 font-mono font-bold text-[#f2f2f4]">
+                                <td className="py-3.5 px-4 font-mono font-bold text-[var(--ink)]">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     {stu.rollNo && (
-                                      <span className="px-1.5 py-0.5 bg-[#ff9f1c]/15 text-[#ff9f1c] border border-[#ff9f1c]/30 text-[10px] font-bold tracking-tight" title="Roll Number">
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 text-[10px] font-bold tracking-tight" title="Roll Number">
                                         Roll #{stu.rollNo}
                                       </span>
                                     )}
@@ -2175,11 +2182,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => copyToClipboard(stu.studentId, `id-${stu.id}`)}
-                                      className="p-1 text-[#f2f2f4]/40 hover:text-[#f2f2f4] transition cursor-pointer"
+                                      className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
                                       title="Copy Student ID"
                                     >
                                       {copiedField === `id-${stu.id}` ? (
-                                        <Check className="w-3 h-3 text-emerald-400" />
+                                        <Check className="w-3 h-3 text-emerald-500" />
                                       ) : (
                                         <Copy className="w-3 h-3" />
                                       )}
@@ -2188,21 +2195,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </td>
 
                                 {/* Student Name */}
-                                <td className="py-3.5 px-4 font-bold text-[#f2f2f4] font-sans">
+                                <td className="py-3.5 px-4 font-bold text-[var(--ink)]">
                                   {stu.name}
                                 </td>
 
                                 {/* Password with View / Copy */}
                                 <td className="py-3.5 px-4">
-                                  <div className="inline-flex items-center gap-1.5 bg-[#111113] px-2.5 py-1 border border-[rgba(242,242,244,0.1)]">
-                                    <Key className="w-3 h-3 text-[#f2f2f4]/40 shrink-0" />
-                                    <span className="font-mono text-xs font-bold text-[#f2f2f4] tracking-wider">
+                                  <div className="inline-flex items-center gap-1.5 bg-[var(--input-bg)] px-3 py-1 rounded-full">
+                                    <Key className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
+                                    <span className="font-mono text-xs font-bold text-[var(--ink)] tracking-wider">
                                       {currentPassword ? (isPwdVisible ? currentPassword : '••••••••') : 'Not set'}
                                     </span>
                                     <button
                                       type="button"
                                       onClick={() => togglePasswordVisibility(stu.id)}
-                                      className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] transition cursor-pointer"
+                                      className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
                                       title={isPwdVisible ? 'Hide Password' : 'Show Password'}
                                     >
                                       {isPwdVisible ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
@@ -2211,11 +2218,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => copyToClipboard(currentPassword, `pwd-${stu.id}`)}
-                                        className="p-0.5 text-[#f2f2f4]/40 hover:text-[#f2f2f4] transition cursor-pointer"
+                                        className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
                                         title="Copy Password"
                                       >
                                         {copiedField === `pwd-${stu.id}` ? (
-                                          <Check className="w-3 h-3 text-emerald-400" />
+                                          <Check className="w-3 h-3 text-emerald-500" />
                                         ) : (
                                           <Copy className="w-3 h-3" />
                                         )}
@@ -2226,13 +2233,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                                 {/* Class Grade */}
                                 <td className="py-3.5 px-4">
-                                  <span className="px-2.5 py-1 bg-[#4cc9f0]/15 font-bold text-[#4cc9f0] border border-[#4cc9f0]/30 text-[11px]">
+                                  <span className="px-2.5 py-1 rounded-full bg-[var(--accent-soft)] font-bold text-[var(--accent)] border border-[var(--accent)]/20 text-[11px]">
                                     {cls ? cls.name : stu.classId}
                                   </span>
                                 </td>
 
                                 {/* Registration Date */}
-                                <td className="py-3.5 px-4 text-[#f2f2f4]/50 text-[11px]">
+                                <td className="py-3.5 px-4 text-[var(--ink-muted)] text-[11px]">
                                   {stu.createdAt ? new Date(stu.createdAt).toLocaleDateString() : 'Active'}
                                 </td>
 
@@ -2247,10 +2254,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                           onClose();
                                           onOpenSubmissions(stu.studentId);
                                         }}
-                                        className="px-2.5 py-1.5 border border-[#4cc9f0]/30 bg-[#4cc9f0]/15 hover:bg-[#4cc9f0]/25 text-[#4cc9f0] text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                                        className="px-3 py-1.5 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] hover:bg-[var(--accent)]/20 text-[var(--accent)] text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                                         title="Inspect & Print Answer Sheets for this student"
                                       >
-                                        <Printer className="w-3.5 h-3.5 text-[#4cc9f0]" />
+                                        <Printer className="w-3.5 h-3.5" />
                                         <span>Print Sheets</span>
                                       </button>
                                     )}
@@ -2262,10 +2269,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         setIdPassModalStudent(stu);
                                         setIsIdPassModalOpen(true);
                                       }}
-                                      className="px-2.5 py-1.5 border border-[rgba(242,242,244,0.15)] bg-[#111113] hover:bg-[#1c1c1f] text-[#f2f2f4] text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                                      className="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--surface)] text-[var(--ink)] text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                                       title="Print Official Student ID & Password Admit Pass for this student"
                                     >
-                                      <CreditCard className="w-3.5 h-3.5 text-[#4cc9f0]" />
+                                      <CreditCard className="w-3.5 h-3.5 text-[var(--accent)]" />
                                       <span>Print ID Pass</span>
                                     </button>
 
@@ -2276,10 +2283,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         setResetModalStudent(stu);
                                         setCustomResetPassword('password');
                                       }}
-                                      className="px-2.5 py-1.5 border border-[#ff9f1c]/30 bg-[#ff9f1c]/15 hover:bg-[#ff9f1c]/25 text-[#ff9f1c] text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                                      className="px-3 py-1.5 rounded-full border border-amber-500/25 bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                                       title="Reset this student's password"
                                     >
-                                      <RotateCcw className="w-3.5 h-3.5 text-[#ff9f1c]" />
+                                      <RotateCcw className="w-3.5 h-3.5" />
                                       <span>Reset Pass</span>
                                     </button>
 
@@ -2297,7 +2304,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         setEditStudentClass(stu.classId);
                                         setEditStudentPassword(stu.password || '');
                                       }}
-                                      className="p-1.5 text-[#f2f2f4]/60 hover:text-[#4cc9f0] hover:bg-[#4cc9f0]/10 border border-transparent hover:border-[#4cc9f0]/30 transition cursor-pointer"
+                                      className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] transition cursor-pointer"
                                       title="Edit Student Profile & Credentials"
                                     >
                                       <Edit2 className="w-3.5 h-3.5" />
@@ -2307,7 +2314,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => setDeleteModalStudent(stu)}
-                                      className="p-1.5 text-[#f2f2f4]/60 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition cursor-pointer"
+                                      className="p-2 rounded-full text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
                                       title="Permanently Delete Student Account"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -2319,11 +2326,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           })}
                         {filteredStudentsList.length === 0 && (
                           <tr>
-                            <td colSpan={6} className="py-12 text-center text-[#f2f2f4]/40 space-y-2">
-                              <Users className="w-8 h-8 mx-auto text-[#f2f2f4]/30" />
-                              <p className="font-semibold text-[#f2f2f4]">No student accounts registered yet.</p>
-                              <p className="text-xs text-[#f2f2f4]/40 max-w-sm mx-auto">
-                                Students will automatically create their Student ID & Password upon taking tests, and they will appear here in real time.
+                            <td colSpan={6} className="py-12 text-center text-[var(--ink-muted)] space-y-2">
+                              <Users className="w-8 h-8 mx-auto opacity-40" />
+                              <p className="font-semibold text-[var(--ink)]">No student accounts registered yet.</p>
+                              <p className="text-xs text-[var(--ink-muted)] max-w-sm mx-auto">
+                                Students will automatically create their Student ID &amp; Password upon taking tests, and they will appear here in real time.
                               </p>
                             </td>
                           </tr>
@@ -2337,22 +2344,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* MODAL: Reset Password Dialog */}
               {resetModalStudent && (
-                <div className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in">
-                  <div className="bg-[#1c1c1f] p-4 sm:p-6 border border-[rgba(242,242,244,0.1)] shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4 font-mono">
-                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-[rgba(242,242,244,0.1)]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-9 h-9 bg-[#ff9f1c]/15 text-[#ff9f1c] border border-[#ff9f1c]/30 flex items-center justify-center shrink-0">
+                <div className="fixed inset-0 z-60 bg-black/55 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in">
+                  <div className="bg-[var(--surface)] p-5 sm:p-6 border border-[var(--border)] rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0">
                           <KeyRound className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="font-syne font-bold text-sm text-[#f2f2f4] truncate">Reset Student Password</h3>
-                          <p className="text-[11px] text-[#f2f2f4]/60 truncate">{resetModalStudent.name} ({resetModalStudent.studentId})</p>
+                          <h3 className="font-bold text-sm text-[var(--ink)] truncate">Reset Student Password</h3>
+                          <p className="text-[11px] text-[var(--ink-muted)] truncate">{resetModalStudent.name} ({resetModalStudent.studentId})</p>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setResetModalStudent(null)}
-                        className="p-1.5 text-[#f2f2f4]/60 hover:text-[#f2f2f4] shrink-0"
+                        className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] shrink-0 cursor-pointer transition"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -2360,7 +2367,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     <form onSubmit={handleConfirmResetPassword} className="space-y-4">
                       <div>
-                        <label className="block text-xs font-bold text-[#f2f2f4]/80 mb-1.5">
+                        <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                           Set New Password *
                         </label>
                         <input
@@ -2369,13 +2376,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           value={customResetPassword}
                           onChange={(e) => setCustomResetPassword(e.target.value)}
                           placeholder="e.g. password"
-                          className="w-full px-3.5 py-2.5 border border-[rgba(242,242,244,0.1)] font-mono text-sm font-bold text-[#f2f2f4] bg-[#111113] focus:outline-none focus:border-[#4cc9f0]"
+                          className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-sm font-bold text-[var(--ink)] outline-none transition"
                         />
                         <div className="flex items-center gap-2 mt-2">
                           <button
                             type="button"
                             onClick={() => setCustomResetPassword('password')}
-                            className="px-2.5 py-1 bg-[#111113] hover:bg-[#252529] border border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/70 text-[11px] font-semibold transition cursor-pointer"
+                            className="px-3 py-1 rounded-full bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] font-semibold transition cursor-pointer"
                           >
                             Use default: "password"
                           </button>
@@ -2386,13 +2393,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => setResetModalStudent(null)}
-                          className="px-4 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] hover:bg-[#1c1c1f] text-[#f2f2f4]/70 text-xs font-semibold cursor-pointer text-center"
+                          className="btn btn-secondary px-4 py-2 rounded-full text-xs font-semibold cursor-pointer text-center"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="btn btn-primary px-5 py-2 text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                          className="btn btn-primary px-5 py-2 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Update Password</span>
@@ -2405,23 +2412,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* MODAL: Delete Student Safety Dialog */}
               {deleteModalStudent && (
-                <div className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in">
-                  <div className="bg-[#1c1c1f] p-4 sm:p-6 border border-rose-500/30 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4 font-mono">
-                    <div className="flex items-center gap-3 pb-2 border-b border-rose-500/20">
-                      <div className="w-10 h-10 bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center justify-center shrink-0">
+                <div className="fixed inset-0 z-60 bg-black/55 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in">
+                  <div className="bg-[var(--surface)] p-5 sm:p-6 border border-[var(--border)] rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
+                    <div className="flex items-center gap-3 pb-3 border-b border-[var(--border)]">
+                      <div className="w-10 h-10 rounded-2xl bg-rose-500/15 text-rose-500 border border-rose-500/25 flex items-center justify-center shrink-0">
                         <Trash2 className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="font-syne font-bold text-sm text-[#f2f2f4]">Delete Student Account</h3>
-                        <p className="text-xs text-rose-400 font-semibold">Irreversible action</p>
+                        <h3 className="font-bold text-sm text-[var(--ink)]">Delete Student Account</h3>
+                        <p className="text-xs text-rose-500 font-semibold">Irreversible action</p>
                       </div>
                     </div>
 
-                    <div className="p-3.5 sm:p-4 bg-rose-500/10 border border-rose-500/30 space-y-2 text-xs text-rose-300">
+                    <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 space-y-2 text-xs text-rose-600 dark:text-rose-300">
                       <p className="font-bold break-words">
                         Are you sure you want to permanently delete "{deleteModalStudent.name}" (ID: {deleteModalStudent.studentId})?
                       </p>
-                      <p className="text-[11px] text-rose-300/80 leading-relaxed font-sans">
+                      <p className="text-[11px] opacity-85 leading-relaxed">
                         This student's login ID, password, test attempts, and all evaluated answer sheet records will be completely removed from the database.
                       </p>
                     </div>
@@ -2430,17 +2437,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setDeleteModalStudent(null)}
-                        className="px-4 py-2 border border-[rgba(242,242,244,0.1)] bg-[#111113] hover:bg-[#1c1c1f] text-[#f2f2f4]/70 text-xs font-semibold cursor-pointer text-center"
+                        className="btn btn-secondary px-4 py-2 rounded-full text-xs font-semibold cursor-pointer text-center"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={handleConfirmDeleteStudent}
-                        className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                        className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete Student & Wipe Data</span>
+                        <span>Delete Student &amp; Wipe Data</span>
                       </button>
                     </div>
                   </div>
@@ -2453,14 +2460,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {tab === 'tests' && (
             <div className="space-y-5">
               {/* Header and Controls */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--surface-higher)] p-4 sm:p-5 rounded-2xl border border-[var(--border)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--surface-higher)]/70 p-4 sm:p-5 rounded-3xl border border-[var(--border)]">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <FileQuestion className="w-5 h-5 text-blue-500" />
+                    <FileQuestion className="w-5 h-5 text-[var(--accent)]" />
                     <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">
-                      Tests & Question Paper Management
+                      Tests &amp; Question Paper Management
                     </h3>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20">
                       Teacher Admin Access
                     </span>
                   </div>
@@ -2476,7 +2483,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onClose();
                       onCreateQuiz();
                     }}
-                    className="btn btn-primary px-4 py-2.5 text-xs rounded-xl flex items-center justify-center gap-2 shrink-0 cursor-pointer shadow-xs font-bold"
+                    className="btn btn-primary px-5 py-2.5 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create New Test</span>
@@ -2487,13 +2494,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* Filters */}
               <div className="flex flex-col sm:flex-row items-center gap-2.5">
                 <div className="relative flex-1 w-full">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
+                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
                   <input
                     type="text"
                     value={testSearch}
                     onChange={(e) => setTestSearch(e.target.value)}
                     placeholder="Search tests by title, subject, or description..."
-                    className="w-full pl-9 pr-3.5 py-2.5 bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-xl outline-none focus:border-blue-500 transition"
+                    className="w-full pl-9 pr-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs text-[var(--ink)] rounded-full outline-none transition"
                   />
                 </div>
 
@@ -2501,7 +2508,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <select
                     value={testFilterClass}
                     onChange={(e) => setTestFilterClass(e.target.value)}
-                    className="w-full py-2.5 px-3 bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-xl outline-none focus:border-blue-500 transition"
+                    className="w-full py-2.5 px-4 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] rounded-full outline-none transition cursor-pointer"
                   >
                     <option value="all">All Classes ({quizzes.length})</option>
                     {classes.map((cls) => {
@@ -2518,7 +2525,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* Tests Grid / List */}
               {filteredTests.length === 0 ? (
-                <div className="text-center py-12 px-4 bg-[var(--surface-higher)]/50 border border-[var(--border)] rounded-2xl space-y-3">
+                <div className="text-center py-12 px-4 bg-[var(--surface-higher)]/50 border border-[var(--border)] rounded-3xl space-y-3">
                   <FileQuestion className="w-10 h-10 text-[var(--ink-muted)] mx-auto opacity-50" />
                   <h4 className="font-bold text-sm text-[var(--ink)]">No tests found</h4>
                   <p className="text-xs text-[var(--ink-muted)] max-w-sm mx-auto">
@@ -2534,14 +2541,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     return (
                       <div
                         key={quiz.id}
-                        className="bg-[var(--surface-higher)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4 shadow-2xs hover:border-blue-500/40 transition"
+                        className="bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-3xl p-4 sm:p-5 flex flex-col justify-between space-y-4 shadow-2xs hover:border-[var(--accent)]/40 transition"
                       >
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20">
                               {cls ? cls.name : 'All Classes'}
                             </span>
-                            <span className="text-[10px] font-semibold text-[var(--ink-muted)] bg-[var(--surface)] px-2 py-0.5 rounded border border-[var(--border)]">
+                            <span className="text-[10px] font-semibold text-[var(--ink-muted)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full border border-[var(--border)]">
                               {quiz.subject}
                             </span>
                           </div>
@@ -2558,7 +2565,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                           <div className="flex items-center gap-3.5 text-xs text-[var(--ink-muted)] pt-1 flex-wrap">
                             <span className="flex items-center gap-1.5 font-mono">
-                              <BookOpen className="w-3.5 h-3.5 text-blue-500" />
+                              <BookOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
                               {quiz.questions?.length || 0} Questions
                             </span>
                             <span className="flex items-center gap-1.5 font-mono text-amber-500">
@@ -2584,12 +2591,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 onClose();
                                 onTakeQuiz(quiz);
                               }}
-                              className="w-full min-h-[38px] h-auto py-2 px-3 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer shadow-xs text-center"
+                              className="btn btn-primary w-full min-h-[38px] h-auto py-2 px-4 rounded-full text-xs font-bold flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer text-center"
                               title="Take this test immediately as Admin (No password, unlimited retakes)"
                             >
                               <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                               <span>Take Test (Admin Mode)</span>
-                              <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono font-normal">
+                              <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-mono font-normal">
                                 No ID • Unlimited
                               </span>
                             </button>
@@ -2602,10 +2609,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="min-w-0 py-2 px-2 rounded-xl text-[11px] font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                                className="min-w-0 py-2 px-2.5 rounded-full text-[11px] font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
                                 title="Print Question Paper (Questions Only)"
                               >
-                                <Printer className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                <Printer className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                                 <span className="truncate">Print Paper</span>
                               </a>
                             )}
@@ -2618,10 +2625,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   onClose();
                                   onOpenSubmissions(undefined, quiz.id);
                                 }}
-                                className="min-w-0 py-2 px-2 rounded-xl text-[11px] font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                                className="min-w-0 py-2 px-2.5 rounded-full text-[11px] font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
                                 title="View Student Submissions"
                               >
-                                <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                                 <span className="truncate">Submissions</span>
                               </button>
                             )}
@@ -2634,7 +2641,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   onClose();
                                   onEditQuiz(quiz);
                                 }}
-                                className="min-w-0 py-2 px-2 rounded-xl text-[11px] font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                                className="min-w-0 py-2 px-2.5 rounded-full text-[11px] font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
                                 title="Edit Test Details & Questions"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -2646,12 +2653,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {onDeleteQuiz && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  if (window.confirm(`Delete assessment "${quiz.title}"?`)) {
-                                    onDeleteQuiz(quiz.id);
-                                  }
-                                }}
-                                className="min-w-0 py-2 px-2 rounded-xl text-[11px] font-semibold bg-[var(--surface)] hover:bg-rose-500/10 text-rose-500 border border-[var(--border)] hover:border-rose-500/30 flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                                onClick={() => setQuizToDelete(quiz)}
+                                className="min-w-0 py-2 px-2.5 rounded-full text-[11px] font-semibold bg-[var(--surface)] hover:bg-rose-500/10 text-rose-500 border border-[var(--border)] hover:border-rose-500/30 flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
                                 title="Delete Test"
                               >
                                 <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -2672,20 +2675,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             return (
               <div className={profileOnly ? 'w-full space-y-4' : 'max-w-xl space-y-5'}>
                 {/* Profile Overview Card (Name & Username only — password is never exposed) */}
-                <div className="bg-[var(--surface-higher)] p-5 border border-[var(--border)] rounded-xl space-y-3">
+                <div className="bg-[var(--surface-higher)]/70 p-5 border border-[var(--border)] rounded-3xl space-y-3">
                   <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                     <div className="flex items-center gap-2">
-                      <User className="w-5 h-5 text-blue-500" />
+                      <User className="w-5 h-5 text-[var(--accent)]" />
                       <h3 className="font-bold text-sm text-[var(--ink)]">
                         My Administrator Profile
                       </h3>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                       Protected Account
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-[10px] font-bold text-[var(--ink-muted)] uppercase tracking-wider block">
                         Admin Name
@@ -2706,7 +2709,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* Update Admin Name, Username & Password Form */}
-                <form onSubmit={handleChangeCredentialsSubmit} className="bg-[var(--surface-higher)] p-5 border border-[var(--border)] rounded-xl space-y-4">
+                <form onSubmit={handleChangeCredentialsSubmit} className="bg-[var(--surface-higher)]/70 p-5 border border-[var(--border)] rounded-3xl space-y-4">
                   <div className="border-b border-[var(--border)] pb-2.5">
                     <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
                       <Key className="w-4 h-4 text-emerald-500" />
@@ -2718,7 +2721,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                    <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                       Current Admin Password *
                     </label>
                     <input
@@ -2728,13 +2731,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) => setCurrentPasswordInput(e.target.value)}
                       placeholder="Enter current admin password"
                       autoComplete="current-password"
-                      className="input text-xs w-full py-2 font-mono bg-[var(--surface)]"
+                      className="input text-xs w-full py-2.5 px-4 rounded-full font-mono bg-[var(--input-bg)]"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                         Full Name *
                       </label>
                       <input
@@ -2744,12 +2747,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) => setNewAdminDisplayName(e.target.value)}
                         placeholder="e.g. Sudeep Shrestha"
                         autoComplete="name"
-                        className="input text-xs w-full py-2 bg-[var(--surface)]"
+                        className="input text-xs w-full py-2.5 px-4 rounded-full bg-[var(--input-bg)]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                         Admin Username *
                       </label>
                       <input
@@ -2759,14 +2762,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) => setNewAdminUsername(e.target.value)}
                         placeholder="Enter admin username (3-50 chars)"
                         autoComplete="username"
-                        className="input text-xs w-full py-2 font-mono bg-[var(--surface)]"
+                        className="input text-xs w-full py-2.5 px-4 rounded-full font-mono bg-[var(--input-bg)]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                         New Password (Optional)
                       </label>
                       <div className="relative">
@@ -2776,12 +2779,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onChange={(e) => setNewPasswordInput(e.target.value)}
                           placeholder="Leave blank to keep current"
                           autoComplete="new-password"
-                          className="input text-xs w-full py-2 pr-8 font-mono bg-[var(--surface)]"
+                          className="input text-xs w-full py-2.5 pl-4 pr-9 rounded-full font-mono bg-[var(--input-bg)]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNewAdminPassword(!showNewAdminPassword)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer p-0.5"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer p-0.5"
                           title={showNewAdminPassword ? 'Hide password' : 'Show password'}
                         >
                           {showNewAdminPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -2790,7 +2793,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                         Confirm New Password
                       </label>
                       <input
@@ -2800,13 +2803,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         placeholder="Re-type new password"
                         autoComplete="new-password"
                         disabled={!newPasswordInput}
-                        className="input text-xs w-full py-2 font-mono bg-[var(--surface)] disabled:opacity-50"
+                        className="input text-xs w-full py-2.5 px-4 rounded-full font-mono bg-[var(--input-bg)] disabled:opacity-50"
                       />
                     </div>
                   </div>
 
                   {/* Password Rule Checklist */}
-                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-1.5 text-[11px]">
+                  <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-1.5 text-[11px]">
                     <span className="font-bold text-[var(--ink)] block">Password Format Requirements:</span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[var(--ink-muted)]">
                       <span className={newPasswordInput && pwdCheck.checks.startsUppercase ? 'text-emerald-500 font-semibold' : ''}>
@@ -2825,7 +2828,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   {credMessage && (
-                    <p className={`text-xs font-bold p-2.5 rounded-lg border ${credMessage.ok ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-400'}`}>
+                    <p className={`text-xs font-bold p-3 rounded-2xl border ${credMessage.ok ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-400'}`}>
                       {credMessage.text}
                     </p>
                   )}
@@ -2834,7 +2837,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="submit"
                       disabled={isUpdatingCreds}
-                      className="btn btn-primary px-5 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      className="btn btn-primary px-6 py-2.5 rounded-full text-xs font-bold transition cursor-pointer disabled:opacity-50"
                     >
                       {isUpdatingCreds ? 'Updating...' : 'Save My Profile'}
                     </button>
@@ -2846,19 +2849,72 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Clean Modal Footer */}
-        <div className="px-4 sm:px-5 py-3 border-t border-[var(--border)] bg-[var(--surface-higher)] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--border)] bg-[var(--surface-higher)]/70 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-            {profileOnly ? 'Administrator profile settings' : `${classes.length} classes • ${students.length} students`}
+            {profileOnly
+              ? 'Administrator profile settings'
+              : editingFile
+              ? 'Update study material details'
+              : isFocusedMaterialMode
+              ? 'Publish material to selected classroom'
+              : `${classes.length} classes • ${students.length} students`}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-secondary px-4 py-1.5 text-xs font-bold cursor-pointer"
+            className="btn btn-secondary px-5 py-2 rounded-full text-xs font-bold cursor-pointer"
           >
             Close
           </button>
         </div>
       </div>
+
+      {/* Inline Delete Quiz Confirmation Modal */}
+      {quizToDelete && onDeleteQuiz && (
+        <div className="fixed inset-0 z-60 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[var(--border)]">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/15 text-rose-500 border border-rose-500/25 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-bold text-sm text-[var(--ink)]">Delete Assessment</h3>
+                <p className="text-xs text-rose-500 font-semibold">This action cannot be undone</p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-600 dark:text-rose-300 space-y-1.5">
+              <p className="font-bold break-words">
+                Are you sure you want to delete &ldquo;{quizToDelete.title}&rdquo;?
+              </p>
+              <p className="text-[11px] opacity-85 leading-relaxed">
+                All questions in this assessment will be removed from the class board.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setQuizToDelete(null)}
+                className="btn btn-secondary px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteQuiz(quizToDelete.id);
+                  setQuizToDelete(null);
+                }}
+                className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Quiz</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Official Student ID & Password Examination Pass Printing Modal */}
       {isIdPassModalOpen && (

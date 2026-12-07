@@ -663,15 +663,15 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-fade-in font-sans">
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* ========================================================= */}
         {/* MODAL HEADER WITH DIFFERENTIATED TABS                    */}
         {/* ========================================================= */}
-        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[var(--border)] bg-[var(--surface-higher)] shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] bg-[var(--surface-higher)]/70 shrink-0">
           <div className={`flex items-center justify-between gap-2 ${sectionOnly ? '' : 'mb-3'}`}>
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center shrink-0">
                 {sectionOnly && activeTab === 'subjects' ? (
                   <Tag className="w-5 h-5" />
                 ) : sectionOnly && activeTab === 'students' ? (
@@ -710,7 +710,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] rounded-xl transition cursor-pointer shrink-0"
+              className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -718,20 +718,20 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
 
           {/* Differentiated Segmented Tab Bar */}
           {!sectionOnly && (
-          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] w-full sm:w-fit">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 rounded-full bg-[var(--input-bg)] w-full sm:w-fit">
             <button
               type="button"
               onClick={() => setActiveTab('classes')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'classes'
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-[var(--accent)] text-white shadow-sm'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
               <School className="w-3.5 h-3.5" />
               <span>Classes</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                activeTab === 'classes' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                activeTab === 'classes' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
               }`}>
                 {classes.length}
               </span>
@@ -740,16 +740,16 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('subjects')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'subjects'
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-[var(--accent)] text-white shadow-sm'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Tag className="w-3.5 h-3.5" />
               <span>Subjects</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                activeTab === 'subjects' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                activeTab === 'subjects' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
               }`}>
                 {subjects.filter(s => s.id !== 'all').length}
               </span>
@@ -758,9 +758,9 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('passcode')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'passcode'
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-[var(--accent)] text-white shadow-sm'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
@@ -771,16 +771,16 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('students')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'students'
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-[var(--accent)] text-white shadow-sm'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>Student Passwords</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                activeTab === 'students' ? 'bg-white/20 text-white' : 'bg-[var(--surface-higher)] text-[var(--ink-muted)]'
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                activeTab === 'students' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
               }`}>
                 {students.length}
               </span>
@@ -791,13 +791,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
 
         {/* Global Notices */}
         {error && (
-          <div className="mx-5 mt-3 p-3 bg-rose-500/15 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+          <div className="mx-5 mt-3 p-3 bg-rose-500/15 border border-rose-500/30 rounded-2xl text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {successNotice && (
-          <div className="mx-5 mt-3 p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-xl text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+          <div className="mx-5 mt-3 p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{successNotice}</span>
           </div>
@@ -807,12 +807,12 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {/* TAB 1: CLASSES & SECTIONS                                 */}
         {/* ========================================================= */}
         {activeTab === 'classes' && (
-          <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5 flex-1">
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 flex-1">
             {/* SECTION 1: CREATE NEW CLASS (Distinct bordered card) */}
-            <div className="p-4 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3.5">
+              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border)]">
                 <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-blue-500" />
+                  <Plus className="w-4 h-4 text-[var(--accent)]" />
                   <span>1. Add New Class Grade</span>
                 </span>
                 <span className="text-[10px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider">
@@ -823,7 +823,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
               <form onSubmit={handleCreateClass} className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
                       Class Name *
                     </label>
                     <input
@@ -832,12 +832,12 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       placeholder="e.g. Grade 10"
                       value={newClassName}
                       onChange={(e) => setNewClassName(e.target.value)}
-                      className="input text-xs w-full py-1.5 font-semibold"
+                      className="input text-xs w-full py-2 font-semibold"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
                       Section / Division
                     </label>
                     <input
@@ -845,12 +845,12 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       placeholder="e.g. Section A"
                       value={newClassSection}
                       onChange={(e) => setNewClassSection(e.target.value)}
-                      className="input text-xs w-full py-1.5"
+                      className="input text-xs w-full py-2"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
                       Student Class Passcode *
                     </label>
                     <input
@@ -859,13 +859,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       placeholder="e.g. 1234"
                       value={newClassPassword}
                       onChange={(e) => setNewClassPassword(e.target.value)}
-                      className="input text-xs w-full py-1.5 font-mono font-bold text-blue-600 dark:text-blue-400"
+                      className="input text-xs w-full py-2 font-mono font-bold text-[var(--accent)]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
+                  <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
                     Room / Stream Description (Optional)
                   </label>
                   <input
@@ -873,15 +873,15 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     placeholder="e.g. Room 204 • Physics, Higher Math & Chemistry"
                     value={newClassDesc}
                     onChange={(e) => setNewClassDesc(e.target.value)}
-                    className="input text-xs w-full py-1.5"
+                    className="input text-xs w-full py-2"
                   />
                 </div>
 
-                <div className="flex justify-end pt-1">
+                <div className="flex justify-end pt-2 border-t border-[var(--border)]">
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn btn-primary text-xs px-4 py-1.5 flex items-center gap-1.5 font-bold cursor-pointer"
+                    className="btn btn-primary text-xs px-5 py-2 flex items-center gap-1.5 font-bold cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Create Class</span>
@@ -891,29 +891,29 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             </div>
 
             {/* SECTION 2: EXISTING CLASSES DIRECTORY (Distinct card list) */}
-            <div className="space-y-3">
-              <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2.5">
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border)]">
                 <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-2">
-                  <School className="w-4 h-4 text-blue-500 shrink-0" />
+                  <School className="w-4 h-4 text-[var(--accent)] shrink-0" />
                   <span>2. Active Classes Directory ({classes.length})</span>
                 </span>
 
                 {classes.length > 3 && (
-                  <div className="relative w-full xs:w-48">
-                    <Search className="w-3 h-3 text-[var(--ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <div className="relative w-full xs:w-56">
+                    <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={classSearch}
                       onChange={(e) => setClassSearch(e.target.value)}
                       placeholder="Filter classes..."
-                      className="input text-[11px] pl-7 pr-2 py-1 w-full"
+                      className="input text-[11px] !pl-9 pr-3 py-1.5 w-full"
                     />
                   </div>
                 )}
               </div>
 
               {filteredClasses.length === 0 ? (
-                <div className="p-8 text-center bg-[var(--surface-higher)] border border-dashed border-[var(--border)] rounded-xl text-xs text-[var(--ink-muted)]">
+                <div className="p-8 text-center bg-[var(--surface-higher)]/70 border border-dashed border-[var(--border)] rounded-3xl text-xs text-[var(--ink-muted)]">
                   No classes found.
                 </div>
               ) : (
@@ -928,7 +928,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       return (
                         <div
                           key={cls.id}
-                          className="p-3.5 rounded-xl border border-blue-500/40 bg-blue-500/5 space-y-3"
+                          className="p-4 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] space-y-3"
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
@@ -1006,10 +1006,10 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     return (
                       <div
                         key={cls.id}
-                        className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-higher)] hover:border-blue-500/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-higher)]/70 hover:border-[var(--accent)]/35 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold text-xs shrink-0">
+                          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center font-bold text-xs shrink-0">
                             {cls.name.replace(/[^0-9a-zA-Z]/g, '').slice(0, 3) || 'CLS'}
                           </div>
                           <div className="min-w-0 flex-1">
@@ -1018,7 +1018,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                                 {cls.name}
                               </span>
                               {cls.section && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface)] text-[var(--ink-muted)] border border-[var(--border)]">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--input-bg)] text-[var(--ink-muted)]">
                                   {cls.section}
                                 </span>
                               )}
@@ -1026,7 +1026,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleViewClassStudents(cls.id)}
-                                className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 transition flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] border border-[var(--accent)]/20 transition flex items-center gap-1 cursor-pointer"
                                 title="View student IDs & passwords for this class"
                               >
                                 <Users className="w-2.5 h-2.5" />
@@ -1045,7 +1045,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                         {/* Right side controls: Passcode pill & action buttons */}
                         <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-center justify-end shrink-0">
                           {/* Passcode Pill with Eye & Copy */}
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs">
+                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--input-bg)] text-xs">
                             <Key className="w-3 h-3 text-amber-500" />
                             <span className="text-[10px] text-[var(--ink-muted)] font-medium">PIN:</span>
                             <span className="font-mono font-bold text-[var(--ink)]">
@@ -1082,25 +1082,25 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                             type="button"
                             onClick={() => handleStartEditClass(cls)}
                             title="Edit Class Details"
-                            className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-blue-600 hover:bg-blue-500/10 transition cursor-pointer"
+                            className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] transition cursor-pointer"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
 
                           {/* Delete Class Button */}
                           {isConfirmingDelete ? (
-                            <div className="flex items-center gap-1 animate-fade-in">
+                            <div className="flex items-center gap-1.5 animate-fade-in">
                               <button
                                 type="button"
                                 onClick={() => handleDeleteClass(cls.id)}
-                                className="px-2 py-1 bg-rose-500 text-white rounded-lg text-[10px] font-bold hover:bg-rose-600 transition cursor-pointer"
+                                className="px-3 py-1 bg-rose-600 text-white rounded-full text-[10px] font-bold hover:bg-rose-500 transition cursor-pointer"
                               >
                                 Confirm
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteClassId(null)}
-                                className="px-2 py-1 bg-[var(--surface)] text-[var(--ink-muted)] rounded-lg text-[10px] hover:text-[var(--ink)] transition cursor-pointer"
+                                className="px-3 py-1 bg-[var(--input-bg)] text-[var(--ink-muted)] rounded-full text-[10px] hover:text-[var(--ink)] transition cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -1110,7 +1110,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteClassId(cls.id)}
                               title="Delete Class"
-                              className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                              className="p-2 rounded-full text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1129,13 +1129,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {/* TAB 2: SUBJECTS & CURRICULUM MANAGEMENT                  */}
         {/* ========================================================= */}
         {activeTab === 'subjects' && (
-          <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5 flex-1">
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 flex-1">
             {/* SECTION 1: ADD NEW SUBJECT */}
-            <div className="p-4 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+            <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                   <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                    <Tag className="w-4 h-4 text-blue-500" />
+                    <Tag className="w-4 h-4 text-[var(--accent)]" />
                     <span>1. Add New Subject</span>
                   </span>
                   <p className="text-[11px] text-[var(--ink-muted)]">
@@ -1148,7 +1148,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   type="button"
                   onClick={handleLoadStandardSubjects}
                   disabled={isAddingSubjectLoading}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-3.5 py-2 rounded-full text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>+ Load Standard Subjects</span>
@@ -1206,8 +1206,8 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             </div>
 
             {/* SECTION 2: SUBJECTS LIST */}
-            <div className="p-4 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3">
-              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-3">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                 <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
                   <Tag className="w-4 h-4 text-emerald-500" />
                   <span>2. Registered School Subjects</span>
@@ -1230,10 +1230,10 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       return (
                         <div
                           key={sub.id}
-                          className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-2 shadow-2xs"
+                          className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-2 shadow-2xs"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] shrink-0" />
                             <span className="text-xs font-bold text-[var(--ink)] truncate">
                               {sub.name}
                             </span>
@@ -1244,14 +1244,14 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteSubjectClick(sub.id)}
-                                className="px-2 py-0.5 bg-rose-500 text-white rounded text-[10px] font-bold hover:bg-rose-600 transition cursor-pointer"
+                                className="px-2.5 py-0.5 bg-rose-600 text-white rounded-full text-[10px] font-bold hover:bg-rose-500 transition cursor-pointer"
                               >
                                 Delete
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteSubId(null)}
-                                className="px-1.5 py-0.5 bg-[var(--surface-higher)] text-[var(--ink-muted)] rounded text-[10px] hover:text-[var(--ink)] transition cursor-pointer"
+                                className="px-2 py-0.5 bg-[var(--input-bg)] text-[var(--ink-muted)] rounded-full text-[10px] hover:text-[var(--ink)] transition cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -1261,7 +1261,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteSubId(sub.id)}
                               title="Delete Subject"
-                              className="p-1 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition cursor-pointer shrink-0"
+                              className="p-1.5 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1281,20 +1281,20 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {activeTab === 'passcode' && (() => {
           const pwdCheck = validateAdminPasswordFormat(newAdminPinInput);
           return (
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 max-w-2xl mx-auto w-full">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 max-w-2xl mx-auto w-full">
               {/* CARD 1: PROFILE STATUS */}
-              <div className="p-4 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3">
+              <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-3">
                 <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                   <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-blue-500" />
+                    <User className="w-4 h-4 text-[var(--accent)]" />
                     <span>My Administrator Profile</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                     Protected Account
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1 min-w-0">
                     <span className="text-[10px] font-bold text-[var(--ink-muted)] uppercase tracking-wider block">
                       Admin Name
@@ -1316,7 +1316,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
               </div>
 
               {/* CARD 2: UPDATE ADMIN NAME, USERNAME & PASSWORD FORM */}
-              <div className="p-4 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3">
+              <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-3">
                 <div className="border-b border-[var(--border)] pb-2.5">
                   <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
                     <KeyRound className="w-4 h-4 text-emerald-500" />
@@ -1415,7 +1415,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-1 text-[11px]">
+                  <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-1 text-[11px]">
                     <span className="font-bold text-[var(--ink)] block">Password Format Rule:</span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[var(--ink-muted)]">
                       <span className={newAdminPinInput && pwdCheck.checks.startsUppercase ? 'text-emerald-500 font-semibold' : ''}>
@@ -1453,19 +1453,19 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {/* TAB 4: STUDENT IDs & PASSWORDS DIRECTORY                  */}
         {/* ========================================================= */}
         {activeTab === 'students' && (
-          <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 flex-1">
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
             {/* Top filter and add student toolbar */}
-            <div className="p-3.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-higher)]/70 border border-[var(--border)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex flex-col xs:flex-row flex-wrap items-stretch xs:items-center gap-2.5 w-full sm:w-auto flex-1 min-w-0">
                 {/* Search by Name, Student ID, or Password */}
                 <div className="relative flex-1 min-w-0 sm:min-w-[180px]">
-                  <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
                     placeholder="Search by student name, ID, or password..."
-                    className="input text-xs pl-8 pr-3 py-1.5 w-full"
+                    className="input text-xs pl-9 pr-3 py-2 w-full"
                   />
                 </div>
 
@@ -1473,7 +1473,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                 <select
                   value={studentFilterClass}
                   onChange={(e) => setStudentFilterClass(e.target.value)}
-                  className="input text-xs py-1.5 cursor-pointer w-full xs:w-auto min-w-0"
+                  className="input text-xs py-2 cursor-pointer w-full xs:w-auto min-w-0"
                 >
                   <option value="all">All Classes ({students.length})</option>
                   {classes.map((cls) => {
@@ -1492,10 +1492,10 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   type="button"
                   onClick={toggleAllStudentPasswords}
                   disabled={filteredStudents.length === 0}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40 ${
+                  className={`px-3.5 py-2 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40 ${
                     allStudentPasswordsRevealed
                       ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
-                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink)] hover:border-blue-500/40'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink)] hover:border-[var(--accent)]/40'
                   }`}
                   title={allStudentPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
                 >
@@ -1507,7 +1507,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingStudent(!isAddingStudent)}
-                  className="btn btn-primary text-xs px-3.5 py-1.5 flex items-center justify-center gap-1.5 font-bold cursor-pointer shrink-0"
+                  className="btn btn-primary text-xs px-4 py-2 flex items-center justify-center gap-1.5 font-bold cursor-pointer shrink-0"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   <span>{isAddingStudent ? 'Close Form' : '+ Add Student'}</span>
@@ -1519,11 +1519,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             {isAddingStudent && (
               <form
                 onSubmit={handleCreateStudent}
-                className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/30 space-y-3 animate-fade-in"
+                className="p-4 sm:p-5 rounded-3xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 space-y-3 animate-fade-in"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                    <UserPlus className="w-4 h-4 text-blue-500" />
+                    <UserPlus className="w-4 h-4 text-[var(--accent)]" />
                     <span>Register New Student Login Account</span>
                   </span>
                 </div>
@@ -1592,7 +1592,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       <label className="block text-[10px] font-bold text-[var(--ink-muted)]">
                         Roll Number
                       </label>
-                      <span className="text-[10px] text-blue-500 font-mono font-bold">
+                      <span className="text-[10px] text-[var(--accent)] font-mono font-bold">
                         Saved: {formatRollWithSection(newStudentRoll || '1', newStudentSection)}
                       </span>
                     </div>
@@ -1627,7 +1627,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       placeholder="e.g. STU-1001"
                       value={newStudentId}
                       onChange={(e) => setNewStudentId(e.target.value)}
-                      className="input text-xs w-full py-1.5 font-mono font-bold text-blue-600 dark:text-blue-400"
+                      className="input text-xs w-full py-1.5 font-mono font-bold text-[var(--accent)]"
                     />
                   </div>
 
@@ -1650,14 +1650,14 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsAddingStudent(false)}
-                    className="btn btn-secondary text-xs px-3 py-1 cursor-pointer"
+                    className="btn btn-secondary text-xs px-4 py-1.5 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn btn-primary text-xs px-4 py-1 font-bold cursor-pointer"
+                    className="btn btn-primary text-xs px-4 py-1.5 font-bold cursor-pointer"
                   >
                     Save Student Account
                   </button>
@@ -1669,7 +1669,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             {resetPwdStudent && (
               <form
                 onSubmit={handleResetPassword}
-                className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 animate-fade-in"
+                className="p-4 sm:p-5 rounded-3xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 animate-fade-in"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
@@ -1690,7 +1690,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setResetPwdStudent(null)}
-                      className="btn btn-secondary text-xs px-3 py-1.5 cursor-pointer"
+                      className="btn btn-secondary text-xs px-4 py-1.5 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1710,11 +1710,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
             {editingStudent && (
               <form
                 onSubmit={handleSaveStudentEdit}
-                className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-2.5 animate-fade-in"
+                className="p-4 sm:p-5 rounded-3xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 space-y-2.5 animate-fade-in"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                    <Edit2 className="w-3.5 h-3.5 text-blue-500" />
+                    <Edit2 className="w-3.5 h-3.5 text-[var(--accent)]" />
                     <span>Edit Profile: {editingStudent.name}</span>
                   </span>
                 </div>
@@ -1735,7 +1735,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       type="text"
                       value={editStudentIdVal}
                       onChange={(e) => setEditStudentIdVal(e.target.value)}
-                      className="input text-xs w-full py-1 font-mono font-bold text-blue-600 dark:text-blue-400"
+                      className="input text-xs w-full py-1 font-mono font-bold text-[var(--accent)]"
                       required
                     />
                   </div>
@@ -1752,7 +1752,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-[10px] font-bold text-[var(--ink-muted)]">Roll No</label>
-                      <span className="text-[10px] text-blue-500 font-mono font-bold">
+                      <span className="text-[10px] text-[var(--accent)] font-mono font-bold">
                         {formatRollWithSection(editStudentRoll || '1', editStudentSection)}
                       </span>
                     </div>
@@ -1842,12 +1842,12 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                 Loading student directory...
               </div>
             ) : filteredStudents.length === 0 ? (
-              <div className="p-8 text-center bg-[var(--surface-higher)] border border-dashed border-[var(--border)] rounded-xl text-xs text-[var(--ink-muted)] space-y-1">
+              <div className="p-8 text-center bg-[var(--surface-higher)]/70 border border-dashed border-[var(--border)] rounded-3xl text-xs text-[var(--ink-muted)] space-y-1">
                 <p className="font-semibold text-[var(--ink)]">No student accounts found.</p>
                 <p>Click "+ Add Student" above to register a student login ID and password.</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {filteredStudents.map((stu) => {
                   const isPwVisible = !!visiblePasswords[`stu-${stu.id}`];
                   const isConfirmingDelete = confirmDeleteStudentId === stu.id;
@@ -1856,11 +1856,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   return (
                     <div
                       key={stu.id}
-                      className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-higher)] hover:border-blue-500/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-higher)]/70 hover:border-[var(--accent)]/35 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       {/* Left side: Student Avatar, Name, and Class */}
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="w-8 h-8 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center font-bold text-xs shrink-0">
                           {stu.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -1868,19 +1868,19 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                             <span className="font-bold text-xs sm:text-sm text-[var(--ink)] truncate max-w-full">
                               {stu.name}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface)] text-[var(--ink-muted)] border border-[var(--border)]">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--input-bg)] text-[var(--ink-muted)]">
                               {getClassName(stu.classId)}
                             </span>
                             {stu.rollNo && (
-                              <span className="text-[10px] font-mono font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/20">
+                              <span className="text-[10px] font-mono font-bold bg-[var(--accent-soft)] text-[var(--accent)] px-2 py-0.5 rounded-full border border-[var(--accent)]/20">
                                 Roll: {stu.rollNo}
                               </span>
                             )}
                             {/* Section Dropdown */}
-                            <select
+                              <select
                               value={currentSec}
                               onChange={(e) => handleQuickSwitchSection(stu, e.target.value)}
-                              className="px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--border)] text-[10px] font-bold text-[var(--ink)] outline-none cursor-pointer"
+                              className="px-2.5 py-0.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-[10px] font-bold text-[var(--ink)] outline-none cursor-pointer"
                               aria-label={`Section for ${stu.name}`}
                             >
                               <option value="">Select Section</option>
@@ -1898,9 +1898,9 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       {/* Right side: Student ID pill, Password pill with Eye/Copy, and actions */}
                       <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-center justify-end shrink-0">
                         {/* Student ID Monospace Pill */}
-                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs">
+                        <div className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--input-bg)] text-xs">
                           <span className="text-[10px] text-[var(--ink-muted)] font-semibold uppercase">ID:</span>
-                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                          <span className="font-mono font-bold text-[var(--accent)]">
                             {stu.studentId}
                           </span>
                           <button
@@ -1918,7 +1918,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                         </div>
 
                         {/* Password Monospace Pill with Eye & Copy */}
-                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs">
+                        <div className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--input-bg)] text-xs">
                           <span className="text-[10px] text-[var(--ink-muted)] font-semibold uppercase">PWD:</span>
                           <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
                             {stu.password ? (isPwVisible ? stu.password : '••••••') : 'Not set'}
@@ -1958,7 +1958,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                             setResetPwdStudent(stu);
                             setResetPwdValue('');
                           }}
-                          className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-amber-500 hover:bg-amber-500/10 transition cursor-pointer"
+                          className="p-2 rounded-full text-[var(--ink-muted)] hover:text-amber-500 hover:bg-amber-500/10 transition cursor-pointer"
                           title="Reset Student Password"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
@@ -1978,7 +1978,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                             const rawRoll = (stu.rollNo || '').trim();
                             setEditStudentRoll(rawRoll ? (/^\d+[a-zA-Z]+$/.test(rawRoll) ? rawRoll.replace(/[a-zA-Z]+$/, '') : rawRoll) : '');
                           }}
-                          className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-blue-500 hover:bg-blue-500/10 transition cursor-pointer"
+                          className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] transition cursor-pointer"
                           title="Edit Student Profile"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -1986,18 +1986,18 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
 
                         {/* Delete Student Button */}
                         {isConfirmingDelete ? (
-                          <div className="flex items-center gap-1 animate-fade-in">
+                          <div className="flex items-center gap-1.5 animate-fade-in">
                             <button
                               type="button"
                               onClick={() => handleDeleteStudent(stu.id)}
-                              className="px-2 py-1 bg-rose-500 text-white rounded-lg text-[10px] font-bold hover:bg-rose-600 transition cursor-pointer"
+                              className="px-3 py-1 bg-rose-600 text-white rounded-full text-[10px] font-bold hover:bg-rose-500 transition cursor-pointer"
                             >
                               Confirm
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteStudentId(null)}
-                              className="px-2 py-1 bg-[var(--surface)] text-[var(--ink-muted)] rounded-lg text-[10px] hover:text-[var(--ink)] transition cursor-pointer"
+                              className="px-3 py-1 bg-[var(--input-bg)] text-[var(--ink-muted)] rounded-full text-[10px] hover:text-[var(--ink)] transition cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -2006,7 +2006,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteStudentId(stu.id)}
-                            className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                            className="p-2 rounded-full text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
                             title="Delete Student"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -2024,7 +2024,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {/* ========================================================= */}
         {/* MODAL FOOTER                                              */}
         {/* ========================================================= */}
-        <div className="px-3.5 sm:px-5 py-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-higher)] shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-higher)]/70 shrink-0">
           <span className="text-[11px] text-[var(--ink-muted)]">
             {activeTab === 'classes'
               ? `${classes.length} academic classes configured`
@@ -2035,7 +2035,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-secondary text-xs px-4 py-1.5 cursor-pointer font-semibold"
+            className="btn btn-secondary text-xs px-5 py-2 cursor-pointer font-semibold"
           >
             Close
           </button>

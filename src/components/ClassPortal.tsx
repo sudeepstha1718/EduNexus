@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { ClassItem } from '../types';
-import { AnimatedDotMatrix } from './AnimatedDotMatrix';
-import { BackgroundPicker } from './BackgroundPicker';
 import { AppLogo } from './AppLogo';
+import { BackgroundPicker } from './BackgroundPicker';
 import { verifyClassPassword, fetchLockoutStatus } from '../lib/api';
 import {
   formatLockoutCountdown,
   getCachedLockoutUntil,
   setCachedLockoutUntil,
 } from '../lib/deviceFingerprint';
+import portalIllustration from '../assets/images/portal_classroom_illustration.png';
 import {
   ShieldCheck,
   ChevronDown,
@@ -20,7 +20,7 @@ import {
   Sun,
   Moon,
   GraduationCap,
-  BookOpen,
+  Lock,
   RefreshCw,
   Clock,
 } from 'lucide-react';
@@ -37,7 +37,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
   classes,
   onUnlockClass,
   onOpenAdminLogin,
-  theme = 'dark',
+  theme = 'light',
   onToggleTheme,
 }) => {
   const [selectedClassId, setSelectedClassId] = useState<string>('');
@@ -100,7 +100,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
     if (isLocked || isVerifying) return;
 
     if (!selectedClassId) {
-      setError('Please select a target classroom to proceed.');
+      setError('Please select your classroom to proceed.');
       return;
     }
 
@@ -131,50 +131,33 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full bg-[var(--bg)] text-[var(--ink)] flex flex-col justify-between relative overflow-x-hidden overflow-y-auto font-sans select-none transition-colors duration-200">
-      {/* Dynamic Animated Dot Matrix Canvas across full viewport */}
-      <AnimatedDotMatrix />
-
-      {/* Atmospheric Ambient Glows */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-0 inset-x-0 h-80 bg-gradient-to-b from-blue-500/10 dark:from-blue-500/[0.035] to-transparent" />
-        <div className="absolute top-1/4 left-1/5 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-blue-500/15 via-sky-400/10 to-transparent dark:bg-blue-500/[0.08] rounded-full blur-[140px]" />
-        <div className="absolute bottom-1/4 right-1/6 translate-x-1/4 translate-y-1/4 w-[500px] h-[500px] bg-gradient-to-bl from-indigo-500/15 via-cyan-400/10 to-transparent dark:bg-cyan-500/[0.06] rounded-full blur-[120px]" />
-      </div>
-
-      {/* Top Navigation Bar */}
-      <header className="relative z-20 w-full border-b border-[var(--border)] bg-[var(--surface)]/70 backdrop-blur-md transition-colors duration-200 shrink-0">
-        <div className="max-w-[1720px] mx-auto px-3 xs:px-4 sm:px-8 lg:px-16 xl:px-24 py-2 xs:py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
-          {/* Brand: Custom Emblem + EduNexus */}
-          <div className="flex items-center gap-2 xs:gap-2.5 sm:gap-3 shrink-0">
-            <AppLogo size={28} className="xs:w-[32px] xs:h-[32px] sm:w-[34px] sm:h-[34px]" />
-            <div className="flex flex-col">
-              <span className="font-black text-base xs:text-lg sm:text-2xl tracking-tight text-[var(--ink)] leading-none">
-                Edu<span className="text-amber-500 font-extrabold">Nexus</span>
-              </span>
-              <span className="text-[10px] sm:text-xs font-bold tracking-wider uppercase text-amber-600 dark:text-amber-400 mt-0.5">
-                Learning Portal
-              </span>
-            </div>
+    <div className="min-h-dvh w-full bg-transparent text-[var(--ink)] flex flex-col relative overflow-x-hidden font-sans transition-colors duration-200">
+      {/* Clean Top Website Header */}
+      <header className="w-full border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md shrink-0 relative z-30">
+        <div className="max-w-[1300px] mx-auto px-4 sm:px-10 lg:px-14 h-14 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <AppLogo size={30} />
+            <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-[var(--ink)]">
+              Edu<span className="text-[var(--accent)]">Nexus</span>
+            </span>
           </div>
 
-          {/* Right Controls */}
-          <div className="flex items-center gap-1 xs:gap-1.5 sm:gap-2.5 shrink-0">
-            <BackgroundPicker theme={theme} />
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <BackgroundPicker theme={theme} compact />
 
             {onToggleTheme && (
               <button
                 type="button"
                 onClick={onToggleTheme}
                 id="portal-theme-toggle-btn"
-                className="p-1.5 xs:p-2 sm:p-2.5 rounded-lg xs:rounded-xl bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer shadow-sm active:scale-95"
+                className="w-9 h-9 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
                 title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
                 aria-label="Toggle Theme"
               >
                 {theme === 'dark' ? (
-                  <Sun className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-amber-400" />
+                  <Sun className="w-4 h-4 text-amber-400" />
                 ) : (
-                  <Moon className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-blue-500" />
+                  <Moon className="w-4 h-4 text-[var(--accent)]" />
                 )}
               </button>
             )}
@@ -183,71 +166,75 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
               type="button"
               onClick={onOpenAdminLogin}
               id="portal-admin-btn"
-              className="flex items-center gap-1 xs:gap-1.5 sm:gap-2 px-2 xs:px-2.5 sm:px-3 py-1.5 xs:py-2 rounded-lg xs:rounded-xl bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[11px] xs:text-xs font-mono font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 transition cursor-pointer shadow-sm active:scale-95"
+              title="Admin Sign In"
+              aria-label="Admin Sign In"
+              className="w-9 h-9 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--accent)] transition cursor-pointer"
             >
-              <ShieldCheck className="w-3.5 h-3.5 xs:w-4 xs:h-4 shrink-0" />
-              <span className="hidden xs:inline">Admin</span>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Split Hero & Gate Access View */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-3.5 xs:px-5 sm:px-8 lg:px-14 xl:px-20 py-3 xs:py-4 sm:py-6 lg:py-4 w-full">
-        <div className="w-full max-w-[1540px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 xs:gap-6 sm:gap-10 lg:gap-12 xl:gap-16 items-center">
-          
-          {/* Left Column: Bold, Large & Impactful Learning Portal Hero */}
+      {/* Spacious Website Split View */}
+      <main className="flex-1 flex items-center justify-center px-6 sm:px-10 lg:px-14 py-4 sm:py-6">
+        <div className="w-full max-w-[1300px] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Left Column: Clean Brand Wordmark + Transparent Illustration */}
           <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-7 xl:col-span-7 space-y-2.5 xs:space-y-3.5 sm:space-y-4 lg:space-y-5 text-center lg:text-left"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-6 flex justify-center lg:justify-start"
           >
-            {/* Tag */}
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-[10.5px] sm:text-xs font-semibold tracking-wider text-amber-600 dark:text-amber-400 uppercase max-w-full">
-              <GraduationCap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span className="truncate">Learning Portal &bull; Student Access</span>
-            </div>
-
-            {/* Headline - Properly proportioned and responsive */}
-            <h1 className="text-2xl xs:text-3xl sm:text-4xl lg:text-[42px] xl:text-5xl font-black tracking-tight text-[var(--ink)] leading-[1.1]">
-              Digital Learning<br />
-              <span className="text-amber-500 font-black">Portal.</span>
-            </h1>
-
-            {/* Subtitle description */}
-            <p className="text-[var(--ink-muted)] text-xs sm:text-sm md:text-base leading-relaxed max-w-lg mx-auto lg:mx-0 font-sans">
-              Your official academic learning hub. Access verified class notes, syllabus guides, daily homework, and interactive practice tests.
-            </p>
-          </motion.div>
-
-          {/* Right Column: Gate Access Form Card - Compact, sleek & neatly proportioned */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
-            className="lg:col-span-5 xl:col-span-5 flex justify-center lg:justify-end w-full"
-          >
-            <div className="w-full max-w-[340px] xs:max-w-[360px] sm:max-w-[400px] bg-[var(--surface)]/95 border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg backdrop-blur-xl relative overflow-hidden transition-colors duration-200">
-              {/* Subtle top border sheen */}
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-amber-500/35 to-transparent" />
-
-              <div className="mb-3">
-                <h2 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink)]">
-                  Classroom Access
-                </h2>
-                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 font-sans">
-                  Select your class and enter your passcode below.
+            <div className="w-full max-w-[480px] flex flex-col items-center text-center space-y-4">
+              <div className="flex flex-col items-center">
+                <div className="flex items-center gap-2.5">
+                  <AppLogo size={34} />
+                  <span className="font-display font-extrabold text-2xl sm:text-[28px] tracking-tight text-[var(--ink)]">
+                    Edu<span className="text-[var(--accent)]">Nexus</span>
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] mt-1">
+                  &ldquo;Your Integrated Digital Learning Portal&rdquo;
                 </p>
               </div>
 
-              <form onSubmit={handleUnlock} className="space-y-2 xs:space-y-2.5 sm:space-y-3.5">
-                {/* CHOOSE CLASS field */}
-                <div className="space-y-0.5 xs:space-y-1 sm:space-y-1.5">
-                  <label className="block text-[9px] xs:text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                    CHOOSE CLASS
+              <div className="w-full flex items-center justify-center">
+                <img
+                  src={portalIllustration}
+                  alt="EduNexus Learning Illustration"
+                  className="w-auto max-w-full max-h-[32vh] sm:max-h-[38vh] lg:max-h-[42vh] object-contain select-none pointer-events-none block mx-auto"
+                />
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Right Column: Soft Round-Box Classroom Sign-In Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-6 w-full flex justify-center lg:justify-end"
+          >
+            <div className="w-full max-w-[460px] bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] rounded-3xl p-5 sm:p-7 shadow-xl">
+              <div className="mb-4 px-1">
+                <h1 className="font-display font-bold text-lg sm:text-xl text-[var(--ink)] tracking-tight leading-snug">
+                  Classroom Access
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-0.5">
+                  Select your class and enter your passcode below.
+                </p>
+              </div>
+              <form onSubmit={handleUnlock} className="space-y-3.5">
+                <div>
+                  <label
+                    htmlFor="select-class-dropdown"
+                    className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 px-2"
+                  >
+                    Classroom
                   </label>
                   <div className="relative">
+                    <GraduationCap className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)] pointer-events-none z-10" />
                     <select
                       value={selectedClassId}
                       onChange={(e) => {
@@ -255,27 +242,31 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                         setError('');
                       }}
                       id="select-class-dropdown"
-                      className="w-full bg-[var(--surface-higher)] border border-[var(--border)] text-[var(--ink)] px-2.5 xs:px-3 sm:px-4 py-1.5 xs:py-2 sm:py-2.5 rounded-lg sm:rounded-xl font-sans text-xs sm:text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition appearance-none cursor-pointer"
+                      aria-label="Choose Class"
+                      className="w-full !rounded-full !border-transparent bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--ink)] !pl-11 !pr-11 !py-2.5 sm:!py-3 text-xs sm:text-sm font-medium outline-none transition appearance-none cursor-pointer focus:!border-[var(--accent)] focus:!bg-[var(--surface)]"
                     >
-                      <option value="" disabled className="bg-[var(--surface)] text-[var(--ink-muted)]">
-                        Choose Class...
+                      <option value="" disabled>
+                        Choose your class...
                       </option>
                       {classes.map((cls) => (
-                        <option key={cls.id} value={cls.id} className="bg-[var(--surface)] text-[var(--ink)]">
+                        <option key={cls.id} value={cls.id}>
                           {cls.name} {cls.section ? `(Section ${cls.section})` : ''}
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 absolute right-2.5 xs:right-3 sm:right-4 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" />
                   </div>
                 </div>
 
-                {/* ENTRY PASSCODE field */}
-                <div className="space-y-0.5 xs:space-y-1 sm:space-y-1.5">
-                  <label className="block text-[9px] xs:text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                    ENTRY PASSCODE
+                <div>
+                  <label
+                    htmlFor="class-password-input"
+                    className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 px-2"
+                  >
+                    Classroom Passcode
                   </label>
                   <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)] pointer-events-none z-10" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={passwordInput}
@@ -284,83 +275,78 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                         setPasswordInput(e.target.value);
                         if (!isLocked) setError('');
                       }}
-                      placeholder={isLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : '••••••••'}
+                      placeholder={isLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter classroom passcode'}
                       id="class-password-input"
+                      aria-label="Entry Passcode"
                       autoComplete="current-password"
-                      className="w-full bg-[var(--surface-higher)] border border-[var(--border)] text-[var(--ink)] px-2.5 xs:px-3 sm:px-4 pr-8 xs:pr-9 sm:pr-11 py-1.5 xs:py-2 sm:py-2.5 rounded-lg sm:rounded-xl font-mono text-xs sm:text-sm tracking-widest placeholder-[var(--ink-muted)] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition disabled:opacity-50"
+                      className="w-full !rounded-full !border-transparent bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--ink)] !pl-11 !pr-12 !py-2.5 sm:!py-3 text-xs sm:text-sm font-medium placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50 focus:!border-[var(--accent)] focus:!bg-[var(--surface)]"
                     />
                     <button
                       type="button"
                       disabled={isLocked || isVerifying}
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer p-1 disabled:opacity-30"
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--accent)] hover:opacity-80 transition cursor-pointer p-1.5 rounded-full disabled:opacity-30"
                       title={showPassword ? 'Hide passcode' : 'Show passcode'}
+                      aria-label={showPassword ? 'Hide passcode' : 'Show passcode'}
                     >
-                      {showPassword ? <EyeOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-
-                  {isLocked && (
-                    <div className="flex items-center justify-between gap-2 text-[10px] xs:text-[11px] sm:text-xs text-rose-500 dark:text-rose-300 mt-1.5 p-2 rounded-lg bg-rose-500/10 border border-rose-500/25">
-                      <span className="flex items-center gap-1.5 font-semibold">
-                        <Clock className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-                        <span>Access temporarily locked. Please wait</span>
-                      </span>
-                      <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20">
-                        {formatLockoutCountdown(lockoutSeconds)}
-                      </span>
-                    </div>
-                  )}
-
-                  {error && !isLocked && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center gap-1.5 sm:gap-2 text-[10px] xs:text-[11px] sm:text-xs text-rose-500 dark:text-rose-300 mt-1.5 p-1.5 xs:p-2 sm:p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 break-words"
-                    >
-                      <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-rose-500" />
-                      <span>{error}</span>
-                    </motion.div>
-                  )}
                 </div>
 
-                {/* Enter Classroom Button */}
-                <button
-                  type="submit"
-                  id="enter-class-board-btn"
-                  disabled={isLocked || isVerifying}
-                  className="w-full py-2 xs:py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg sm:rounded-xl font-bold text-xs sm:text-sm text-white bg-blue-600 hover:bg-blue-500 active:scale-[0.99] transition shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 cursor-pointer mt-2.5 xs:mt-3 sm:mt-4 disabled:opacity-60"
-                >
-                  {isVerifying ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 animate-spin" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : isLocked ? (
-                    <>
-                      <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                      <span>Wait {formatLockoutCountdown(lockoutSeconds)}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Enter Classroom</span>
-                      <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                    </>
-                  )}
-                </button>
+                {isLocked && (
+                  <div className="flex items-center justify-between gap-2 text-xs text-rose-600 dark:text-rose-300 px-4 py-2 rounded-2xl bg-rose-500/10 border border-rose-500/20">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                      <span>Access temporarily locked</span>
+                    </span>
+                    <span className="font-mono font-bold tabular-nums">
+                      {formatLockoutCountdown(lockoutSeconds)}
+                    </span>
+                  </div>
+                )}
+
+                {error && !isLocked && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-center gap-2 text-xs text-rose-600 dark:text-rose-300 px-4 py-2 rounded-2xl bg-rose-500/10 border border-rose-500/20 break-words"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                    <span>{error}</span>
+                  </motion.div>
+                )}
+
+                <div className="pt-1">
+                  <button
+                    type="submit"
+                    id="enter-class-board-btn"
+                    disabled={isLocked || isVerifying}
+                    className="w-full py-3 px-6 rounded-full font-bold text-xs sm:text-sm text-white bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] transition shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    {isVerifying ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
+                        <span>Verifying...</span>
+                      </>
+                    ) : isLocked ? (
+                      <>
+                        <Clock className="w-4 h-4 shrink-0" />
+                        <span>Wait {formatLockoutCountdown(lockoutSeconds)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Enter Classroom</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </>
+                    )}
+                  </button>
+                </div>
               </form>
             </div>
           </motion.div>
-
         </div>
       </main>
-
-      {/* Clean Bottom Strip */}
-      <footer className="relative z-20 w-full border-t border-[var(--border)] bg-[var(--surface)]/70 backdrop-blur-md transition-colors duration-200 shrink-0">
-        <div className="max-w-[1720px] mx-auto px-4 sm:px-8 py-2.5 sm:py-3 flex items-center justify-between text-xs text-[var(--ink-muted)]">
-          <span className="font-semibold text-[var(--ink)]">EduNexus Learning Portal</span>
-        </div>
-      </footer>
     </div>
   );
 };

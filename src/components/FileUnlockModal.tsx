@@ -43,24 +43,25 @@ export const FileUnlockModal: React.FC<FileUnlockModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200">
       <div
-        className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto text-[var(--ink)]"
+        className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto text-[var(--ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[var(--surface-higher)] p-4 sm:p-6 pr-12 text-[var(--ink)] border-b border-[var(--border)] relative">
+        <div className="bg-[var(--surface-higher)]/70 p-4 sm:p-6 pr-12 text-[var(--ink)] border-b border-[var(--border)] relative">
           <button
+            type="button"
             onClick={onClose}
-            className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 text-[var(--ink-muted)] hover:text-[var(--ink)] p-1.5 rounded-lg hover:bg-[var(--surface)] transition cursor-pointer"
+            className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 text-[var(--ink-muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-[var(--input-bg)] transition cursor-pointer"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
+          <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
             <Lock className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full">
             Protected Material
           </span>
           <h3 className="text-base sm:text-lg font-geist font-bold mt-2 leading-tight break-words">
@@ -73,8 +74,8 @@ export const FileUnlockModal: React.FC<FileUnlockModalProps> = ({
 
         {/* Body */}
         <form onSubmit={handleUnlock} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
-          <div className="bg-[var(--surface-higher)] p-3.5 rounded-xl border border-[var(--border)] flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
+          <div className="bg-[var(--input-bg)] p-3.5 rounded-2xl flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1 text-xs">
@@ -88,7 +89,7 @@ export const FileUnlockModal: React.FC<FileUnlockModalProps> = ({
               Enter 4-Digit File Passcode
             </label>
             <div className="relative">
-              <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none z-10" />
+              <KeyRound className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)] pointer-events-none z-10" />
               <input
                 type={showPass ? 'text' : 'password'}
                 value={passcode}
@@ -100,19 +101,19 @@ export const FileUnlockModal: React.FC<FileUnlockModalProps> = ({
                 autoFocus
                 maxLength={8}
                 id="file-unlock-input"
-                className="w-full input-with-left-icon !pl-11 pr-20 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-higher)] text-[var(--ink)] tracking-wider text-sm focus:outline-none focus:border-[var(--accent)] font-mono transition"
+                className="w-full input-with-left-icon !pl-11 pr-20 py-2.5 rounded-full border border-[var(--input-border)] bg-[var(--input-bg)] text-[var(--ink)] tracking-wider text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono transition"
               />
               <button
                 type="button"
                 onClick={() => setShowPass(!showPass)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--accent)] hover:underline px-1.5 py-1 cursor-pointer"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--accent)] hover:underline px-1.5 py-1 cursor-pointer"
               >
                 {showPass ? 'Hide' : 'Show'}
               </button>
             </div>
 
             {error ? (
-              <div className="flex items-center gap-2 text-xs text-rose-400 mt-2.5 bg-rose-500/10 p-2.5 rounded-xl border border-rose-500/20">
+              <div className="flex items-center gap-2 text-xs text-rose-500 mt-2.5 bg-rose-500/10 p-3 rounded-2xl border border-rose-500/20">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -127,14 +128,14 @@ export const FileUnlockModal: React.FC<FileUnlockModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="btn flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold justify-center"
+              className="btn flex-1 py-2.5 px-5 rounded-full text-xs font-semibold justify-center"
             >
               Cancel
             </button>
             <button
               type="submit"
               id="submit-unlock-file-btn"
-              className="btn btn-primary flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+              className="btn btn-primary flex-1 py-2.5 px-5 text-xs font-semibold rounded-full flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Unlock File</span>
               <ArrowRight className="w-4 h-4" />

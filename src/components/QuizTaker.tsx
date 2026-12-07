@@ -5,8 +5,7 @@ import {
   startQuizAttempt,
   fetchQuizAttemptStatus,
   saveQuizDraft,
-  flushQuizDraftBeacon,
-  getAuthenticatedPrintUrl
+  flushQuizDraftBeacon
 } from '../lib/api';
 import {
   cleanOptionText,
@@ -42,7 +41,6 @@ import {
   Check,
   Layers,
   FileText,
-  Printer,
   Bookmark,
   BookmarkCheck,
   Grid,
@@ -233,8 +231,9 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   const attemptIdStorageKey = useMemo(() => `quiz_attempt_id_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
   const randStorageKey = useMemo(() => `quiz_rand_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
 
-  // Test Start State (Pre-test lobby vs active test - strictly namespaced to current student)
+  // Test Start State (Pre-test lobby vs active test - strictly namespaced to current student; admins always start at lobby to view rules/timer)
   const [isTestStarted, setIsTestStarted] = useState<boolean>(() => {
+    if (isAdmin) return false;
     try {
       const activeTestFlag =
         sessionStorage.getItem(startedStorageKey) ||
@@ -323,6 +322,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [showExitConfirmModal, setShowExitConfirmModal] = useState<boolean>(false);
+  const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
 
   const clearLocalQuizState = useCallback(() => {
     try {
@@ -1225,28 +1225,18 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
     const isAlreadyInProgress = !isAdmin && attemptStatus.hasAttempted && attemptStatus.status === 'in_progress';
 
     return (
-      <div className="max-w-3xl mx-auto px-2 sm:px-6 py-4 sm:py-10 space-y-4 sm:space-y-6 animate-in fade-in duration-200">
-        {/* Back Button */}
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn py-2 px-3 text-xs rounded-xl cursor-pointer"
-          title="Exit to assessments"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-          <span>Exit</span>
-        </button>
+      <div className="max-w-3xl mx-auto px-2 sm:px-6 py-0.5 sm:py-1.5 space-y-3 animate-in fade-in duration-200">
 
         {/* IN-PROGRESS RESUME BANNER */}
         {isAlreadyInProgress && !isAlreadySubmitted && (
-          <div className="bg-blue-500/10 border border-blue-500/30 p-3.5 sm:p-4 rounded-2xl flex items-start gap-3 shadow-xs">
-            <Clock className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+          <div className="bg-[var(--accent-soft)] border border-[var(--accent)]/25 p-4 rounded-2xl flex items-start gap-3 shadow-xs">
+            <Clock className="w-5 h-5 text-[var(--accent)] shrink-0 mt-0.5" />
             <div className="space-y-1 min-w-0">
-              <h4 className="text-xs font-bold text-[#f2f2f4]">
+              <h4 className="text-xs font-bold text-[var(--ink)]">
                 Assessment In Progress
               </h4>
-              <p className="text-[11px] text-[#f2f2f4]/70 font-sans leading-relaxed break-words">
-                You have an active examination in progress. Click <strong className="text-[#4cc9f0]">"Resume Assessment"</strong> below to continue where you left off and submit your answers.
+              <p className="text-xs text-[var(--ink-muted)] leading-relaxed break-words">
+                You have an active examination in progress. Click <strong className="text-[var(--accent)]">"Resume Assessment"</strong> below to continue where you left off and submit your answers.
               </p>
             </div>
           </div>
@@ -1254,32 +1244,32 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
         {/* ALREADY ATTEMPTED BLOCKING BANNER */}
         {isAlreadySubmitted ? (
-          <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] p-4 sm:p-8 space-y-5 sm:space-y-6 text-center shadow-xl rounded-2xl sm:rounded-3xl">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#111113] text-[#ff9f1c] border border-[#ff9f1c]/40 flex items-center justify-center mx-auto rounded-2xl">
+          <div className="bg-[var(--surface)] border border-[var(--border)] p-5 sm:p-8 space-y-5 sm:space-y-6 text-center shadow-lg rounded-3xl">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto rounded-2xl">
               <ShieldAlert className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-lg sm:text-2xl font-syne font-bold text-[#f2f2f4]">
+              <h2 className="text-lg sm:text-2xl font-bold text-[var(--ink)]">
                 Assessment Already Completed
               </h2>
-              <p className="text-xs sm:text-sm text-[#f2f2f4]/70 max-w-md mx-auto font-sans break-words">
-                Student <strong className="text-[#f2f2f4]">{currentStudent?.name || studentName || studentRoll}</strong> has already submitted this examination. Retests are strictly restricted to preserve exam integrity.
+              <p className="text-xs sm:text-sm text-[var(--ink-muted)] max-w-md mx-auto break-words">
+                Student <strong className="text-[var(--ink)]">{currentStudent?.name || studentName || studentRoll}</strong> has already submitted this examination. Retests are strictly restricted to preserve exam integrity.
               </p>
             </div>
 
             {attemptStatus.submission && (
-              <div className="p-3 sm:p-4 bg-[#111113] border border-[rgba(242,242,244,0.1)] max-w-sm mx-auto flex items-center justify-around gap-2 font-mono rounded-xl">
+              <div className="p-4 bg-[var(--surface-higher)]/70 border border-[var(--border)] max-w-sm mx-auto flex items-center justify-around gap-2 font-mono rounded-2xl">
                 <div className="min-w-0">
-                  <span className="text-[10px] text-[#f2f2f4]/40 uppercase tracking-wider block">Total Marks</span>
-                  <div className="text-base sm:text-lg font-bold text-[#f2f2f4]">
+                  <span className="text-[10px] text-[var(--ink-muted)] uppercase tracking-wider block">Total Marks</span>
+                  <div className="text-base sm:text-lg font-bold text-[var(--ink)]">
                     {attemptStatus.submission.totalScore} / {attemptStatus.submission.maxScore}
                   </div>
                 </div>
-                <div className="h-8 w-px bg-[rgba(242,242,244,0.1)] shrink-0" />
+                <div className="h-8 w-px bg-[var(--border)] shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-[10px] text-[#f2f2f4]/40 uppercase tracking-wider block">Percentage</span>
-                  <div className="text-base sm:text-lg font-bold text-[#4cc9f0]">
+                  <span className="text-[10px] text-[var(--ink-muted)] uppercase tracking-wider block">Percentage</span>
+                  <div className="text-base sm:text-lg font-bold text-[var(--accent)]">
                     {attemptStatus.submission.maxScore
                       ? Math.round((attemptStatus.submission.totalScore / attemptStatus.submission.maxScore) * 100)
                       : 0}%
@@ -1293,7 +1283,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 <button
                   type="button"
                   onClick={() => onEvaluationComplete(attemptStatus.submission.aiEvaluation)}
-                  className="btn btn-primary w-full sm:w-auto py-2.5 px-5 text-xs justify-center rounded-xl"
+                  className="btn btn-primary w-full sm:w-auto py-2.5 px-5 text-xs justify-center rounded-full"
                 >
                   <Eye className="w-4 h-4 mr-1.5 shrink-0" />
                   <span>View My Scored Answer Paper</span>
@@ -1302,7 +1292,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
               <button
                 type="button"
                 onClick={onBack}
-                className="btn w-full sm:w-auto py-2.5 px-6 text-xs justify-center rounded-xl"
+                className="btn w-full sm:w-auto py-2.5 px-6 text-xs justify-center rounded-full"
               >
                 Exit
               </button>
@@ -1310,60 +1300,71 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
           </div>
         ) : (
           /* PRE-TEST LOBBY CARD */
-          <div className="bg-[var(--surface)] border border-[var(--border)] p-3.5 sm:p-6 space-y-4 shadow-md rounded-xl max-w-2xl mx-auto overflow-hidden">
-            {/* Header */}
-            <div className="space-y-1.5 border-b border-[var(--border)] pb-3.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] bg-[var(--surface-higher)] px-2 py-0.5 border border-[var(--border)] rounded-md font-bold">
-                  {quiz.subject}
-                </span>
-                <span className="text-[var(--ink-muted)]">•</span>
-                <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                  {quiz.questions.length} Questions
-                </span>
-                <span className="text-[var(--ink-muted)]">•</span>
-                <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                  {quiz.totalPoints} Total Marks
-                </span>
+          <div className="bg-[var(--surface)] border border-[var(--border)] p-3.5 sm:p-5 space-y-3 shadow-lg rounded-2xl sm:rounded-3xl max-w-3xl mx-auto overflow-hidden">
+            {/* Header with inline Exit button */}
+            <div className="space-y-1 border-b border-[var(--border)] pb-2.5 min-w-0">
+              <div className="flex items-start justify-between gap-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 pt-0.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-0.5 border border-[var(--accent)]/25 rounded-full font-bold">
+                    {quiz.subject}
+                  </span>
+                  <span className="text-[var(--ink-muted)]">•</span>
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    {quiz.questions.length} Questions
+                  </span>
+                  <span className="text-[var(--ink-muted)]">•</span>
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    {quiz.totalPoints} Total Marks
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="btn py-1 px-3 min-h-[30px] text-xs rounded-full cursor-pointer shrink-0"
+                  title="Exit to assessments"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  <span>Exit</span>
+                </button>
               </div>
-              <h1 className="text-base sm:text-xl font-bold text-[var(--ink)] tracking-tight break-words">
+              <h1 className="text-base sm:text-lg font-bold text-[var(--ink)] tracking-tight break-words">
                 {quiz.title}
               </h1>
               {quiz.description && (
-                <p className="text-xs text-[var(--ink-muted)] leading-relaxed font-sans break-words">
+                <p className="text-xs text-[var(--ink-muted)] leading-snug line-clamp-2 break-words">
                   {quiz.description}
                 </p>
               )}
             </div>
 
             {/* Assessment Quick Stats */}
-            <div className="grid grid-cols-3 gap-1 sm:gap-3 p-2 xs:p-3 sm:p-4 bg-[#111113] border border-[rgba(242,242,244,0.1)] rounded-xl sm:rounded-2xl">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-3 p-2.5 sm:p-3 bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-2xl">
               <div className="text-center space-y-0.5 min-w-0 px-0.5">
-                <span className="font-mono text-[9px] xs:text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[#f2f2f4]/40 block truncate">
+                <span className="font-mono text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[var(--ink-muted)] block truncate">
                   Questions
                 </span>
-                <div className="font-syne text-xs xs:text-sm sm:text-lg font-bold text-[#f2f2f4] flex items-center justify-center gap-1 sm:gap-1.5">
-                  <BookOpen className="w-3 h-3 xs:w-3.5 xs:h-3.5 sm:w-4 sm:h-4 text-[#4cc9f0] shrink-0" />
+                <div className="text-xs xs:text-sm sm:text-base font-bold text-[var(--ink)] flex items-center justify-center gap-1 sm:gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)] shrink-0" />
                   <span>{quiz.questions.length}</span>
                 </div>
               </div>
 
-              <div className="text-center space-y-0.5 border-x border-[rgba(242,242,244,0.1)] min-w-0 px-0.5 xs:px-1">
-                <span className="font-mono text-[9px] xs:text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[#f2f2f4]/40 block truncate">
+              <div className="text-center space-y-0.5 border-x border-[var(--border)] min-w-0 px-1">
+                <span className="font-mono text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[var(--ink-muted)] block truncate">
                   Total Marks
                 </span>
-                <div className="font-syne text-xs xs:text-sm sm:text-lg font-bold text-[#f2f2f4] flex items-center justify-center gap-1 sm:gap-1.5">
-                  <Award className="w-3 h-3 xs:w-3.5 xs:h-3.5 sm:w-4 sm:h-4 text-[#4cc9f0] shrink-0" />
+                <div className="text-xs xs:text-sm sm:text-base font-bold text-[var(--ink)] flex items-center justify-center gap-1 sm:gap-1.5">
+                  <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)] shrink-0" />
                   <span>{quiz.totalPoints}</span>
                 </div>
               </div>
 
               <div className="text-center space-y-0.5 min-w-0 px-0.5">
-                <span className="font-mono text-[9px] xs:text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[#f2f2f4]/40 block truncate">
+                <span className="font-mono text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[var(--ink-muted)] block truncate">
                   Time Limit
                 </span>
-                <div className="font-syne text-xs xs:text-sm sm:text-lg font-bold text-[#f2f2f4] flex items-center justify-center gap-1 sm:gap-1.5 min-w-0">
-                  <Clock className="w-3 h-3 xs:w-3.5 xs:h-3.5 sm:w-4 sm:h-4 text-[#ff9f1c] shrink-0" />
+                <div className="text-xs xs:text-sm sm:text-base font-bold text-[var(--ink)] flex items-center justify-center gap-1 sm:gap-1.5 min-w-0">
+                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
                   <span className="truncate">{hasTimeLimit ? `${quiz.timeLimitMinutes}m` : 'Untimed'}</span>
                 </div>
               </div>
@@ -1371,11 +1372,11 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
             {/* Error Message */}
             {errorMessage && (
-              <div className="p-4 bg-[#111113] border border-[#ff9f1c]/40 flex items-start gap-3 font-mono text-xs text-[#ff9f1c] rounded-xl">
-                <AlertCircle className="w-5 h-5 text-[#ff9f1c] shrink-0 mt-0.5" />
+              <div className="p-3 bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300 rounded-2xl">
+                <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                 <div>
-                  <p>{errorMessage}</p>
-                  <p className="text-[11px] text-[#f2f2f4]/50 mt-0.5 font-sans">
+                  <p className="font-semibold">{errorMessage}</p>
+                  <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
                     If you believe this is an error, please ask your teacher to grant a retest permission.
                   </p>
                 </div>
@@ -1383,22 +1384,22 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             )}
 
             {/* Student Identifier / Account Verification */}
-            <form onSubmit={handleStartTest} className="space-y-4">
+            <form onSubmit={handleStartTest} className="space-y-3">
               {isAdmin ? (
                 /* Administrator Preview Banner - No Student ID or Password Needed */
-                <div className="p-4 bg-purple-500/10 border border-purple-500/30 rounded-xl sm:rounded-2xl space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold shrink-0">
-                      <ShieldAlert className="w-5 h-5 text-purple-500" />
+                <div className="p-3 bg-[var(--accent-soft)] border border-[var(--accent)]/25 rounded-2xl">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30 flex items-center justify-center font-bold shrink-0">
+                      <ShieldAlert className="w-4 h-4" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-sm text-[var(--ink)]">Teacher Administrator Mode</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30">
+                        <span className="font-bold text-xs sm:text-sm text-[var(--ink)]">Teacher Administrator Mode</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/25">
                           Unlimited Retakes
                         </span>
                       </div>
-                      <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                      <p className="text-[11px] sm:text-xs text-[var(--ink-muted)] mt-0.5">
                         You can take, test, and retake this examination as many times as you like. No student ID or password required.
                       </p>
                     </div>
@@ -1406,22 +1407,22 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 </div>
               ) : currentStudent ? (
                 /* Logged in student card */
-                <div className="p-3.5 sm:p-4 bg-[#111113] border border-[#4cc9f0]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl sm:rounded-2xl">
+                <div className="p-4 bg-[var(--surface-higher)]/70 border border-[var(--accent)]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 bg-[#1c1c1f] text-[#4cc9f0] border border-[#4cc9f0]/40 flex items-center justify-center font-bold rounded-xl shrink-0">
+                    <div className="w-10 h-10 bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30 flex items-center justify-center font-bold rounded-2xl shrink-0">
                       <User className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-syne font-bold text-[#f2f2f4] text-xs sm:text-sm truncate">{currentStudent.name}</span>
-                        <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 bg-[#1c1c1f] text-[#4cc9f0] border border-[#4cc9f0]/30 rounded-md shrink-0">
+                        <span className="font-bold text-[var(--ink)] text-xs sm:text-sm truncate">{currentStudent.name}</span>
+                        <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-0.5 bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25 rounded-full shrink-0">
                           Verified Student
                         </span>
                       </div>
-                      <p className="font-mono text-xs text-[#f2f2f4]/60 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span>Roll No: <strong className="text-[#4cc9f0]">{currentStudent.rollNo || '-'}</strong></span>
+                      <p className="font-mono text-xs text-[var(--ink-muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>Roll No: <strong className="text-[var(--accent)]">{currentStudent.rollNo || '-'}</strong></span>
                         <span aria-hidden="true">•</span>
-                        <span className="truncate">Student ID: <strong className="text-[#f2f2f4]">{currentStudent.studentId}</strong></span>
+                        <span className="truncate">Student ID: <strong className="text-[var(--ink)]">{currentStudent.studentId}</strong></span>
                       </p>
                     </div>
                   </div>
@@ -1430,7 +1431,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                     <button
                       type="button"
                       onClick={onOpenAuth}
-                      className="font-mono text-[11px] text-[#4cc9f0] hover:underline cursor-pointer self-start sm:self-center shrink-0"
+                      className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer self-start sm:self-center shrink-0"
                     >
                       Switch Account
                     </button>
@@ -1440,14 +1441,14 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 /* Guest Student input form */
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="font-mono text-[10px] uppercase tracking-wider text-[#f2f2f4]/70 block">
-                      Student Full Name <span className="text-[#ff9f1c]">*</span>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)] block">
+                      Student Full Name <span className="text-amber-500">*</span>
                     </label>
                     {onOpenAuth && (
                       <button
                         type="button"
                         onClick={onOpenAuth}
-                        className="font-mono text-[11px] text-[#4cc9f0] hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-[var(--accent)] hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <LogIn className="w-3.5 h-3.5 shrink-0" />
                         <span>Have an ID/Password? Sign In</span>
@@ -1458,7 +1459,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <div className="relative">
-                        <User className="w-4 h-4 text-[#f2f2f4]/30 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <User className="w-4 h-4 text-[var(--ink-muted)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           required
@@ -1468,21 +1469,21 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                             if (nameError) setNameError(null);
                           }}
                           placeholder="Your Full Name"
-                          className="w-full input-with-left-icon !pl-11 pr-3.5 py-2.5 bg-[#111113] border border-[rgba(242,242,244,0.1)] focus:border-[#4cc9f0] font-sans text-xs sm:text-sm text-[#f2f2f4] placeholder-[#f2f2f4]/30 outline-none transition rounded-xl"
+                          className="w-full input-with-left-icon !pl-11 pr-4 py-2.5 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 outline-none transition rounded-full"
                         />
                       </div>
-                      {nameError && <p className="font-mono text-[11px] text-rose-400 mt-1">{nameError}</p>}
+                      {nameError && <p className="text-[11px] font-medium text-rose-500 mt-1 px-2">{nameError}</p>}
                     </div>
 
                     <div>
                       <div className="relative">
-                        <Hash className="w-4 h-4 text-[#f2f2f4]/30 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Hash className="w-4 h-4 text-[var(--ink-muted)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={studentRoll}
                           onChange={(e) => setStudentRoll(e.target.value)}
                           placeholder="Roll Number (e.g. 1A, 2B, 15)"
-                          className="w-full input-with-left-icon !pl-11 pr-3.5 py-2.5 bg-[#111113] border border-[rgba(242,242,244,0.1)] focus:border-[#4cc9f0] font-mono text-xs sm:text-sm text-[#f2f2f4] placeholder-[#f2f2f4]/30 outline-none transition rounded-xl"
+                          className="w-full input-with-left-icon !pl-11 pr-4 py-2.5 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] font-mono text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 outline-none transition rounded-full"
                         />
                       </div>
                     </div>
@@ -1490,35 +1491,95 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 </div>
               )}
 
-              {/* No-Retest / Timer Rules Warning */}
-              <div className="p-4 bg-[#111113] border border-[#ff9f1c]/30 space-y-1.5 rounded-xl sm:rounded-2xl">
-                <div className="font-mono text-xs font-bold flex items-center gap-1.5 text-[#ff9f1c] uppercase tracking-wider">
-                  <Clock className="w-4 h-4 text-[#ff9f1c] shrink-0" />
-                  <span>Important Examination Rules:</span>
-                </div>
-                <ul className="text-xs text-[#f2f2f4]/70 space-y-1 list-disc list-inside leading-relaxed font-sans">
-                  <li>
-                    Once you click <strong className="text-[#f2f2f4]">"Start Assessment"</strong>, the timer starts and your attempt is locked.
-                  </li>
-                  <li>
-                    <strong className="text-[#f2f2f4]">Single Attempt Policy:</strong> Retests cannot be taken once started. Ensure you have a stable connection.
-                  </li>
-                  {hasTimeLimit && (
-                    <li>
-                      Your assessment will automatically submit when the {quiz.timeLimitMinutes}-minute countdown concludes.
+              {/* Timer, Examination Rules & How to Use Guide */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
+                {/* Timer & Examination Rules */}
+                <div className="p-3 bg-amber-500/10 border border-amber-500/25 space-y-1.5 rounded-2xl">
+                  <div className="text-[11px] font-bold flex items-center gap-1.5 text-amber-600 dark:text-amber-400 uppercase tracking-wider">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Timer &amp; Test Rules</span>
+                  </div>
+                  <ul className="text-[11.5px] text-[var(--ink-muted)] space-y-1 leading-snug">
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                      <span>
+                        {hasTimeLimit ? (
+                          <>
+                            <strong className="text-[var(--ink)]">Timer ({quiz.timeLimitMinutes} min):</strong> Starts when you click <strong className="text-[var(--ink)]">Start</strong> and auto-submits at <strong className="text-[var(--ink)]">00:00</strong>.
+                          </>
+                        ) : (
+                          <>
+                            <strong className="text-[var(--ink)]">Untimed Test:</strong> No countdown limit — review every question before submitting.
+                          </>
+                        )}
+                      </span>
                     </li>
-                  )}
-                </ul>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                      <span>
+                        <strong className="text-[var(--ink)]">Single Attempt:</strong> Student attempts lock once started and cannot be retaken without reset.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                      <span>
+                        <strong className="text-[var(--ink)]">Auto-Save:</strong> Answers save automatically as you work.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* How to Use Guide */}
+                <div className="p-3 bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-1.5 rounded-2xl">
+                  <div className="text-[11px] font-bold flex items-center gap-1.5 text-[var(--accent)] uppercase tracking-wider">
+                    <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>How to Use This Test</span>
+                  </div>
+                  <ul className="text-[11.5px] text-[var(--ink-muted)] space-y-1 leading-snug">
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                      <span>
+                        Use <strong className="text-[var(--ink)]">Previous / Next</strong> or tap any number in the <strong className="text-[var(--ink)]">Question Palette</strong> to jump to a question.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                      <span>
+                        Tap <strong className="text-[var(--ink)]">Flag</strong> on tricky questions to mark them for review later.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                      <span>
+                        Click <strong className="text-[var(--ink)]">Finish &amp; Submit</strong> in the top bar when ready to submit.
+                      </span>
+                    </li>
+                  </ul>
+                  <div className="pt-1.5 border-t border-[var(--border)] flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px]">
+                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded bg-emerald-500/25 border border-emerald-500/60 inline-block" />
+                      Answered
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded bg-amber-500/20 border border-amber-500/50 inline-block" />
+                      Flagged
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
+                      <span className="w-2.5 h-2.5 rounded bg-[var(--input-bg)] border border-[var(--border)] inline-block" />
+                      Unanswered
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Start Button */}
-              <div className="pt-2 space-y-2.5">
+              <div className="pt-0.5">
                 <button
                   type="submit"
                   disabled={isStartingTest || (!isAdmin && checkingAttempt)}
-                  className="btn btn-primary w-full min-h-[44px] h-auto py-2.5 px-3 text-xs sm:text-sm justify-center text-center whitespace-normal leading-snug rounded-xl disabled:opacity-50 cursor-pointer"
+                  className="btn btn-primary w-full min-h-[42px] h-auto py-2 px-5 text-xs sm:text-sm justify-center text-center whitespace-normal leading-snug rounded-full disabled:opacity-50 cursor-pointer"
                 >
-                  <Play className="w-4 h-4 fill-current mr-1 shrink-0" />
+                  <Play className="w-4 h-4 fill-current mr-1.5 shrink-0" />
                   <span>
                     {isStartingTest
                       ? 'Preparing Examination...'
@@ -1529,19 +1590,6 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                       : 'Start Assessment & Begin Timer'}
                   </span>
                 </button>
-
-                {isAdmin && (
-                  <a
-                    href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn w-full min-h-[40px] h-auto py-2.5 px-3 text-xs justify-center text-center whitespace-normal leading-snug rounded-xl cursor-pointer flex items-center"
-                    title="Print Question Paper (Questions Only)"
-                  >
-                    <Printer className="w-3.5 h-3.5 mr-1 text-[#4cc9f0] shrink-0" />
-                    <span>Print Question Paper (Questions Only)</span>
-                  </a>
-                )}
               </div>
             </form>
           </div>
@@ -1556,13 +1604,13 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   if (checkingAttempt && !randomizationMap) {
     return (
       <div className="max-w-2xl mx-auto px-3 sm:px-6 py-10 animate-in fade-in duration-200">
-        <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] p-6 sm:p-8 rounded-2xl text-center space-y-4 shadow-xl">
-          <RefreshCw className="w-8 h-8 animate-spin text-[#4cc9f0] mx-auto" />
+        <div className="bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 rounded-3xl text-center space-y-4 shadow-xl">
+          <RefreshCw className="w-8 h-8 animate-spin text-[var(--accent)] mx-auto" />
           <div className="space-y-1">
-            <h3 className="font-syne font-bold text-base text-[#f2f2f4]">
+            <h3 className="font-bold text-base text-[var(--ink)]">
               Restoring Your Examination Sequence...
             </h3>
-            <p className="font-mono text-xs text-[#f2f2f4]/55">
+            <p className="font-mono text-xs text-[var(--ink-muted)]">
               Verifying question integrity and saved responses before opening the paper.
             </p>
           </div>
@@ -1574,22 +1622,22 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   if (!randomizationValidation.valid) {
     return (
       <div className="max-w-2xl mx-auto px-3 sm:px-6 py-10 animate-in fade-in duration-200">
-        <div className="bg-[#1c1c1f] border border-[#ff9f1c]/40 p-5 sm:p-8 rounded-2xl space-y-5 shadow-xl text-[#f2f2f4]">
+        <div className="bg-[var(--surface)] border border-amber-500/35 p-5 sm:p-8 rounded-3xl space-y-5 shadow-xl text-[var(--ink)]">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 bg-[#111113] text-[#ff9f1c] border border-[#ff9f1c]/40 flex items-center justify-center shrink-0 rounded-xl">
+            <div className="w-10 h-10 bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 rounded-2xl">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="space-y-1 min-w-0">
-              <h3 className="font-syne font-bold text-base text-[#f2f2f4]">
+              <h3 className="font-bold text-base text-[var(--ink)]">
                 Examination Integrity Check Failed
               </h3>
-              <p className="text-xs text-[#f2f2f4]/70 font-sans leading-relaxed">
+              <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
                 To prevent duplicate, missing, or mismatched questions, this examination paper was safely blocked before display. Please re-verify your session or ask your teacher to review or reset this attempt.
               </p>
             </div>
           </div>
 
-          <div className="p-3.5 bg-[#111113] border border-[rgba(242,242,244,0.1)] rounded-xl font-mono text-[11px] text-[#ff9f1c] space-y-1">
+          <div className="p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-2xl font-mono text-[11px] text-amber-700 dark:text-amber-300 space-y-1">
             {randomizationValidation.errors.slice(0, 3).map((err, idx) => (
               <div key={idx}>• {err}</div>
             ))}
@@ -1603,7 +1651,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 setIsTestStarted(false);
                 onBack();
               }}
-              className="btn flex-1 py-2.5 text-xs justify-center rounded-xl cursor-pointer"
+              className="btn flex-1 py-2.5 text-xs justify-center rounded-full cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 mr-1" />
               <span>Exit to Tests</span>
@@ -1637,7 +1685,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                   setCheckingAttempt(false);
                 }
               }}
-              className="btn btn-primary flex-1 py-2.5 text-xs justify-center rounded-xl cursor-pointer"
+              className="btn btn-primary flex-1 py-2.5 text-xs justify-center rounded-full cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 mr-1" />
               <span>Re-verify Examination</span>
@@ -1659,32 +1707,57 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   const progressPercentage = totalQuestionsCount > 0 ? Math.round((answeredCount / totalQuestionsCount) * 100) : 0;
 
   return (
-    <div className="max-w-5xl xl:max-w-6xl 2xl:max-w-7xl mx-auto px-1.5 xs:px-3 sm:px-6 lg:px-8 py-2 sm:py-6 space-y-3.5 sm:space-y-6 animate-in fade-in duration-200">
+    <div className="max-w-5xl xl:max-w-6xl 2xl:max-w-7xl mx-auto px-1.5 xs:px-3 sm:px-6 lg:px-8 py-1 sm:py-2 space-y-2.5 sm:space-y-3 animate-in fade-in duration-200">
       {/* Sticky Countdown & Progress Header */}
-      <div className="sticky top-2 sm:top-3 z-30 bg-[#111113]/95 backdrop-blur-md px-3 sm:px-5 py-2.5 sm:py-3.5 text-[#f2f2f4] border border-[rgba(242,242,244,0.12)] flex flex-col gap-2.5 shadow-2xl rounded-xl sm:rounded-2xl">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2 md:gap-3">
+      <div className="sticky top-1.5 sm:top-2 z-30 bg-[var(--surface)]/95 backdrop-blur-md px-3.5 sm:px-4 py-2 sm:py-2.5 text-[var(--ink)] border border-[var(--border)] flex flex-col gap-1.5 sm:gap-2 shadow-lg rounded-2xl sm:rounded-3xl">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2 lg:gap-3">
           {/* Student & Quiz info */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#1c1c1f] border border-[#4cc9f0]/40 text-[#4cc9f0] font-mono tabular-nums flex items-center justify-center font-bold text-xs rounded-xl shrink-0">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 bg-[var(--accent-soft)] border border-[var(--accent)]/30 text-[var(--accent)] font-mono tabular-nums flex items-center justify-center font-bold text-xs rounded-full shrink-0 mt-0.5 sm:mt-0">
               Q{safeQuestionIndex + 1}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-syne font-bold text-[#f2f2f4] flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="truncate flex-1 min-w-0">{quiz.title}</span>
-                <span className="hidden xs:inline-block font-mono text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 bg-[#1c1c1f] text-[#4cc9f0] border border-[#4cc9f0]/30 rounded-md shrink-0 truncate max-w-[100px] sm:max-w-[160px]">
-                  {studentName}
-                </span>
+              <div className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug break-words">
+                {quiz.title}
               </div>
-              <div className="font-mono tabular-nums text-[9.5px] sm:text-[10px] text-[#f2f2f4]/50 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>Step {safeQuestionIndex + 1} of {totalQuestionsCount}</span>
+              <div className="font-mono tabular-nums text-[9.5px] sm:text-[10px] text-[var(--ink-muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                <span className="shrink-0">Step {safeQuestionIndex + 1} of {totalQuestionsCount}</span>
+                <span
+                  title={
+                    isAdmin
+                      ? 'Taking assessment as Teacher Admin'
+                      : `${studentName || 'Student'}${
+                          currentStudent?.studentId
+                            ? ` • ID: ${currentStudent.studentId}`
+                            : studentRoll
+                            ? ` • Roll: ${studentRoll}`
+                            : ''
+                        }`
+                  }
+                  className="inline-flex items-center gap-1 min-w-0 max-w-full sm:max-w-[340px] lg:max-w-[380px] px-2 py-0.5 bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25 rounded-full font-semibold"
+                >
+                  {isAdmin ? (
+                    <ShieldAlert className="w-3 h-3 shrink-0" />
+                  ) : (
+                    <User className="w-3 h-3 shrink-0" />
+                  )}
+                  <span className="truncate min-w-0">
+                    {isAdmin ? 'Teacher Admin' : studentName || 'Student'}
+                  </span>
+                  {!isAdmin && (currentStudent?.studentId || studentRoll) && (
+                    <span className="shrink-0 opacity-85">
+                      · {currentStudent?.studentId || `Roll ${studentRoll}`}
+                    </span>
+                  )}
+                </span>
                 {!isAdmin && (
                   <span
-                    className={`inline-flex items-center gap-1 font-mono text-[9.5px] ${
+                    className={`inline-flex items-center gap-1 font-mono text-[9.5px] shrink-0 ${
                       saveStatus === 'saving'
-                        ? 'text-[#4cc9f0]'
+                        ? 'text-[var(--accent)]'
                         : saveStatus === 'offline' || saveStatus === 'error'
-                        ? 'text-[#ff9f1c]'
-                        : 'text-emerald-400/90'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
                     }`}
                   >
                     <span aria-hidden="true">·</span>
@@ -1703,136 +1776,87 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             </div>
           </div>
 
-          {/* Timer & Exit / Submit buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 w-full md:w-auto justify-between md:justify-end shrink-0 pt-2 md:pt-0 border-t border-[rgba(242,242,244,0.08)] md:border-t-0">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => setShowExitConfirmModal(true)}
-              className="btn min-h-[36px] py-1.5 px-2.5 sm:px-3 text-xs rounded-xl cursor-pointer disabled:opacity-50"
-              title="Exit assessment and return to test list"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 mr-1 shrink-0" />
-              <span>Exit</span>
-            </button>
-
-            {hasTimeLimit && (
-              <div
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] font-mono tabular-nums font-bold text-xs sm:text-sm border shrink-0 rounded-xl ${
-                  isTimeCritical
-                    ? 'bg-rose-950/60 text-rose-400 border-rose-800 animate-pulse'
-                    : isTimeWarning
-                    ? 'bg-amber-950/60 text-[#ff9f1c] border-[#ff9f1c]/50'
-                    : 'bg-[#1c1c1f] text-[#4cc9f0] border-[#4cc9f0]/30'
-                }`}
+          {/* Timer & Guide / Exit / Submit buttons */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full lg:w-auto justify-between lg:justify-end shrink-0 pt-1.5 lg:pt-0 border-t border-[var(--border)] lg:border-t-0">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowExitConfirmModal(true)}
+                className="btn min-h-[32px] py-1 px-3 text-xs rounded-full cursor-pointer disabled:opacity-50"
+                title="Exit assessment and return to test list"
               >
-                <Timer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span>{formatTime(secondsRemaining)}</span>
-              </div>
-            )}
+                <ArrowLeft className="w-3.5 h-3.5 mr-1 shrink-0" />
+                <span>Exit</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => setShowConfirmModal(true)}
-              className="btn btn-primary min-h-[36px] py-1.5 px-3 sm:px-4 text-xs shrink-0 rounded-xl cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              <Send className="w-3.5 h-3.5 mr-1 shrink-0" />
-              <span className="hidden xs:inline">Finish &amp; </span>
-              <span>{isSubmitting ? 'Submitting...' : 'Submit'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Visual Progress Bar & Question Steps Indicator */}
-        <div className="pt-2 border-t border-[rgba(242,242,244,0.08)] space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono tabular-nums text-[10px] sm:text-[11px]">
-            <div className="flex items-center gap-2">
-              <span className={unansweredCount === 0 && totalQuestionsCount > 0 ? 'text-emerald-400 font-semibold' : 'text-[#4cc9f0] font-semibold'}>
-                {answeredCount} Answered
-              </span>
-              <span className="text-[#f2f2f4]/30" aria-hidden="true">·</span>
-              <span className={unansweredCount > 0 ? 'text-[#f2f2f4]/70' : 'text-emerald-400/90 font-medium'}>
-                {unansweredCount} Remaining
-              </span>
+              <button
+                type="button"
+                onClick={() => setShowGuideModal(true)}
+                className="btn min-h-[32px] py-1 px-2.5 text-xs rounded-full cursor-pointer"
+                title="Test Rules, Timer & How to Use Guide"
+                aria-label="Test Rules & Guide"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                <span className="hidden xs:inline ml-1">Guide</span>
+              </button>
             </div>
-            <span className="text-[#f2f2f4]/75 font-semibold">
-              {answeredCount}/{totalQuestionsCount} ({progressPercentage}%)
-            </span>
-          </div>
 
-          <div
-            role="progressbar"
-            aria-label="Assessment question progress"
-            aria-valuemin={0}
-            aria-valuemax={totalQuestionsCount}
-            aria-valuenow={answeredCount}
-            className="w-full h-1.5 bg-[#1c1c1f] rounded-full overflow-hidden border border-[rgba(242,242,244,0.06)]"
-          >
-            <div
-              className={`h-full rounded-full transition-all duration-300 ease-out ${
-                unansweredCount === 0 && totalQuestionsCount > 0 ? 'bg-emerald-400' : 'bg-[#4cc9f0]'
-              }`}
-              style={{ width: `${progressPercentage}%` }}
-            />
-          </div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {hasTimeLimit ? (
+                <div
+                  className={`flex items-center gap-1.5 px-3 py-1 min-h-[32px] font-mono tabular-nums font-bold text-xs sm:text-sm border shrink-0 rounded-full ${
+                    isTimeCritical
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/35 animate-pulse'
+                      : isTimeWarning
+                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/35'
+                      : 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/25'
+                  }`}
+                  title="Remaining test time"
+                >
+                  <Timer className="w-3.5 h-3.5 shrink-0" />
+                  <span>{formatTime(secondsRemaining)}</span>
+                </div>
+              ) : (
+                <div
+                  className="hidden sm:flex items-center gap-1 px-2.5 py-1 min-h-[32px] font-mono text-[11px] text-[var(--ink-muted)] bg-[var(--surface-higher)] border border-[var(--border)] shrink-0 rounded-full"
+                  title="No countdown limit for this assessment"
+                >
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>Untimed</span>
+                </div>
+              )}
 
-          {totalQuestionsCount > 1 && totalQuestionsCount <= 30 && (
-            <div
-              aria-label="Question step indicators"
-              className="flex items-center gap-1 pt-0.5"
-            >
-              {displayQuiz.questions.map((q, idx) => {
-                const qVal = answers[q.id];
-                const stepAnswered =
-                  qVal !== undefined &&
-                  qVal !== null &&
-                  qVal !== '' &&
-                  (typeof qVal !== 'object' ||
-                    Object.values(qVal).some((v) => v !== undefined && v !== null && String(v).trim() !== ''));
-                const stepFlagged = Boolean(flaggedQuestions[q.id]);
-                const stepCurrent = idx === safeQuestionIndex;
-
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => {
-                      if (isDraftDirtyRef.current) flushDraftToServer();
-                      setActiveQuestionIndex(idx);
-                    }}
-                    title={`Question ${idx + 1}: ${stepFlagged ? 'Flagged' : stepAnswered ? 'Answered' : 'Remaining'}`}
-                    aria-label={`Jump to Question ${idx + 1} (${stepFlagged ? 'Flagged' : stepAnswered ? 'Answered' : 'Remaining'})`}
-                    className={`h-1.5 flex-1 rounded-full transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#4cc9f0] ${
-                      stepFlagged
-                        ? 'bg-[#ff9f1c]'
-                        : stepAnswered
-                        ? 'bg-[#4cc9f0]'
-                        : 'bg-[#27272c] hover:bg-[#3a3a42]'
-                    } ${stepCurrent ? 'ring-1 ring-[#f2f2f4] ring-offset-1 ring-offset-[#111113]' : ''}`}
-                  />
-                );
-              })}
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowConfirmModal(true)}
+                className="btn btn-primary min-h-[32px] py-1 px-3.5 text-xs shrink-0 rounded-full cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5 mr-1 shrink-0" />
+                <span className="hidden xs:inline">Finish &amp; </span>
+                <span>{isSubmitting ? 'Submitting...' : 'Submit'}</span>
+              </button>
             </div>
-          )}
+          </div>
         </div>
       </div>
 
       {/* Submission Recovery Banner in Active Exam View (if network hiccups during Submit/Time-Up) */}
       {errorMessage && (
-        <div className="p-4 bg-rose-950/80 border border-rose-500/50 text-rose-100 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-[var(--ink)] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
           <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
             <div className="space-y-0.5 text-xs">
-              <p className="font-bold text-white">Submission Needs Retry (Your Answers Are Saved)</p>
-              <p className="text-rose-200/80 font-mono text-[11px]">{errorMessage}</p>
+              <p className="font-bold text-[var(--ink)]">Submission Needs Retry (Your Answers Are Saved)</p>
+              <p className="text-rose-600 dark:text-rose-300 font-mono text-[11px]">{errorMessage}</p>
             </div>
           </div>
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => submitAssessment(timeUpNotified)}
-            className="btn btn-primary py-2 px-4 text-xs font-bold rounded-xl shrink-0 cursor-pointer"
+            className="btn btn-primary py-2 px-4 text-xs font-bold rounded-full shrink-0 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1 ${isSubmitting ? 'animate-spin' : ''}`} />
             <span>Retry Submission Now</span>
@@ -1841,20 +1865,20 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
       )}
 
       {/* Main Test Grid: Left Question Sheet + Right Question Palette */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* Left Column: Active Question Workspace */}
-        <div className="lg:col-span-8 space-y-3.5 min-w-0">
+        <div className="lg:col-span-8 space-y-3 min-w-0">
           <div
             key={currentQuestion.id}
-            className="bg-[var(--surface)] border border-[var(--border)] p-3 xs:p-4 sm:p-5 space-y-4 rounded-xl shadow-md overflow-hidden min-w-0"
+            className="bg-[var(--surface)] border border-[var(--border)] p-3.5 sm:p-4 lg:p-5 space-y-2.5 sm:space-y-3 rounded-2xl sm:rounded-3xl shadow-md overflow-hidden min-w-0"
           >
             {/* Question Top Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] bg-[var(--surface-higher)] px-2 py-0.5 border border-[var(--border)] rounded-md font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-0.5 border border-[var(--accent)]/25 rounded-full font-bold">
                   Question {safeQuestionIndex + 1} of {displayQuiz.questions.length}
                 </span>
-                <span className="font-mono text-[10px] text-[var(--ink-muted)] bg-[var(--surface-higher)] px-2 py-0.5 border border-[var(--border)] rounded-md">
+                <span className="font-mono text-[10px] text-[var(--ink-muted)] bg-[var(--surface-higher)] px-2.5 py-0.5 border border-[var(--border)] rounded-full">
                   {currentQuestion.points || 1} {(currentQuestion.points || 1) === 1 ? 'Mark' : 'Marks'}
                 </span>
               </div>
@@ -1863,9 +1887,9 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
               <button
                 type="button"
                 onClick={() => toggleFlagQuestion(currentQuestion.id)}
-                className={`flex items-center gap-1 px-2.5 py-1 min-h-[30px] text-xs font-mono uppercase tracking-wider transition cursor-pointer border rounded-md ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] text-[11px] font-mono uppercase tracking-wider transition cursor-pointer border rounded-full ${
                   isFlagged
-                    ? 'bg-amber-500/10 text-amber-500 border-amber-500/40 font-bold'
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/35 font-bold'
                     : 'bg-[var(--surface-higher)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -1884,23 +1908,23 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             </div>
 
             {/* Question Prompt */}
-            <div className="space-y-2.5 min-w-0">
-              <h3 className="text-sm sm:text-base font-medium text-[var(--ink)] leading-relaxed break-words">
+            <div className="space-y-2 min-w-0">
+              <h3 className="text-sm sm:text-[15px] font-medium text-[var(--ink)] leading-snug break-words">
                 {cleanQuestionPrompt(currentQuestion.questionText || (currentQuestion as any).question)}
               </h3>
 
               {/* Image Preview if provided */}
               {currentQuestion.imageUrl && (
-                <div className="border border-[var(--border)] bg-[var(--surface-higher)] max-h-72 flex flex-col items-center justify-center p-2 space-y-1 rounded-lg overflow-hidden">
+                <div className="border border-[var(--border)] bg-[var(--surface-higher)]/70 max-h-48 sm:max-h-52 flex flex-col items-center justify-center p-2 space-y-1 rounded-2xl overflow-hidden">
                   <img
                     key={currentQuestion.id}
                     src={currentQuestion.imageUrl}
                     alt={`Question ${safeQuestionIndex + 1} reference figure`}
                     loading="eager"
                     decoding="async"
-                    className="max-h-60 object-contain border border-[var(--border)] bg-[var(--surface)] rounded-md"
+                    className="max-h-36 sm:max-h-40 object-contain border border-[var(--border)] bg-[var(--surface)] rounded-xl"
                   />
-                  <span className="font-mono text-[10px] text-[var(--ink-muted)] uppercase tracking-wider">
+                  <span className="font-mono text-[9.5px] text-[var(--ink-muted)] uppercase tracking-wider">
                     Figure: Reference Diagram
                   </span>
                 </div>
@@ -1908,7 +1932,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             </div>
 
             {/* Answer Input Render based on question type */}
-            <div className="pt-2">
+            <div className="pt-0.5 lg:max-h-[calc(100vh-340px)] lg:overflow-y-auto pr-0.5">
               {renderQuestionInput(
                 currentQuestion,
                 answers[currentQuestion.id],
@@ -1924,16 +1948,16 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             </div>
 
             {/* Navigation Buttons: Previous / Next / Submit */}
-            <div className="flex items-center justify-between gap-2 sm:gap-3 pt-4 sm:pt-6 border-t border-[rgba(242,242,244,0.1)]">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 pt-2.5 sm:pt-3 border-t border-[var(--border)]">
               <button
                 type="button"
                 disabled={safeQuestionIndex === 0}
                 onClick={() => {
                   if (isDraftDirtyRef.current) flushDraftToServer();
                   setActiveQuestionIndex((prev) => Math.max(0, prev - 1));
-                  window.scrollTo({ top: 100, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="btn flex-1 xs:flex-none justify-center min-h-[44px] py-2.5 px-3 sm:px-4 text-xs font-semibold rounded-xl disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                className="btn flex-1 xs:flex-none justify-center min-h-[38px] py-1.5 px-4 text-xs font-semibold rounded-full disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4 mr-1 shrink-0" />
                 <span>Previous</span>
@@ -1947,23 +1971,23 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                     if (isDraftDirtyRef.current) flushDraftToServer();
                     setShowConfirmModal(true);
                   }}
-                  className="btn btn-primary flex-1 xs:flex-none justify-center min-h-[44px] py-2.5 px-3.5 sm:px-5 text-xs font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="btn btn-primary flex-1 xs:flex-none justify-center min-h-[38px] py-1.5 px-4 sm:px-5 text-xs font-bold rounded-full cursor-pointer disabled:opacity-50"
                 >
                   <span>Review &amp; Submit</span>
-                  <Send className="w-4 h-4 ml-1.5 shrink-0" />
+                  <Send className="w-3.5 h-3.5 ml-1.5 shrink-0" />
                 </button>
               ) : (
                 <button
                   type="button"
-                    onClick={() => {
+                  onClick={() => {
                     if (isDraftDirtyRef.current) flushDraftToServer();
                     setActiveQuestionIndex((prev) => Math.min(displayQuiz.questions.length - 1, prev + 1));
-                    window.scrollTo({ top: 100, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="btn btn-primary flex-1 xs:flex-none justify-center min-h-[44px] py-2.5 px-3.5 sm:px-5 text-xs font-bold rounded-xl cursor-pointer"
+                  className="btn btn-primary flex-1 xs:flex-none justify-center min-h-[38px] py-1.5 px-4 sm:px-5 text-xs font-bold rounded-full cursor-pointer"
                 >
                   <span>Next Question</span>
-                  <ChevronRight className="w-4 h-4 ml-1.5 shrink-0" />
+                  <ChevronRight className="w-3.5 h-3.5 ml-1.5 shrink-0" />
                 </button>
               )}
             </div>
@@ -1971,20 +1995,20 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
         </div>
 
         {/* Right Column: Question Palette Navigator */}
-        <div className="lg:col-span-4 space-y-4 min-w-0">
-          <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] p-3.5 sm:p-5 space-y-3.5 sm:space-y-4 rounded-xl sm:rounded-3xl shadow-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[rgba(242,242,244,0.1)]">
-              <h4 className="font-syne font-bold text-xs text-[#f2f2f4] flex items-center gap-1.5">
-                <Grid className="w-4 h-4 text-[#4cc9f0] shrink-0" />
+        <div className="lg:col-span-4 space-y-3 min-w-0">
+          <div className="bg-[var(--surface)] border border-[var(--border)] p-3.5 sm:p-4 space-y-3 rounded-2xl sm:rounded-3xl shadow-md">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+              <h4 className="font-bold text-xs sm:text-sm text-[var(--ink)] flex items-center gap-1.5">
+                <Grid className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <span>Question Palette</span>
               </h4>
-              <span className="font-mono text-[10px] text-[#f2f2f4]/40 uppercase tracking-wider">
+              <span className="font-mono text-[10px] text-[var(--ink-muted)] uppercase tracking-wider">
                 {displayQuiz.questions.length} Items
               </span>
             </div>
 
             {/* Palette Grid */}
-            <div className="grid grid-cols-5 xs:grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-5 xl:grid-cols-6 gap-2">
+            <div className="grid grid-cols-5 xs:grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-5 xl:grid-cols-6 gap-1.5 max-h-44 overflow-y-auto p-0.5">
               {displayQuiz.questions.map((q, idx) => {
                 const isAnswered =
                   answers[q.id] !== undefined &&
@@ -1994,15 +2018,17 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 const isCurrent = idx === safeQuestionIndex;
                 const flagged = Boolean(flaggedQuestions[q.id]);
 
-                let cellStyle = 'bg-[#111113] text-[#f2f2f4]/50 border-[rgba(242,242,244,0.1)] hover:border-[#f2f2f4]/30 rounded-lg';
+                let cellStyle = 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:border-[var(--accent)]/40 rounded-xl';
                 if (flagged) {
-                  cellStyle = 'bg-[#111113] text-[#ff9f1c] border-[#ff9f1c]/50 font-bold rounded-lg';
+                  cellStyle = 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/45 font-bold rounded-xl';
                 } else if (isAnswered) {
-                  cellStyle = 'bg-[#111113] text-[#4cc9f0] border-[#4cc9f0]/50 font-bold rounded-lg';
+                  cellStyle = 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/55 font-bold rounded-xl';
                 }
 
                 if (isCurrent) {
-                  cellStyle += ' ring-2 ring-[#4cc9f0] border-[#4cc9f0]';
+                  cellStyle += isAnswered && !flagged
+                    ? ' ring-2 ring-emerald-500 border-emerald-500'
+                    : ' ring-2 ring-[var(--accent)] border-[var(--accent)]';
                 }
 
                 return (
@@ -2013,11 +2039,11 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                       if (isDraftDirtyRef.current) flushDraftToServer();
                       setActiveQuestionIndex(idx);
                     }}
-                    className={`h-9 sm:h-10 font-mono text-xs border flex items-center justify-center transition cursor-pointer relative ${cellStyle}`}
+                    className={`h-8 sm:h-9 font-mono text-xs border flex items-center justify-center transition cursor-pointer relative ${cellStyle}`}
                   >
                     <span>{idx + 1}</span>
                     {flagged && (
-                      <span className="w-1.5 h-1.5 bg-[#ff9f1c] absolute top-1 right-1 rounded-full" />
+                      <span className={`w-1.5 h-1.5 absolute top-1 right-1 rounded-full ${isAnswered ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                     )}
                   </button>
                 );
@@ -2025,67 +2051,56 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             </div>
 
             {/* Legend */}
-            <div className="pt-3 border-t border-[rgba(242,242,244,0.1)] flex flex-wrap items-center gap-x-4 gap-y-2 lg:flex-col lg:items-start font-mono text-[10px] uppercase tracking-wider text-[#f2f2f4]/50">
+            <div className="pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center gap-x-4 gap-y-1.5 lg:flex-col lg:items-start font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 bg-[#111113] border border-[#4cc9f0]/60 inline-block rounded-xs shrink-0" />
-                <span className="text-[#4cc9f0]">Answered ({answeredCount})</span>
+                <span className="w-3 h-3 bg-emerald-500/25 border border-emerald-500/60 inline-block rounded shrink-0" />
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Answered ({answeredCount})</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 bg-[#111113] border border-[#ff9f1c]/60 inline-block rounded-xs shrink-0" />
-                <span className="text-[#ff9f1c]">Flagged ({Object.values(flaggedQuestions).filter(Boolean).length})</span>
+                <span className="w-3 h-3 bg-amber-500/15 border border-amber-500/50 inline-block rounded shrink-0" />
+                <span className="text-amber-600 dark:text-amber-400 font-semibold">Flagged ({Object.values(flaggedQuestions).filter(Boolean).length})</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 bg-[#111113] border border-[rgba(242,242,244,0.1)] inline-block rounded-xs shrink-0" />
+                <span className="w-3 h-3 bg-[var(--input-bg)] border border-[var(--border)] inline-block rounded shrink-0" />
                 <span>Unanswered ({unansweredCount})</span>
               </div>
             </div>
-
-            {/* Quick Submit button */}
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => setShowConfirmModal(true)}
-              className="btn btn-primary w-full py-2.5 text-xs justify-center mt-2 rounded-xl disabled:opacity-50"
-            >
-              <Check className="w-3.5 h-3.5 mr-1 shrink-0" />
-              <span>{isSubmitting ? 'Submitting...' : 'Submit Entire Assessment'}</span>
-            </button>
           </div>
         </div>
       </div>
 
       {/* CONFIRMATION MODAL BEFORE FINAL SUBMIT */}
       {showConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#111113]/80 backdrop-blur-md animate-in fade-in">
-          <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl animate-in zoom-in-95 text-[#f2f2f4] rounded-2xl sm:rounded-3xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl animate-in zoom-in-95 text-[var(--ink)] rounded-3xl">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-[#111113] text-[#4cc9f0] border border-[#4cc9f0]/40 flex items-center justify-center shrink-0 rounded-xl">
+              <div className="w-10 h-10 bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30 flex items-center justify-center shrink-0 rounded-2xl">
                 <HelpCircle className="w-5 h-5" />
               </div>
               <div className="space-y-1 min-w-0">
-                <h3 className="font-syne font-bold text-base text-[#f2f2f4]">Submit Assessment Paper?</h3>
-                <p className="font-mono text-[11px] text-[#f2f2f4]/50">
+                <h3 className="font-bold text-base text-[var(--ink)]">Submit Assessment Paper?</h3>
+                <p className="text-xs text-[var(--ink-muted)]">
                   Please review your answering progress before finalizing.
                 </p>
               </div>
             </div>
 
-            <div className="p-4 bg-[#111113] border border-[rgba(242,242,244,0.1)] space-y-2 font-mono text-xs rounded-xl">
+            <div className="p-4 bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-2 font-mono text-xs rounded-2xl">
               <div className="flex justify-between">
-                <span className="text-[#f2f2f4]/60">Answered Questions:</span>
-                <span className="text-[#4cc9f0] font-bold">{answeredCount} of {displayQuiz.questions.length}</span>
+                <span className="text-[var(--ink-muted)]">Answered Questions:</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold">{answeredCount} of {displayQuiz.questions.length}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#f2f2f4]/60">Unanswered Questions:</span>
-                <span className={unansweredCount > 0 ? 'text-[#ff9f1c] font-bold' : 'text-[#f2f2f4]/40'}>
+                <span className="text-[var(--ink-muted)]">Unanswered Questions:</span>
+                <span className={unansweredCount > 0 ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-[var(--ink-muted)]'}>
                   {unansweredCount}
                 </span>
               </div>
             </div>
 
             {unansweredCount > 0 && (
-              <p className="font-mono text-xs text-[#ff9f1c] bg-[#111113] p-3 border border-[#ff9f1c]/30 rounded-xl">
-                ⚠️ You have <strong>{unansweredCount} unanswered questions</strong>. You can still return to complete them before submitting.
+              <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 p-3.5 border border-amber-500/25 rounded-2xl">
+                You have <strong>{unansweredCount} unanswered questions</strong>. You can still return to complete them before submitting.
               </p>
             )}
 
@@ -2093,7 +2108,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(false)}
-                className="btn flex-1 py-2.5 text-xs justify-center rounded-xl cursor-pointer"
+                className="btn flex-1 py-2.5 text-xs justify-center rounded-full cursor-pointer"
               >
                 Continue Answering
               </button>
@@ -2101,7 +2116,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => submitAssessment(false)}
-                className="btn btn-primary flex-1 py-2.5 text-xs justify-center rounded-xl disabled:opacity-50 cursor-pointer"
+                className="btn btn-primary flex-1 py-2.5 text-xs justify-center rounded-full disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? <span>Grading...</span> : <span>Confirm & Submit</span>}
               </button>
@@ -2112,25 +2127,25 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
       {/* CONFIRMATION MODAL BEFORE EXITING TEST */}
       {showExitConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#111113]/85 backdrop-blur-md animate-in fade-in">
-          <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.12)] max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl animate-in zoom-in-95 text-[#f2f2f4] rounded-2xl sm:rounded-3xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl animate-in zoom-in-95 text-[var(--ink)] rounded-3xl">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center justify-center shrink-0 rounded-xl">
+              <div className="w-10 h-10 bg-rose-500/15 text-rose-500 border border-rose-500/30 flex items-center justify-center shrink-0 rounded-2xl">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="space-y-1 min-w-0">
-                <h3 className="font-syne font-bold text-base text-[#f2f2f4]">Exit This Assessment?</h3>
-                <p className="text-xs text-[#f2f2f4]/60 leading-relaxed font-sans">
+                <h3 className="font-bold text-base text-[var(--ink)]">Exit This Assessment?</h3>
+                <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
                   If you exit now, your test responses will not be evaluated and you will return to the Tests dashboard.
                 </p>
               </div>
             </div>
 
-            <div className="p-4 bg-[#111113] border border-[rgba(242,242,244,0.1)] space-y-1.5 font-mono text-xs rounded-xl">
-              <div className="text-[11px] text-[#f2f2f4]/50">
-                You will stay logged in as <strong className="text-[#4cc9f0]">{currentStudent?.name || studentName || 'Student'}</strong>.
+            <div className="p-4 bg-[var(--surface-higher)]/70 border border-[var(--border)] space-y-1.5 text-xs rounded-2xl">
+              <div className="text-[11px] text-[var(--ink-muted)]">
+                You will stay logged in as <strong className="text-[var(--accent)]">{currentStudent?.name || studentName || 'Student'}</strong>.
               </div>
-              <div className="text-[11px] text-[#f2f2f4]/40 font-sans">
+              <div className="text-[11px] text-[var(--ink-muted)]">
                 You can return to the test dashboard at any time.
               </div>
             </div>
@@ -2139,7 +2154,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
               <button
                 type="button"
                 onClick={() => setShowExitConfirmModal(false)}
-                className="btn flex-1 py-2.5 text-xs justify-center rounded-xl cursor-pointer"
+                className="btn flex-1 py-2.5 text-xs justify-center rounded-full cursor-pointer"
               >
                 Stay & Continue
               </button>
@@ -2150,7 +2165,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                   if (isAdmin) clearLocalQuizState();
                   onBack();
                 }}
-                className="btn py-2.5 px-4 text-xs justify-center rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 cursor-pointer"
+                className="btn py-2.5 px-5 text-xs justify-center rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/30 cursor-pointer"
               >
                 Exit Test
               </button>
@@ -2159,26 +2174,106 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
         </div>
       )}
 
+      {/* TEST RULES & HOW-TO-USE GUIDE MODAL */}
+      {showGuideModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-in zoom-in-95 text-[var(--ink)] rounded-3xl">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30 flex items-center justify-center shrink-0 rounded-2xl">
+                  <HelpCircle className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-base text-[var(--ink)]">Test Rules &amp; How to Use</h3>
+                  <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                    {hasTimeLimit
+                      ? `Timed Assessment • ${quiz.timeLimitMinutes} minutes total (${formatTime(secondsRemaining)} left)`
+                      : 'Untimed Assessment • No countdown limit'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGuideModal(false)}
+                className="btn py-1.5 px-3 text-xs rounded-full cursor-pointer shrink-0"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-2xl space-y-1.5">
+                <p className="font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider text-[11px]">
+                  Rules &amp; Timer
+                </p>
+                <ul className="text-[var(--ink-muted)] space-y-1 leading-relaxed list-disc list-inside">
+                  <li>
+                    {hasTimeLimit
+                      ? `Your ${quiz.timeLimitMinutes}-minute timer auto-submits the assessment when it reaches 00:00.`
+                      : 'This test is untimed — take your time reviewing every answer before submitting.'}
+                  </li>
+                  <li>Your selected answers auto-save continuously as you navigate.</li>
+                  <li>Only one official attempt is permitted per student unless reset by your teacher.</li>
+                </ul>
+              </div>
+
+              <div className="p-3.5 bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-2xl space-y-2">
+                <p className="font-bold text-[var(--accent)] uppercase tracking-wider text-[11px]">
+                  Navigation &amp; Palette Guide
+                </p>
+                <ul className="text-[var(--ink-muted)] space-y-1 leading-relaxed list-disc list-inside">
+                  <li>Click any question number in the <strong className="text-[var(--ink)]">Question Palette</strong> to jump directly to it.</li>
+                  <li>Use <strong className="text-[var(--ink)]">Flag</strong> on any question you want to double-check before submitting.</li>
+                  <li>When finished, click <strong className="text-[var(--ink)]">Finish &amp; Submit</strong> in the top bar.</li>
+                </ul>
+                <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px]">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span className="w-2.5 h-2.5 rounded bg-emerald-500/25 border border-emerald-500/60 inline-block" />
+                    Green = Answered
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold">
+                    <span className="w-2.5 h-2.5 rounded bg-amber-500/20 border border-amber-500/50 inline-block" />
+                    Amber = Flagged
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
+                    <span className="w-2.5 h-2.5 rounded bg-[var(--input-bg)] border border-[var(--border)] inline-block" />
+                    Neutral = Unanswered
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowGuideModal(false)}
+              className="btn btn-primary w-full py-2.5 text-xs justify-center rounded-full cursor-pointer"
+            >
+              Back to Test
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* SUBMISSION STATUS OVERLAY */}
       {isSubmitting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#111113]/90 backdrop-blur-md text-[#f2f2f4]">
-          <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] p-5 sm:p-8 max-w-sm w-full text-center space-y-4 shadow-2xl rounded-2xl sm:rounded-3xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm text-[var(--ink)]">
+          <div className="bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 max-w-sm w-full text-center space-y-4 shadow-2xl rounded-3xl">
             {submissionStage === 'confirmed' ? (
-              <CheckCircle2 className="w-11 h-11 text-emerald-400 mx-auto animate-in zoom-in-95" />
+              <CheckCircle2 className="w-11 h-11 text-emerald-500 mx-auto animate-in zoom-in-95" />
             ) : submissionStage === 'retrying' ? (
-              <RefreshCw className="w-10 h-10 animate-spin text-[#ff9f1c] mx-auto" />
+              <RefreshCw className="w-10 h-10 animate-spin text-amber-500 mx-auto" />
             ) : (
-              <RefreshCw className="w-10 h-10 animate-spin text-[#4cc9f0] mx-auto" />
+              <RefreshCw className="w-10 h-10 animate-spin text-[var(--accent)] mx-auto" />
             )}
             <div className="space-y-1.5">
-              <h3 className="font-syne font-bold text-base text-[#f2f2f4]">
+              <h3 className="font-bold text-base text-[var(--ink)]">
                 {submissionStage === 'confirmed'
                   ? 'Submission Confirmed & Saved!'
                   : submissionStage === 'retrying'
                   ? 'Connection Interrupted — Retrying...'
                   : 'Submitting & Saving Answers...'}
               </h3>
-              <p className="font-mono text-xs text-[#f2f2f4]/55 leading-relaxed">
+              <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
                 {submissionStage === 'confirmed'
                   ? 'Your assessment has been verified and saved on the server. Opening your score report...'
                   : submissionStage === 'retrying'
@@ -2217,10 +2312,10 @@ function renderQuestionInput(
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="font-mono text-xs text-[#4cc9f0] font-bold uppercase tracking-wider flex items-center gap-1.5">
+          <div className="font-mono text-xs text-[var(--accent)] font-bold uppercase tracking-wider flex items-center gap-1.5">
             <span>Sub-Questions / Multi-Part Tasks ({effectiveSubQuestions.length})</span>
           </div>
-          <span className="font-mono text-[10px] text-[#f2f2f4]/50">
+          <span className="font-mono text-[10px] text-[var(--ink-muted)]">
             Total {effectiveSubQuestions.reduce((sum: number, s: any) => sum + (Number(s.points) || 1), 0)} Marks
           </span>
         </div>
@@ -2248,19 +2343,19 @@ function renderQuestionInput(
             return (
               <div
                 key={sqKey}
-                className="bg-[#161619] border border-[rgba(242,242,244,0.12)] p-3.5 sm:p-4 rounded-2xl space-y-3 shadow-sm hover:border-[rgba(242,242,244,0.2)] transition"
+                className="bg-[var(--surface-higher)]/70 border border-[var(--border)] p-4 rounded-2xl space-y-3 shadow-xs hover:border-[var(--accent)]/35 transition"
               >
                 {/* Sub-Question Header */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <span className="px-2 py-0.5 rounded-lg bg-[#4cc9f0]/15 text-[#4cc9f0] border border-[#4cc9f0]/30 font-mono font-bold text-xs shrink-0 mt-0.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25 font-mono font-bold text-xs shrink-0 mt-0.5">
                       {sq.label || `(${String.fromCharCode(97 + sqIdx)})`}
                     </span>
-                    <p className="font-sans font-medium text-xs sm:text-sm text-[#f2f2f4] leading-relaxed break-words flex-1 min-w-0">
+                    <p className="font-medium text-xs sm:text-sm text-[var(--ink)] leading-relaxed break-words flex-1 min-w-0">
                       {sq.questionText}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] font-semibold text-[#f2f2f4]/50 shrink-0 bg-[#1c1c1f] px-2 py-0.5 rounded-md border border-[rgba(242,242,244,0.1)]">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 bg-[var(--surface)] px-2.5 py-0.5 rounded-full border border-[var(--border)]">
                     {sqPts} {sqPts === 1 ? 'Mark' : 'Marks'}
                   </span>
                 </div>
@@ -2268,7 +2363,7 @@ function renderQuestionInput(
                 {/* Sub-MCQ choices OR short answer text */}
                 {isSubMcq ? (
                   <div className="space-y-2 pt-1">
-                    <span className="font-mono text-[10px] text-[#f2f2f4]/40 uppercase tracking-wider block">
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)] uppercase tracking-wider block">
                       Choose one option:
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2286,22 +2381,22 @@ function renderQuestionInput(
                                 onSubChange(sqKey, optObj.text);
                               }
                             }}
-                            className={`p-3 border flex items-center gap-2.5 transition cursor-pointer text-xs font-sans rounded-xl text-left ${
+                            className={`p-3 border flex items-center gap-2.5 transition cursor-pointer text-xs rounded-2xl text-left ${
                               isSelected
-                                ? 'bg-[#4cc9f0]/15 border-[#4cc9f0] text-[#4cc9f0] shadow-sm font-semibold'
-                                : 'bg-[#111113] hover:border-[#f2f2f4]/30 border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/80'
+                                ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] shadow-xs font-semibold'
+                                : 'bg-[var(--surface)] hover:border-[var(--accent)]/40 border-[var(--border)] text-[var(--ink)]'
                             }`}
                           >
                             <div
                               className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                                 isSelected
-                                  ? 'border-[#4cc9f0] bg-[#4cc9f0] text-[#111113]'
-                                  : 'border-[rgba(242,242,244,0.3)] bg-[#1c1c1f]'
+                                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                                  : 'border-[var(--border)] bg-[var(--input-bg)]'
                               }`}
                             >
                               {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                             </div>
-                            <span className="w-5 h-5 bg-[#1c1c1f] border border-[rgba(242,242,244,0.2)] text-[9.5px] font-mono font-bold text-[#f2f2f4]/70 flex items-center justify-center shrink-0 rounded-md">
+                            <span className="w-5 h-5 bg-[var(--input-bg)] border border-[var(--border)] text-[9.5px] font-mono font-bold text-[var(--ink-muted)] flex items-center justify-center shrink-0 rounded-lg">
                               {optLetter}
                             </span>
                             <span className="flex-1 min-w-0 leading-snug break-words">{cleanOptionText(optObj.text)}</span>
@@ -2317,9 +2412,9 @@ function renderQuestionInput(
                       value={subVal}
                       onChange={(e) => onSubChange && onSubChange(sqKey, e.target.value)}
                       placeholder={`Type your response for ${sq.label || `Part ${sqIdx + 1}`}...`}
-                      className="w-full p-3 bg-[#111113] border border-[rgba(242,242,244,0.12)] focus:border-[#4cc9f0] font-sans text-xs sm:text-sm text-[#f2f2f4] placeholder-[#f2f2f4]/30 outline-none transition rounded-xl resize-y"
+                      className="w-full p-3.5 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 outline-none transition rounded-2xl resize-y"
                     />
-                    <div className="flex justify-between font-mono text-[9px] text-[#f2f2f4]/40 px-1">
+                    <div className="flex justify-between font-mono text-[9.5px] text-[var(--ink-muted)] px-1">
                       <span>{subVal.trim() ? `${subVal.trim().split(/\s+/).length} words` : 'Empty response'}</span>
                       <span>Part {sqIdx + 1} of {effectiveSubQuestions.length}</span>
                     </div>
@@ -2342,7 +2437,7 @@ function renderQuestionInput(
           text: typeof opt === 'string' ? opt : String(opt ?? ''),
         }));
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-1.5 sm:space-y-2">
         {optionsList.map((optObj, idx) => {
           const isSelected = selectedOptionId ? selectedOptionId === optObj.optionId : currentVal === optObj.text;
           return (
@@ -2355,20 +2450,20 @@ function renderQuestionInput(
                   onChange(optObj.text);
                 }
               }}
-              className={`p-3 sm:p-3.5 min-h-[48px] border flex items-center gap-2.5 sm:gap-3 transition cursor-pointer text-xs sm:text-sm font-sans rounded-xl min-w-0 overflow-hidden ${
+              className={`px-3 py-2 sm:py-2.5 min-h-[40px] border flex items-center gap-2.5 transition cursor-pointer text-xs sm:text-sm rounded-2xl min-w-0 overflow-hidden ${
                 isSelected
-                  ? 'bg-[#111113] border-[#4cc9f0] text-[#4cc9f0] shadow-sm font-medium'
-                  : 'bg-[#111113] hover:border-[#f2f2f4]/30 border-[rgba(242,242,244,0.1)] text-[#f2f2f4]/80'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] shadow-xs font-semibold'
+                  : 'bg-[var(--input-bg)]/60 hover:border-[var(--accent)]/40 border-[var(--border)] text-[var(--ink)]'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                  isSelected ? 'border-[#4cc9f0] bg-[#4cc9f0] text-[#111113]' : 'border-[rgba(242,242,244,0.2)] bg-[#1c1c1f]'
+                className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                  isSelected ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)]'
                 }`}
               >
-                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
               </div>
-              <span className="w-5 h-5 bg-[#1c1c1f] border border-[rgba(242,242,244,0.2)] text-[10px] font-mono font-bold text-[#f2f2f4]/70 flex items-center justify-center shrink-0 rounded-md">
+              <span className="w-5 h-5 bg-[var(--surface)] border border-[var(--border)] text-[10px] font-mono font-bold text-[var(--ink-muted)] flex items-center justify-center shrink-0 rounded-lg">
                 {String.fromCharCode(65 + idx)}
               </span>
               <span className="flex-1 min-w-0 leading-snug break-words">{cleanOptionText(optObj.text)}</span>
@@ -2386,7 +2481,7 @@ function renderQuestionInput(
                   onChange('');
                 }
               }}
-              className="text-[11px] font-mono text-[#f2f2f4]/50 hover:text-[#4cc9f0] transition cursor-pointer underline-offset-2 hover:underline"
+              className="text-[11px] font-mono text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer underline-offset-2 hover:underline"
             >
               Clear selection
             </button>
@@ -2401,7 +2496,7 @@ function renderQuestionInput(
     case 'true_false': {
       return (
         <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 gap-3">
             {['True', 'False'].map((val) => {
               const isSelected = String(currentVal).toLowerCase() === val.toLowerCase();
               return (
@@ -2409,10 +2504,10 @@ function renderQuestionInput(
                   key={val}
                   type="button"
                   onClick={() => onChange(isSelected ? '' : val)}
-                  className={`py-3 sm:py-4 px-3 sm:px-6 min-h-[48px] border font-syne font-bold text-sm sm:text-base transition cursor-pointer flex items-center justify-center gap-2 rounded-xl ${
+                  className={`py-3.5 sm:py-4 px-4 sm:px-6 min-h-[48px] border font-bold text-sm sm:text-base transition cursor-pointer flex items-center justify-center gap-2 rounded-2xl ${
                     isSelected
-                      ? 'bg-[#4cc9f0] border-[#4cc9f0] text-[#111113]'
-                      : 'bg-[#111113] hover:border-[#f2f2f4]/30 border-[rgba(242,242,244,0.1)] text-[#f2f2f4]'
+                      ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-sm'
+                      : 'bg-[var(--input-bg)]/60 hover:border-[var(--accent)]/40 border-[var(--border)] text-[var(--ink)]'
                   }`}
                 >
                   {isSelected && <Check className="w-4 h-4 stroke-[3] shrink-0" />}
@@ -2426,7 +2521,7 @@ function renderQuestionInput(
               <button
                 type="button"
                 onClick={() => onChange('')}
-                className="text-[11px] font-mono text-[#f2f2f4]/50 hover:text-[#4cc9f0] transition cursor-pointer underline-offset-2 hover:underline"
+                className="text-[11px] font-mono text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer underline-offset-2 hover:underline"
               >
                 Clear selection
               </button>
@@ -2444,16 +2539,16 @@ function renderQuestionInput(
             {q.blankItems.map((bi: any, bIdx: number) => {
               const val = typeof currentVal === 'object' && currentVal !== null ? currentVal[bi.id || `blank_${bIdx}`] || '' : '';
               return (
-                <div key={bi.id || bIdx} className="space-y-1">
-                  <label className="font-mono text-[11px] text-[#f2f2f4]/70 block break-words">
-                    Blank #{bIdx + 1}: <span className="text-[#f2f2f4]/40">{bi.prefix ? `${bi.prefix} ... ${bi.suffix || ''}` : ''}</span>
+                <div key={bi.id || bIdx} className="space-y-1.5">
+                  <label className="font-mono text-[11px] text-[var(--ink)] block break-words px-1">
+                    Blank #{bIdx + 1}: <span className="text-[var(--ink-muted)]">{bi.prefix ? `${bi.prefix} ... ${bi.suffix || ''}` : ''}</span>
                   </label>
                   <input
                     type="text"
                     value={val}
                     onChange={(e) => onBlankChange(bi.id || `blank_${bIdx}`, e.target.value)}
                     placeholder="Enter missing word..."
-                    className="w-full p-3 bg-[#111113] border border-[rgba(242,242,244,0.1)] focus:border-[#4cc9f0] font-sans text-xs sm:text-sm text-[#f2f2f4] placeholder-[#f2f2f4]/30 outline-none transition rounded-xl"
+                    className="w-full px-4 py-2.5 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 outline-none transition rounded-full"
                   />
                 </div>
               );
@@ -2469,7 +2564,7 @@ function renderQuestionInput(
             value={currentVal || ''}
             onChange={(e) => onChange(e.target.value)}
             placeholder="Type your answer for the blank..."
-            className="w-full p-3.5 bg-[#111113] border border-[rgba(242,242,244,0.1)] focus:border-[#4cc9f0] font-sans text-xs sm:text-sm text-[#f2f2f4] placeholder-[#f2f2f4]/30 outline-none transition rounded-xl"
+            className="w-full px-4 py-3 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 outline-none transition rounded-full"
           />
         </div>
       );
@@ -2481,7 +2576,7 @@ function renderQuestionInput(
 
       return (
         <div className="space-y-3">
-          <p className="font-mono text-xs text-[#f2f2f4]/50">
+          <p className="font-mono text-xs text-[var(--ink-muted)]">
             Match each item on the left with the correct option on the right:
           </p>
           {matchPairs.map((pair, pIdx) => {
@@ -2489,20 +2584,20 @@ function renderQuestionInput(
             return (
               <div
                 key={pIdx}
-                className="p-3 sm:p-3.5 bg-[#111113] border border-[rgba(242,242,244,0.1)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 rounded-xl min-w-0"
+                className="p-3.5 bg-[var(--surface-higher)]/70 border border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 rounded-2xl min-w-0"
               >
-                <span className="font-sans font-medium text-xs sm:text-sm text-[#f2f2f4] flex-1 min-w-0 break-words">
+                <span className="font-medium text-xs sm:text-sm text-[var(--ink)] flex-1 min-w-0 break-words">
                   {pair.left}
                 </span>
 
                 <select
                   value={currentRight}
                   onChange={(e) => onMatchChange(pair.left, e.target.value)}
-                  className="px-3 py-2 bg-[#1c1c1f] border border-[rgba(242,242,244,0.2)] text-xs font-mono text-[#f2f2f4] focus:border-[#4cc9f0] outline-none transition w-full sm:w-auto sm:max-w-[55%] max-w-full min-w-0 truncate rounded-lg"
+                  className="px-4 py-2 bg-[var(--input-bg)] border border-[var(--border)] text-xs font-mono text-[var(--ink)] focus:border-[var(--accent)] outline-none transition w-full sm:w-auto sm:max-w-[55%] max-w-full min-w-0 truncate rounded-full"
                 >
-                  <option value="" className="bg-[#1c1c1f] text-[#f2f2f4]">-- Select Match --</option>
+                  <option value="" className="bg-[var(--surface)] text-[var(--ink)]">-- Select Match --</option>
                   {rightOptions.map((opt, oIdx) => (
-                    <option key={oIdx} value={opt} className="bg-[#1c1c1f] text-[#f2f2f4]">
+                    <option key={oIdx} value={opt} className="bg-[var(--surface)] text-[var(--ink)]">
                       {opt}
                     </option>
                   ))}
@@ -2527,9 +2622,9 @@ function renderQuestionInput(
             value={textVal}
             onChange={(e) => onChange(e.target.value)}
             placeholder="Type your explanation or response clearly..."
-            className="w-full p-4 bg-[#111113] border border-[rgba(242,242,244,0.1)] focus:border-[#4cc9f0] font-sans text-xs sm:text-sm text-[#f2f2f4] placeholder-[#f2f2f4]/30 outline-none transition resize-y leading-relaxed rounded-xl"
+            className="w-full p-4 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 outline-none transition resize-y leading-relaxed rounded-2xl"
           />
-          <div className="flex justify-between font-mono text-[10px] text-[#f2f2f4]/40 px-1">
+          <div className="flex justify-between font-mono text-[10px] text-[var(--ink-muted)] px-1">
             <span>Auto-saving response</span>
             <span>{wordCount} words • {textVal.length} chars</span>
           </div>

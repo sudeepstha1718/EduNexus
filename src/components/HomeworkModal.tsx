@@ -100,7 +100,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
         await onAddSubject({
           id: `custom-${Date.now()}`,
           name,
-          color: 'from-blue-600 to-indigo-600',
+          color: 'from-[var(--accent)] to-indigo-600',
         });
       } catch (e) {
         console.error('Error saving subject:', e);
@@ -146,12 +146,12 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
   const validSubjects = subjects.filter((s) => s.id !== 'all');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in font-sans">
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-3xl flex flex-col shadow-2xl overflow-hidden max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl w-full max-w-3xl flex flex-col shadow-2xl overflow-hidden max-h-[92vh]">
         {/* Modal Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--surface-higher)] shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--surface-higher)]/70 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center shadow-xs shrink-0">
               <CalendarCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -166,7 +166,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] rounded-xl transition cursor-pointer shrink-0"
+            className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -176,7 +176,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 sm:space-y-6 overflow-y-auto flex-1">
           {error && (
-            <div className="p-3 bg-rose-500/15 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+            <div className="p-3.5 bg-rose-500/15 border border-rose-500/30 rounded-2xl text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -184,8 +184,8 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
 
           {/* Section 1: Target Class & Subject */}
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1 border-b border-[var(--border)]">
-              <School className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1.5 border-b border-[var(--border)]">
+              <School className="w-4 h-4 text-[var(--accent)]" />
               <span>Class &amp; Subject</span>
             </div>
 
@@ -198,11 +198,11 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                 <select
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer shadow-xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition cursor-pointer"
                   required
                 >
                   {classes.map((c) => (
-                    <option key={c.id} value={c.id} className="bg-[#191c24] text-slate-100 py-1">
+                    <option key={c.id} value={c.id}>
                       {c.name} {c.section ? `(${c.section})` : ''}
                     </option>
                   ))}
@@ -219,7 +219,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsCreatingSubject(true)}
-                      className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+                      className="text-[11px] text-[var(--accent)] font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                       <span>New Subject</span>
@@ -241,19 +241,19 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                           handleCreateCustomSubject();
                         }
                       }}
-                      className="flex-1 min-w-0 bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-xs"
+                      className="flex-1 min-w-0 bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)]"
                     />
                     <button
                       type="button"
                       onClick={handleCreateCustomSubject}
-                      className="btn btn-primary text-xs px-3 py-2 shrink-0 shadow-xs"
+                      className="btn btn-primary text-xs px-4 py-2 rounded-full shrink-0 shadow-xs"
                     >
                       Add
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsCreatingSubject(false)}
-                      className="btn btn-secondary text-xs px-2.5 py-2 shrink-0 text-[var(--ink-muted)]"
+                      className="btn btn-secondary text-xs p-2 rounded-full shrink-0 text-[var(--ink-muted)]"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -262,23 +262,23 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                   <select
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer shadow-xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                    className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition cursor-pointer"
                     required
                   >
                     {validSubjects.length > 0 ? (
                       validSubjects.map((s) => (
-                        <option key={s.id} value={s.name} className="bg-[#191c24] text-slate-100 py-1">
+                        <option key={s.id} value={s.name}>
                           {s.name}
                         </option>
                       ))
                     ) : (
                       <>
-                        <option value="Mathematics" className="bg-[#191c24] text-slate-100 py-1">Mathematics</option>
-                        <option value="Science" className="bg-[#191c24] text-slate-100 py-1">Science</option>
-                        <option value="English" className="bg-[#191c24] text-slate-100 py-1">English</option>
-                        <option value="Nepali" className="bg-[#191c24] text-slate-100 py-1">Nepali</option>
-                        <option value="Social Studies" className="bg-[#191c24] text-slate-100 py-1">Social Studies</option>
-                        <option value="Computer" className="bg-[#191c24] text-slate-100 py-1">Computer</option>
+                        <option value="Mathematics">Mathematics</option>
+                        <option value="Science">Science</option>
+                        <option value="English">English</option>
+                        <option value="Nepali">Nepali</option>
+                        <option value="Social Studies">Social Studies</option>
+                        <option value="Computer">Computer</option>
                       </>
                     )}
                   </select>
@@ -289,8 +289,8 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
 
           {/* Section 2: Task & Instructions */}
           <div className="space-y-3.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1 border-b border-[var(--border)]">
-              <FileText className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1.5 border-b border-[var(--border)]">
+              <FileText className="w-4 h-4 text-[var(--accent)]" />
               <span>Homework Task &amp; Instructions</span>
             </div>
 
@@ -304,7 +304,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Chapter 4 Exercise 4.2 or Reading Comprehension"
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition placeholder:text-[var(--ink-muted)] shadow-xs"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition placeholder:text-[var(--ink-muted)]"
                 />
               </div>
 
@@ -318,7 +318,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Write specific instructions, question numbers (e.g. Q 1 to 5 from Page 45), or guidelines for students..."
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs resize-none leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition placeholder:text-[var(--ink-muted)] shadow-xs"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-2xl px-4 py-3 text-xs resize-none leading-relaxed focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition placeholder:text-[var(--ink-muted)]"
                 />
               </div>
             </div>
@@ -326,17 +326,17 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
 
           {/* Section 3: Schedule & Submission Dates */}
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1 border-b border-[var(--border)]">
-              <Clock className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1.5 border-b border-[var(--border)]">
+              <Clock className="w-4 h-4 text-[var(--accent)]" />
               <span>Timeline &amp; Dates (AD &amp; Nepali BS)</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
               {/* Assigned Date Box */}
-              <div className="p-3.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-2 shadow-xs">
+              <div className="p-4 rounded-2xl bg-[var(--surface-higher)]/60 border border-[var(--border)] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                    <Calendar className="w-3.5 h-3.5 text-[var(--accent)]" />
                     <span>Assigned Date</span>
                   </label>
                   <span className="text-[10px] text-[var(--ink-muted)]">English (AD)</span>
@@ -346,7 +346,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                   required
                   value={assignedDate}
                   onChange={(e) => setAssignedDate(e.target.value)}
-                  className="w-full bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-2xl px-3.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)]"
                 />
                 <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
                   <span className="text-[var(--ink-muted)] text-[10px]">Nepali (वि.सं.):</span>
@@ -357,7 +357,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
               </div>
 
               {/* Submission Date Box */}
-              <div className="p-3.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-2 shadow-xs">
+              <div className="p-4 rounded-2xl bg-[var(--surface-higher)]/60 border border-[var(--border)] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
                     <CalendarCheck className="w-3.5 h-3.5 text-emerald-500" />
@@ -370,7 +370,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                   required
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full bg-[var(--surface)] text-emerald-600 dark:text-emerald-400 border border-[var(--border)] rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                  className="w-full bg-[var(--input-bg)] text-emerald-600 dark:text-emerald-400 border border-[var(--input-border)] rounded-2xl px-3.5 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
                 />
                 <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
                   <span className="text-[var(--ink-muted)] text-[10px]">Nepali (वि.सं.):</span>
@@ -385,21 +385,21 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleQuickDueDate(1)}
-                    className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-[var(--surface)] hover:bg-emerald-500/15 text-[var(--ink)] hover:text-emerald-500 border border-[var(--border)] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[var(--surface)] hover:bg-emerald-500/15 text-[var(--ink)] hover:text-emerald-500 border border-[var(--border)] transition cursor-pointer"
                   >
                     Tomorrow
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickDueDate(2)}
-                    className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-[var(--surface)] hover:bg-emerald-500/15 text-[var(--ink)] hover:text-emerald-500 border border-[var(--border)] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[var(--surface)] hover:bg-emerald-500/15 text-[var(--ink)] hover:text-emerald-500 border border-[var(--border)] transition cursor-pointer"
                   >
                     +2 Days
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickDueDate(7)}
-                    className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-[var(--surface)] hover:bg-emerald-500/15 text-[var(--ink)] hover:text-emerald-500 border border-[var(--border)] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[var(--surface)] hover:bg-emerald-500/15 text-[var(--ink)] hover:text-emerald-500 border border-[var(--border)] transition cursor-pointer"
                   >
                     +1 Week
                   </button>
@@ -413,7 +413,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="btn btn-secondary text-xs px-4 py-2 cursor-pointer font-semibold justify-center"
+              className="btn btn-secondary text-xs px-5 py-2.5 rounded-full cursor-pointer font-semibold justify-center"
               disabled={isSubmitting}
             >
               Cancel
@@ -421,7 +421,7 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn btn-primary text-xs px-5 py-2 flex items-center justify-center gap-1.5 font-bold cursor-pointer shadow-xs"
+              className="btn btn-primary text-xs px-6 py-2.5 rounded-full flex items-center justify-center gap-1.5 font-bold cursor-pointer shadow-xs"
             >
               <Check className="w-4 h-4 shrink-0" />
               <span>{isSubmitting ? 'Saving...' : editingHomework ? 'Update Assignment' : 'Save & Assign Homework'}</span>

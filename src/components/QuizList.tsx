@@ -112,37 +112,32 @@ export const QuizList: React.FC<QuizListProps> = ({
   }, [classes]);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Top Controls Header */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 shadow-xs relative overflow-hidden">
-        <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-purple-500/12 border border-purple-500/25 text-purple-500 flex items-center justify-center shrink-0">
-            <FileQuestion className="w-5 h-5" />
+    <div className="space-y-5">
+      {/* Editorial Website Page Header */}
+      <div className="pb-4 border-b border-[var(--border)] flex flex-col @xl:flex-row @xl:items-end justify-between gap-3">
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--ink-muted)]">
+            <span className="font-semibold text-[var(--accent)]">
+              Online Assessments
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums">{filteredQuizzes.length} test{filteredQuizzes.length === 1 ? '' : 's'} available</span>
           </div>
-          <div className="space-y-0.5 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--ink-muted)]">
-              <span className="font-semibold text-[var(--accent)]">
-                Online Assessments
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{filteredQuizzes.length} test{filteredQuizzes.length === 1 ? '' : 's'} available</span>
-            </div>
-            <h1 className="font-bold text-lg sm:text-xl lg:text-2xl tracking-tight text-[var(--ink)] break-words">
-              Interactive Tests & Automated Grading
-            </h1>
-            <p className="text-xs text-[var(--ink-muted)] leading-relaxed break-words">
-              Practice questions, MCQ tests, and subjective problems with instant AI evaluation.
-            </p>
-          </div>
+          <h1 className="font-display font-bold text-lg sm:text-xl tracking-tight text-[var(--ink)] break-words">
+            Interactive Tests &amp; Automated Grading
+          </h1>
+          <p className="text-xs text-[var(--ink-muted)] leading-relaxed break-words">
+            Practice questions, MCQ tests, and subjective problems with instant evaluation.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full @xl:w-auto shrink-0">
           {isAdmin && (
             <>
               <button
                 type="button"
                 onClick={() => onViewSubmissions()}
-                className="btn py-2 px-3 text-xs flex-1 sm:flex-initial lg:flex-none justify-center whitespace-nowrap active:scale-95 cursor-pointer"
+                className="btn py-2.5 px-4 rounded-full text-xs flex-1 @xl:flex-initial justify-center whitespace-nowrap cursor-pointer bg-[var(--input-bg)] border-[var(--input-border)]"
               >
                 <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                 <span>All Submissions</span>
@@ -151,7 +146,7 @@ export const QuizList: React.FC<QuizListProps> = ({
               <button
                 type="button"
                 onClick={onCreateQuiz}
-                className="btn btn-primary py-2 px-3 text-xs flex-1 sm:flex-initial lg:flex-none justify-center whitespace-nowrap shadow-2xs active:scale-95 cursor-pointer"
+                className="btn btn-primary py-2.5 px-5 rounded-full text-xs flex-1 @xl:flex-initial justify-center whitespace-nowrap shadow-2xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>Create Test</span>
@@ -163,7 +158,7 @@ export const QuizList: React.FC<QuizListProps> = ({
             <button
               type="button"
               onClick={() => onViewSubmissions()}
-              className="btn py-2 px-3.5 text-xs w-full xs:w-auto justify-center whitespace-nowrap active:scale-95 cursor-pointer"
+              className="btn py-2.5 px-4 rounded-full text-xs w-full @sm:w-auto justify-center whitespace-nowrap cursor-pointer bg-[var(--input-bg)] border-[var(--input-border)]"
             >
               <Award className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
               <span>My Past Results</span>
@@ -174,29 +169,29 @@ export const QuizList: React.FC<QuizListProps> = ({
 
       {/* Student Authentication Gate Banner (When visiting Test section without login) */}
       {!isAdmin && !currentStudent && (
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 lg:gap-5 shadow-xs">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 flex flex-col @2xl:flex-row items-start @2xl:items-center justify-between gap-3.5 @2xl:gap-5 shadow-2xs">
           <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center shrink-0 font-bold border border-[var(--accent)]/20">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0 font-bold border border-[var(--accent)]/20">
               <UserPlus className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-bold text-sm sm:text-base text-[var(--ink)] break-words">Student Login Required for Tests</h3>
+                <h3 className="font-display font-bold text-sm text-[var(--ink)] break-words">Student Login Required for Tests</h3>
                 <span className="text-[11px] font-semibold text-amber-500 whitespace-nowrap">
                   · Authentication Required
                 </span>
               </div>
               <p className="text-xs text-[var(--ink-muted)] max-w-xl leading-relaxed break-words">
-                Notes & study materials are freely accessible. To take timed assessments, prevent duplicate retakes, and store AI-evaluated marks, please create your student ID or log in.
+                Notes &amp; study materials are freely accessible. To take timed assessments, prevent duplicate retakes, and store evaluated marks, please create your student ID or log in.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2 w-full lg:w-auto shrink-0">
+          <div className="grid grid-cols-1 @sm:grid-cols-2 @2xl:flex items-stretch @2xl:items-center gap-2 w-full @2xl:w-auto shrink-0">
             <button
               type="button"
               onClick={() => onOpenStudentAuth?.('register')}
-              className="btn btn-primary flex-1 lg:flex-none py-2 px-3.5 text-xs font-semibold justify-center whitespace-nowrap shadow-xs cursor-pointer active:scale-95"
+              className="btn btn-primary py-2.5 px-5 rounded-full text-xs font-semibold justify-center whitespace-nowrap shadow-xs cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               <span>Create Student ID</span>
@@ -205,7 +200,7 @@ export const QuizList: React.FC<QuizListProps> = ({
             <button
               type="button"
               onClick={() => onOpenStudentAuth?.('login')}
-              className="btn flex-1 lg:flex-none py-2 px-3.5 text-xs font-semibold justify-center whitespace-nowrap bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] cursor-pointer active:scale-95"
+              className="btn py-2.5 px-5 rounded-full text-xs font-semibold justify-center whitespace-nowrap bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] border-[var(--input-border)] cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" />
               <span>Sign In</span>
@@ -216,18 +211,18 @@ export const QuizList: React.FC<QuizListProps> = ({
 
       {/* Logged in student badge banner */}
       {!isAdmin && currentStudent && (
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs text-[var(--ink)] shadow-xs">
-          <div className="flex items-start lg:items-center gap-2.5 min-w-0 flex-1">
-            <UserCheck className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5 lg:mt-0" />
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-4 sm:px-5 sm:py-3.5 flex flex-col @2xl:flex-row items-start @2xl:items-center justify-between gap-3 text-xs text-[var(--ink)] shadow-2xs">
+          <div className="flex items-start @2xl:items-center gap-2.5 min-w-0 flex-1">
+            <UserCheck className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5 @2xl:mt-0" />
             <span className="leading-relaxed text-[var(--ink-muted)] break-words min-w-0">
-              Logged in as <strong className="text-[var(--ink)] font-semibold">{currentStudent.name}</strong> (Student ID: <span className="font-mono text-[var(--accent)] font-semibold break-all">{currentStudent.studentId}</span>). Test timers and AI-evaluated marks are saved.
+              Logged in as <strong className="text-[var(--ink)] font-semibold">{currentStudent.name}</strong> (Student ID: <span className="font-mono text-[var(--accent)] font-semibold break-all">{currentStudent.studentId}</span>). Test timers and evaluated marks are saved.
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => onViewSubmissions()}
-            className="btn py-2 px-3 text-xs w-full lg:w-auto justify-center shrink-0 whitespace-nowrap active:scale-95 cursor-pointer"
+            className="btn py-2 px-4 rounded-full text-xs w-full @2xl:w-auto justify-center shrink-0 whitespace-nowrap cursor-pointer bg-[var(--input-bg)] border-[var(--input-border)]"
           >
             <Award className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span>View My Submitted Papers</span>
@@ -236,26 +231,26 @@ export const QuizList: React.FC<QuizListProps> = ({
       )}
 
       {/* Search & View Mode Toolbar */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-3.5 sm:p-4 flex flex-col @xl:flex-row items-stretch @xl:items-center justify-between gap-2.5 sm:gap-3 shadow-2xs">
         {/* Search */}
         <div className="relative flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search assessments by topic, chapter, or question keywords..."
-            className="input pl-8 py-1.5 text-xs w-full"
+            className="w-full pl-11 pr-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs text-[var(--ink)] outline-hidden transition placeholder-[var(--ink-muted)]"
           />
         </div>
 
         {/* Right Section: View Mode Toggle & Counter */}
-        <div className="flex items-center gap-2 justify-between sm:justify-end shrink-0">
-          <div className="flex items-center p-0.5 bg-[var(--surface-higher)] border border-[var(--border)] rounded-lg shrink-0">
+        <div className="flex items-center gap-2 justify-between @xl:justify-end shrink-0">
+          <div className="flex items-center p-1 bg-[var(--input-bg)] border border-[var(--input-border)] rounded-full shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-md transition cursor-pointer ${
+              className={`p-1.5 rounded-full transition cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-[var(--accent)] text-white shadow-2xs'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -268,7 +263,7 @@ export const QuizList: React.FC<QuizListProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition cursor-pointer ${
+              className={`p-1.5 rounded-full transition cursor-pointer ${
                 viewMode === 'grid'
                   ? 'bg-[var(--accent)] text-white shadow-2xs'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -280,7 +275,7 @@ export const QuizList: React.FC<QuizListProps> = ({
             </button>
           </div>
 
-          <span className="text-[11px] sm:text-xs text-[var(--ink-muted)] px-2.5 py-1.5 rounded-lg bg-[var(--surface-higher)] border border-[var(--border)] shrink-0 font-medium font-mono">
+          <span className="text-[11px] sm:text-xs text-[var(--ink-muted)] px-3.5 py-1.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] shrink-0 font-medium font-mono">
             {filteredQuizzes.length} {filteredQuizzes.length === 1 ? 'test' : 'tests'}
           </span>
         </div>
@@ -298,10 +293,10 @@ export const QuizList: React.FC<QuizListProps> = ({
               return (
                 <div
                   key={quiz.id}
-                  className="group bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/50 p-3.5 sm:p-4 rounded-xl transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs hover:shadow-md overflow-hidden"
+                  className="group bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/40 p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3 @3xl:gap-4 shadow-2xs hover:shadow-md overflow-hidden"
                 >
                   <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border bg-blue-500/10 border-blue-500/20 text-blue-500">
+                    <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border bg-[var(--accent-soft)] border-[var(--accent)]/20 text-[var(--accent)]">
                       <FileQuestion className="w-4 h-4" />
                     </div>
 
@@ -348,48 +343,48 @@ export const QuizList: React.FC<QuizListProps> = ({
                   </div>
 
                   {/* Right Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-[var(--border)] w-full lg:w-auto justify-between sm:justify-end">
+                  <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-2 shrink-0 pt-3 @3xl:pt-0 border-t @3xl:border-t-0 border-[var(--border)] w-full @3xl:w-auto">
                     <button
                       type="button"
                       onClick={() => onTakeQuiz(quiz)}
-                      className={`h-8.5 px-3 sm:px-3.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer active:scale-95 whitespace-nowrap ${
-                        isAdmin ? 'flex-1 xs:flex-none' : 'w-full xs:w-auto'
-                      }`}
+                      className="h-9 px-5 rounded-full text-xs font-bold bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer whitespace-nowrap w-full @lg:w-auto"
                     >
                       <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                       <span>Take Test</span>
                     </button>
 
                     {isAdmin && (
-                      <div className="flex flex-wrap items-center gap-1.5 justify-end">
-                        <a
-                          href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          id={`print-quiz-btn-${quiz.id}`}
-                          className="h-8.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs whitespace-nowrap"
-                          title="Print Question Paper (Questions Only)"
-                        >
-                          <Printer className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                          <span className="hidden xs:inline">Print</span>
-                        </a>
+                      <div className="flex items-center justify-between @lg:justify-end gap-1.5 w-full @lg:w-auto">
+                        <div className="flex items-center gap-1.5 flex-1 @lg:flex-none min-w-0">
+                          <a
+                            href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            id={`print-quiz-btn-${quiz.id}`}
+                            className="flex-1 @lg:flex-none h-9 px-3.5 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                            title="Print Question Paper (Questions Only)"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                            <span>Print</span>
+                          </a>
 
-                        <button
-                          type="button"
-                          onClick={() => onViewSubmissions(quiz)}
-                          id={`view-submissions-btn-${quiz.id}`}
-                          className="h-8.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs whitespace-nowrap"
-                          title="View Student Submissions"
-                        >
-                          <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                          <span>Submissions</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => onViewSubmissions(quiz)}
+                            id={`view-submissions-btn-${quiz.id}`}
+                            className="flex-1 @lg:flex-none h-9 px-3.5 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                            title="View Student Submissions"
+                          >
+                            <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                            <span>Submissions</span>
+                          </button>
+                        </div>
 
-                        <div className="flex items-center gap-1 pl-1 sm:pl-1.5 border-l border-[var(--border)]">
+                        <div className="flex items-center gap-1.5 pl-1.5 border-l border-[var(--border)] shrink-0">
                           <button
                             type="button"
                             onClick={() => onEditQuiz(quiz)}
-                            className="h-8.5 w-8.5 rounded-lg border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] flex items-center justify-center transition cursor-pointer shrink-0"
+                            className="h-9 w-9 rounded-full border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] flex items-center justify-center transition cursor-pointer shrink-0"
                             title="Edit Assessment"
                             aria-label="Edit Assessment"
                           >
@@ -398,7 +393,7 @@ export const QuizList: React.FC<QuizListProps> = ({
                           <button
                             type="button"
                             onClick={() => setQuizToDelete(quiz)}
-                            className="h-8.5 w-8.5 rounded-lg border border-rose-500/20 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer shrink-0"
+                            className="h-9 w-9 rounded-full border border-rose-500/20 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer shrink-0"
                             title="Delete Assessment"
                             aria-label="Delete Assessment"
                           >
@@ -413,8 +408,8 @@ export const QuizList: React.FC<QuizListProps> = ({
             })}
           </div>
         ) : (
-          /* Grid Mode: Responsive columns accounting for md: 256px sidebar */
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-5">
+          /* Grid Mode: Full-width container-responsive columns */
+          <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-3.5 sm:gap-5">
           {filteredQuizzes.map((quiz) => {
             const questionCount = quiz.questions?.length || 0;
             const targetClassLabel = classNameMap[quiz.classId] || 'Class Assessment';
@@ -422,7 +417,7 @@ export const QuizList: React.FC<QuizListProps> = ({
             return (
               <div
                 key={quiz.id}
-                className="bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/50 rounded-xl p-3.5 sm:p-4 transition-all duration-200 flex flex-col justify-between space-y-3 group relative shadow-2xs hover:shadow-md overflow-hidden"
+                className="bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/40 rounded-3xl p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between space-y-3 group relative shadow-2xs hover:shadow-md overflow-hidden"
               >
                 {/* Status & Subject Kicker + Admin Quick Actions */}
                 <div className="space-y-1.5">
@@ -453,7 +448,7 @@ export const QuizList: React.FC<QuizListProps> = ({
                         <button
                           type="button"
                           onClick={() => onEditQuiz(quiz)}
-                          className="p-1 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
+                          className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
                           title="Edit Assessment & Questions"
                           aria-label="Edit Assessment"
                         >
@@ -462,7 +457,7 @@ export const QuizList: React.FC<QuizListProps> = ({
                         <button
                           type="button"
                           onClick={() => setQuizToDelete(quiz)}
-                          className="p-1 rounded-md text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
+                          className="p-1.5 rounded-full text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
                           title="Delete Assessment"
                           aria-label="Delete Assessment"
                         >
@@ -509,29 +504,24 @@ export const QuizList: React.FC<QuizListProps> = ({
                     <button
                       type="button"
                       onClick={() => onTakeQuiz(quiz)}
-                      className="w-full py-2 px-3 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-500 text-white flex flex-wrap items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                      className="w-full h-9 px-4 rounded-full font-bold text-xs bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                      <span>{isAdmin ? 'Take Test (Admin Mode)' : 'Take Test'}</span>
-                      {isAdmin && (
-                        <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono font-normal">
-                          No ID • Unlimited
-                        </span>
-                      )}
+                      <span>{isAdmin ? 'Take Test (Admin)' : 'Take Test'}</span>
                     </button>
 
                     {/* Teacher Secondary Actions: Paper & Submissions */}
                     {isAdmin && (
-                      <div className="grid grid-cols-1 xs:grid-cols-2 gap-2 w-full pt-0.5">
+                      <div className="grid grid-cols-2 gap-2 w-full pt-0.5">
                         <a
                           href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
                           target="_blank"
                           rel="noopener noreferrer"
                           id={`print-quiz-btn-${quiz.id}`}
-                          className="w-full py-2 px-2 rounded-xl text-xs font-semibold bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                          className="w-full py-2 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer"
                           title="Print Question Paper (Questions Only)"
                         >
-                          <Printer className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                          <Printer className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                           <span className="font-semibold text-xs whitespace-nowrap">Print Paper</span>
                         </a>
 
@@ -539,10 +529,10 @@ export const QuizList: React.FC<QuizListProps> = ({
                           type="button"
                           onClick={() => onViewSubmissions(quiz)}
                           id={`view-submissions-btn-${quiz.id}`}
-                          className="w-full py-2 px-2 rounded-xl text-xs font-semibold bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                          className="w-full py-2 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer"
                           title="Inspect Student Submissions & Evaluated Sheets"
                         >
-                          <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                          <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                           <span className="font-semibold text-xs whitespace-nowrap">Submissions</span>
                         </button>
                       </div>
@@ -556,12 +546,12 @@ export const QuizList: React.FC<QuizListProps> = ({
         )
       ) : (
         /* Empty State */
-        <div className="bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-2xl p-6 sm:p-12 text-center max-w-md mx-auto my-4 sm:my-8 space-y-4 shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-[var(--surface-higher)] text-[var(--accent)] border border-[var(--border)] flex items-center justify-center mx-auto">
+        <div className="bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-3xl p-6 sm:p-12 text-center max-w-md mx-auto my-4 sm:my-8 space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center mx-auto">
             <FileQuestion className="w-6 h-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-geist font-bold text-base text-[var(--ink)]">No assessments found</h3>
+            <h3 className="font-display font-bold text-base text-[var(--ink)]">No assessments found</h3>
             <p className="text-xs text-[var(--ink-muted)] font-sans">
               {search
                 ? 'No quizzes match your search term. Try a different search.'
@@ -573,7 +563,7 @@ export const QuizList: React.FC<QuizListProps> = ({
             <button
               type="button"
               onClick={onCreateQuiz}
-              className="btn btn-primary inline-flex items-center gap-1.5 py-2 text-xs"
+              className="btn btn-primary inline-flex items-center gap-1.5 py-2.5 px-5 rounded-full text-xs"
             >
               <Plus className="w-3.5 h-3.5" /> Create First Test
             </button>
@@ -583,19 +573,19 @@ export const QuizList: React.FC<QuizListProps> = ({
 
       {/* CONFIRM DELETE QUIZ MODAL */}
       {quizToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4 sm:space-y-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4 sm:space-y-5 shadow-2xl">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-geist font-bold text-base text-[var(--ink)]">Delete Assessment?</h3>
+                <h3 className="font-display font-bold text-base text-[var(--ink)]">Delete Assessment?</h3>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-500">Permanent action</p>
               </div>
             </div>
 
-            <p className="text-xs text-[var(--ink-muted)] leading-relaxed bg-[var(--surface-higher)] p-3.5 rounded-xl border border-[var(--border)] font-sans break-words">
+            <p className="text-xs text-[var(--ink-muted)] leading-relaxed bg-[var(--input-bg)] p-4 rounded-2xl font-sans break-words">
               Are you sure you want to delete <strong className="text-[var(--ink)]">"{quizToDelete.title}"</strong> ({quizToDelete.questions.length} questions, {quizToDelete.totalPoints} marks)? All student attempts for this test will also be deleted.
             </p>
 
@@ -603,7 +593,7 @@ export const QuizList: React.FC<QuizListProps> = ({
               <button
                 type="button"
                 onClick={() => setQuizToDelete(null)}
-                className="btn py-2 text-xs justify-center"
+                className="btn py-2 px-5 rounded-full text-xs justify-center"
               >
                 Cancel
               </button>
@@ -614,7 +604,7 @@ export const QuizList: React.FC<QuizListProps> = ({
                   setQuizToDelete(null);
                   onDeleteQuiz(id);
                 }}
-                className="btn bg-rose-600 text-white hover:bg-rose-500 py-2 text-xs font-semibold justify-center"
+                className="btn bg-rose-600 text-white hover:bg-rose-500 py-2 px-5 rounded-full text-xs font-semibold justify-center"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Yes, Delete Assessment</span>

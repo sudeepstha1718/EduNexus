@@ -143,13 +143,13 @@ export const FileCard: React.FC<FileCardProps> = ({
         id={`file-card-${file.id}`}
         className={`group bg-[var(--surface)] border ${
           file.isPinned
-            ? 'border-amber-500/50 bg-amber-500/[0.02]'
-            : 'border-[var(--border)] hover:border-[var(--accent)]/50'
-        } p-3.5 sm:p-4 rounded-xl transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 shadow-xs hover:shadow-md overflow-hidden`}
+            ? 'border-amber-500/45 bg-amber-500/[0.02]'
+            : 'border-[var(--border)] hover:border-[var(--accent)]/40'
+        } p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3 @2xl:gap-4 shadow-2xs hover:shadow-md overflow-hidden`}
       >
         <div className="flex items-start gap-2.5 sm:gap-3.5 flex-1 min-w-0">
           <div
-            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 border ${badgeInfo.bg}`}
+            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 border ${badgeInfo.bg}`}
           >
             {badgeInfo.icon}
           </div>
@@ -183,7 +183,7 @@ export const FileCard: React.FC<FileCardProps> = ({
               )}
             </div>
 
-            <h3 className="font-bold text-[var(--ink)] text-sm sm:text-base leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
+            <h3 className="font-bold text-[var(--ink)] text-sm leading-snug line-clamp-2 break-words group-hover:text-[var(--accent)] transition-colors">
               {file.title}
             </h3>
 
@@ -216,18 +216,18 @@ export const FileCard: React.FC<FileCardProps> = ({
         </div>
 
         {/* Action buttons */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-[var(--border)] w-full lg:w-auto justify-between xs:justify-end">
-          <div className="flex items-center gap-1.5 flex-1 xs:flex-none min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 pt-3 @2xl:pt-0 border-t @2xl:border-t-0 border-[var(--border)] w-full @2xl:w-auto">
+          <div className="flex items-center gap-2 flex-1 @2xl:flex-none min-w-0">
             <button
               type="button"
               onClick={handleOpenClick}
               id={`open-btn-${file.id}`}
-              className="flex-1 xs:flex-none flex items-center justify-center gap-1.5 py-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-semibold bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--ink)] transition cursor-pointer active:scale-95 min-w-0"
+              className="flex-1 @2xl:flex-none h-9 flex items-center justify-center gap-1.5 px-4 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] transition cursor-pointer min-w-0 whitespace-nowrap"
             >
               {file.isLocked && !isAdmin && !isUnlocked ? (
                 <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               ) : (
-                <Eye className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+                <Eye className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
               )}
               <span className="truncate">View</span>
             </button>
@@ -236,7 +236,7 @@ export const FileCard: React.FC<FileCardProps> = ({
               type="button"
               onClick={handleDownloadClick}
               id={`download-btn-${file.id}`}
-              className="flex-1 xs:flex-none flex items-center justify-center gap-1.5 py-1.5 px-3 sm:px-3.5 rounded-lg text-xs font-semibold bg-[var(--accent)] hover:opacity-90 text-white transition cursor-pointer shadow-xs active:scale-95 min-w-0"
+              className="flex-1 @2xl:flex-none h-9 flex items-center justify-center gap-1.5 px-4 sm:px-5 rounded-full text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white transition cursor-pointer shadow-xs min-w-0 whitespace-nowrap"
             >
               {file.isLocked && !isAdmin && !isUnlocked ? (
                 <Lock className="w-3.5 h-3.5 shrink-0" />
@@ -249,12 +249,12 @@ export const FileCard: React.FC<FileCardProps> = ({
 
           {/* Admin quick tools */}
           {isAdmin && (
-            <div className="flex items-center gap-1 pl-0 xs:pl-1.5 lg:pl-2 border-l-0 xs:border-l border-[var(--border)] shrink-0">
+            <div className="flex items-center gap-1.5 pl-1.5 @2xl:pl-2 border-l border-[var(--border)] shrink-0">
               {onPinToggle && (
                 <button
                   type="button"
                   onClick={() => onPinToggle(file)}
-                  className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                  className={`w-9 h-9 flex items-center justify-center rounded-full border transition cursor-pointer ${
                     file.isPinned
                       ? 'text-amber-500 bg-amber-500/10 border-amber-500/30'
                       : 'text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--border)] hover:bg-[var(--surface-higher)]'
@@ -269,7 +269,7 @@ export const FileCard: React.FC<FileCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onEdit(file)}
-                  className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center rounded-full border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
                   title="Edit file details"
                   aria-label="Edit material details"
                 >
@@ -280,7 +280,7 @@ export const FileCard: React.FC<FileCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onDelete(file)}
-                  className="p-1.5 rounded-lg border border-rose-500/20 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center rounded-full border border-rose-500/20 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
                   title="Delete file"
                   aria-label="Delete material"
                 >
@@ -300,15 +300,15 @@ export const FileCard: React.FC<FileCardProps> = ({
       id={`file-card-${file.id}`}
       className={`group bg-[var(--surface)] border ${
         file.isPinned
-          ? 'border-amber-500/50 bg-amber-500/[0.02]'
-          : 'border-[var(--border)] hover:border-[var(--accent)]/50'
-      } p-3.5 sm:p-4 rounded-xl transition-all duration-200 flex flex-col justify-between relative shadow-2xs hover:shadow-md overflow-hidden`}
+          ? 'border-amber-500/45 bg-amber-500/[0.02]'
+          : 'border-[var(--border)] hover:border-[var(--accent)]/40'
+      } p-4 sm:p-5 rounded-3xl transition-all duration-200 flex flex-col justify-between relative shadow-2xs hover:shadow-md overflow-hidden`}
     >
       <div>
         {/* Top metadata & Icon */}
         <div className="flex items-start justify-between gap-2.5 mb-2.5">
           <div
-            className={`w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 ${badgeInfo.bg}`}
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center border shrink-0 ${badgeInfo.bg}`}
           >
             {badgeInfo.icon}
           </div>
@@ -338,7 +338,7 @@ export const FileCard: React.FC<FileCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onPinToggle(file)}
-                    className={`w-7 h-7 sm:w-6.5 sm:h-6.5 rounded-md border flex items-center justify-center transition cursor-pointer shrink-0 ${
+                    className={`w-7 h-7 rounded-full border flex items-center justify-center transition cursor-pointer shrink-0 ${
                       file.isPinned
                         ? 'text-amber-500 bg-amber-500/10 border-amber-500/30'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--border)] hover:bg-[var(--surface-higher)]'
@@ -353,7 +353,7 @@ export const FileCard: React.FC<FileCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onEdit(file)}
-                    className="w-7 h-7 sm:w-6.5 sm:h-6.5 rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] flex items-center justify-center transition cursor-pointer shrink-0"
+                    className="w-7 h-7 rounded-full border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] flex items-center justify-center transition cursor-pointer shrink-0"
                     title="Edit details"
                     aria-label="Edit material details"
                   >
@@ -364,7 +364,7 @@ export const FileCard: React.FC<FileCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onDelete(file)}
-                    className="w-7 h-7 sm:w-6.5 sm:h-6.5 rounded-md border border-rose-500/20 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer shrink-0"
+                    className="w-7 h-7 rounded-full border border-rose-500/20 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer shrink-0"
                     title="Delete file"
                     aria-label="Delete material"
                   >
@@ -398,17 +398,17 @@ export const FileCard: React.FC<FileCardProps> = ({
         </div>
 
         {/* Action Buttons: Clean Side-by-Side View and Download */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleOpenClick}
             id={`open-btn-${file.id}`}
-            className="flex-1 min-w-0 h-8 flex items-center justify-center gap-1 sm:gap-1.5 py-1 px-2 rounded-lg text-xs font-semibold bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--ink)] transition cursor-pointer active:scale-95"
+            className="flex-1 min-w-0 h-9 flex items-center justify-center gap-1 sm:gap-1.5 py-1 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] transition cursor-pointer whitespace-nowrap"
           >
             {file.isLocked && !isAdmin && !isUnlocked ? (
               <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             ) : (
-              <Eye className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+              <Eye className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             )}
             <span className="truncate">View</span>
           </button>
@@ -417,7 +417,7 @@ export const FileCard: React.FC<FileCardProps> = ({
             type="button"
             onClick={handleDownloadClick}
             id={`download-btn-${file.id}`}
-            className="flex-1 min-w-0 h-8 flex items-center justify-center gap-1 sm:gap-1.5 py-1 px-2 rounded-lg text-xs font-semibold bg-[var(--accent)] hover:opacity-90 text-white transition cursor-pointer shadow-2xs active:scale-95"
+            className="flex-1 min-w-0 h-9 flex items-center justify-center gap-1 sm:gap-1.5 py-1 px-3 rounded-full text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white transition cursor-pointer shadow-2xs whitespace-nowrap"
           >
             {file.isLocked && !isAdmin && !isUnlocked ? (
               <Lock className="w-3.5 h-3.5 shrink-0" />

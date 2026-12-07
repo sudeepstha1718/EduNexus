@@ -1778,21 +1778,21 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150 print:p-0 print:static print:bg-white print:overflow-visible print:z-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/55 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150 print:p-0 print:static print:bg-white print:overflow-visible print:z-auto">
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-[var(--surface-higher)] text-blue-600 dark:text-blue-400 border border-blue-500/40 px-4 py-2 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200 print:hidden">
-          <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-[var(--surface)] text-[var(--accent)] border border-[var(--accent)]/30 px-4 py-2 rounded-full shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200 print:hidden">
+          <CheckCircle2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
 
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-6xl overflow-hidden flex flex-col max-h-[96vh] text-[var(--ink)] transition-all print:border-0 print:shadow-none print:max-h-none print:w-full print:bg-white print:text-black">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl shadow-2xl w-full max-w-6xl overflow-hidden flex flex-col max-h-[96vh] text-[var(--ink)] transition-all print:border-0 print:shadow-none print:max-h-none print:w-full print:bg-white print:text-black">
         {/* Clean, Streamlined Header: ONLY School Name + Print Button */}
-        <div className="relative bg-[var(--surface-higher)] text-[var(--ink)] px-3.5 sm:px-6 py-3 sm:py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between shrink-0 border-b border-[var(--border)] gap-2.5 sm:gap-3 print:hidden">
+        <div className="relative bg-[var(--surface-higher)]/70 text-[var(--ink)] px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between shrink-0 border-b border-[var(--border)] gap-2.5 sm:gap-3 print:hidden">
           {/* Title Info */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-11 md:pr-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3 min-w-0 pr-11 md:pr-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center shrink-0">
               <Printer className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -1811,7 +1811,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             <button
               type="button"
               onClick={handleTriggerPrint}
-              className="btn btn-primary flex-1 xs:flex-none justify-center flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer shadow-xs active:scale-95 shrink-0"
+              className="btn btn-primary flex-1 xs:flex-none justify-center flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-bold rounded-full transition cursor-pointer shadow-xs active:scale-95 shrink-0"
             >
               <Printer className="w-4 h-4 shrink-0" />
               <span>Print Paper</span>
@@ -1821,7 +1821,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="absolute top-3 right-3.5 md:static p-2 border border-[var(--border)] rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer shadow-xs shrink-0"
+              className="absolute top-3.5 right-4 md:static p-2 border border-[var(--border)] rounded-full bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer shadow-2xs shrink-0"
               title="Close modal (Esc)"
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -1830,10 +1830,10 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
         </div>
 
         {/* Document Header Particulars Strip (Editable School Name, Teacher Name, Date, Instructions) */}
-        <div className="bg-[var(--surface-higher)] border-b border-[var(--border)] px-3 sm:px-6 py-2 shrink-0 grid grid-cols-1 xs:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 text-xs print:hidden">
+        <div className="bg-[var(--surface-higher)]/50 border-b border-[var(--border)] px-3.5 sm:px-6 py-2.5 shrink-0 grid grid-cols-1 xs:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 text-xs print:hidden">
           {/* School Name */}
-          <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 lg:flex-1 min-w-0">
-            <School className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+          <div className="flex items-center gap-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-full px-3.5 py-1.5 lg:flex-1 min-w-0 transition">
+            <School className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <input
               type="text"
               value={schoolName}
@@ -1845,7 +1845,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
           </div>
 
           {/* Teacher Name */}
-          <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 lg:flex-1 min-w-0">
+          <div className="flex items-center gap-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-full px-3.5 py-1.5 lg:flex-1 min-w-0 transition">
             <User className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             <input
               type="text"
@@ -1858,7 +1858,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
           </div>
 
           {/* Exam Date */}
-          <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 min-w-0 lg:w-36">
+          <div className="flex items-center gap-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-full px-3.5 py-1.5 min-w-0 lg:w-40 transition">
             <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             <input
               type="text"
@@ -1871,8 +1871,8 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
           </div>
 
           {/* Instructions */}
-          <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 xs:col-span-2 lg:col-span-1 lg:flex-1 min-w-0">
-            <FileText className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+          <div className="flex items-center gap-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-full px-3.5 py-1.5 xs:col-span-2 lg:col-span-1 lg:flex-1 min-w-0 transition">
+            <FileText className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <input
               type="text"
               value={instructions}
@@ -1885,7 +1885,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
         </div>
 
         {/* Paper Preview Canvas */}
-        <div className="flex-1 overflow-y-auto p-2.5 sm:p-8 bg-[#09090b] flex justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:h-auto print:max-h-none">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-8 bg-slate-100/90 dark:bg-[#09090b] flex justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:h-auto print:max-h-none">
           <div
             id="printable-assessment-document"
             className={`w-full max-w-[840px] transition-all print:max-w-none print:w-full print:p-0 print:m-0 print:shadow-none ${
@@ -1924,7 +1924,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
         </div>
 
         {/* Bottom Action Footer */}
-        <div className="bg-[var(--surface-higher)] border-t border-[var(--border)] px-3 sm:px-5 py-2.5 sm:py-3 shrink-0 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[var(--ink-muted)] font-mono print:hidden">
+        <div className="bg-[var(--surface-higher)]/70 border-t border-[var(--border)] px-4 sm:px-6 py-3 shrink-0 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[var(--ink-muted)] font-mono print:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <Info className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span className="font-sans text-[11px] sm:text-xs">
@@ -1939,10 +1939,10 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             <button
               type="button"
               onClick={() => handleDownloadDoc('question_paper')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
                 printMode === 'question_paper'
-                  ? 'bg-[var(--accent)]/15 border-[var(--accent)]/30 text-[var(--accent)]'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)]/30 text-[var(--accent)]'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)]'
               }`}
               title="Download standalone Question Paper with tick boxes (.html)"
             >
@@ -1954,10 +1954,10 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             <button
               type="button"
               onClick={() => handleDownloadDoc('answer_sheet')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
                 printMode === 'answer_sheet'
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)]'
               }`}
               title="Download standalone Student Answer Sheet (.html)"
             >
@@ -1969,7 +1969,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleDownloadDoc('teacher_key')}
-                className="px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/15 text-amber-500 text-xs font-semibold hover:bg-amber-500/25 transition cursor-pointer flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-semibold hover:bg-amber-500/25 transition cursor-pointer flex items-center gap-1.5"
                 title="Download Teacher Key (.html)"
               >
                 <Key className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -1980,7 +1980,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             <button
               type="button"
               onClick={handleTriggerPrint}
-              className="btn btn-primary px-3.5 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer flex items-center gap-1.5"
+              className="btn btn-primary px-4 py-1.5 text-xs font-bold rounded-full transition cursor-pointer flex items-center gap-1.5"
               title="Print directly or save as PDF"
             >
               <Printer className="w-3.5 h-3.5 shrink-0" />
@@ -1990,7 +1990,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="btn px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+              className="px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] text-xs font-semibold cursor-pointer transition"
             >
               Close
             </button>

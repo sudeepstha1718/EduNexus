@@ -105,6 +105,9 @@ import {
   Search,
   CalendarCheck,
   ListOrdered,
+  Tag,
+  KeyRound,
+  ChevronDown,
 } from 'lucide-react';
 
 export default function App() {
@@ -121,6 +124,15 @@ export default function App() {
   // Active top-level Tab: 'files' (Materials) | 'homework' (Homework of the Day) | 'lessons' (Term Lessons) | 'quizzes' (Tests)
   const [activeTab, setActiveTab] = useState<'files' | 'quizzes' | 'homework' | 'lessons'>('files');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState<boolean>(true);
+
+  const handleHeaderToggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsMobileSidebarOpen((prev) => !prev);
+    } else {
+      setIsDesktopSidebarOpen((prev) => !prev);
+    }
+  };
 
   // Homework & Lesson Modals state
   const [isHomeworkModalOpen, setIsHomeworkModalOpen] = useState<boolean>(false);
@@ -150,11 +162,11 @@ export default function App() {
   const [editingFile, setEditingFile] = useState<FileItem | null>(null);
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
 
-  // Light & Dark Theme State
+  // Light & Dark Theme State (light-first clean studio aesthetic)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('scholarboard_theme');
     if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    return 'light';
   });
 
   useEffect(() => {
@@ -932,7 +944,7 @@ export default function App() {
   // Active Quiz Taker Screen
   if (activeQuizTaking) {
     return (
-      <div className="min-h-screen relative bg-[var(--bg)] text-[var(--ink)] flex flex-col font-sans antialiased selection:bg-blue-500 selection:text-white transition-colors duration-200">
+      <div className="min-h-screen relative bg-[var(--bg)] text-[var(--ink)] flex flex-col font-sans antialiased selection:bg-[var(--accent)] selection:text-white transition-colors duration-200">
         <AnimatedDotMatrix className="opacity-95" />
         <div className="relative z-10 flex flex-col min-h-screen">
           <Header
@@ -959,7 +971,7 @@ export default function App() {
             onOpenStudentIdPass={handleOpenStudentIdPassModal}
           />
 
-          <main className="flex-1 w-full max-w-[1780px] mx-auto px-2.5 sm:px-6 lg:px-8 2xl:px-12 py-3 sm:py-6">
+          <main className="flex-1 w-full max-w-[1780px] mx-auto px-2.5 sm:px-6 lg:px-8 2xl:px-12 py-1.5 sm:py-2.5">
             <ErrorBoundary fallbackTitle="Assessment Safe Recovery">
               <QuizTaker
                 key={`${activeQuizTaking.id}-${quizTakingSessionKey}`}
@@ -1225,11 +1237,13 @@ export default function App() {
   // Active Submissions History Screen
   if (isSubmissionsViewOpen) {
     return (
-      <div className="min-h-screen relative bg-[var(--bg)] text-[var(--ink)] flex flex-row font-sans antialiased selection:bg-blue-500 selection:text-white transition-colors duration-200">
+      <div className="min-h-screen relative bg-[var(--bg)] text-[var(--ink)] flex flex-row font-sans antialiased selection:bg-[var(--accent)] selection:text-white transition-colors duration-200">
         <AnimatedDotMatrix className="opacity-95" />
         <Sidebar
           isOpen={isMobileSidebarOpen}
           onClose={() => setIsMobileSidebarOpen(false)}
+          isDesktopOpen={isDesktopSidebarOpen}
+          onToggleDesktop={() => setIsDesktopSidebarOpen((prev) => !prev)}
           isAdmin={isAdmin}
           onToggleAdmin={handleToggleAdmin}
           classes={classes}
@@ -1294,6 +1308,7 @@ export default function App() {
           isTakingQuiz={false}
           adminName={adminName}
           onOpenAdminProfile={openAdminProfile}
+          onOpenStudentIdPass={handleOpenStudentIdPassModal}
         />
         <div className="relative flex-1 flex flex-col min-w-0 min-h-screen">
           <Header
@@ -1324,9 +1339,11 @@ export default function App() {
             onOpenStudentIdPass={handleOpenStudentIdPassModal}
             adminName={adminName}
             onOpenAdminProfile={openAdminProfile}
+            isSidebarOpen={isDesktopSidebarOpen}
+            onToggleSidebar={handleHeaderToggleSidebar}
           />
 
-          <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
+          <main className="@container flex-1 w-full max-w-7xl 2xl:max-w-[1540px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 md:pb-10">
             <ErrorBoundary fallbackTitle="Submissions Board Recovery">
               <SubmissionsListView
                 isAdmin={isAdmin}
@@ -1367,14 +1384,17 @@ export default function App() {
   // Class Access Portal (Password gate for students when reloading / switching class)
   if (!isAdmin && !unlockedClassId) {
     return (
-      <div className="min-h-screen w-full bg-[var(--bg)] text-[var(--ink)] flex flex-col relative overflow-x-hidden overflow-y-auto font-sans selection:bg-blue-500 selection:text-white transition-colors duration-200">
-        <ClassPortal
-          classes={classes}
-          onUnlockClass={handleUnlockClass}
-          onOpenAdminLogin={() => setIsPinModalOpen(true)}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-        />
+      <div className="min-h-dvh w-full bg-[var(--bg)] text-[var(--ink)] flex flex-col relative overflow-x-hidden font-sans selection:bg-[var(--accent)] selection:text-white transition-colors duration-200">
+        <AnimatedDotMatrix className="opacity-95" />
+        <div className="relative z-10 flex-1 flex flex-col">
+          <ClassPortal
+            classes={classes}
+            onUnlockClass={handleUnlockClass}
+            onOpenAdminLogin={() => setIsPinModalOpen(true)}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+          />
+        </div>
 
         <PinModal
           isOpen={isPinModalOpen}
@@ -1411,6 +1431,8 @@ export default function App() {
       <Sidebar
         isOpen={isMobileSidebarOpen}
         onClose={() => setIsMobileSidebarOpen(false)}
+        isDesktopOpen={isDesktopSidebarOpen}
+        onToggleDesktop={() => setIsDesktopSidebarOpen((prev) => !prev)}
         isAdmin={isAdmin}
         onToggleAdmin={handleToggleAdmin}
         classes={classes}
@@ -1474,6 +1496,7 @@ export default function App() {
         isTakingQuiz={false}
         adminName={adminName}
         onOpenAdminProfile={openAdminProfile}
+        onOpenStudentIdPass={handleOpenStudentIdPassModal}
       />
 
       {/* Main app content with relative positioning */}
@@ -1520,10 +1543,12 @@ export default function App() {
           onOpenStudentIdPass={handleOpenStudentIdPassModal}
           adminName={adminName}
           onOpenAdminProfile={openAdminProfile}
+          isSidebarOpen={isDesktopSidebarOpen}
+          onToggleSidebar={handleHeaderToggleSidebar}
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 w-full max-w-7xl 2xl:max-w-[1540px] mx-auto px-3 sm:px-5 lg:px-7 py-3 sm:py-5 pb-20 md:pb-8 space-y-4 sm:space-y-5">
+        <main className="@container flex-1 min-w-0 w-full max-w-7xl 2xl:max-w-[1540px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 md:pb-10 space-y-5 sm:space-y-6">
           {/* Active Tab View */}
           {activeTab === 'quizzes' ? (
             <QuizList
@@ -1588,39 +1613,34 @@ export default function App() {
               onDeleteLesson={handleDeleteLesson}
             />
           ) : (
-            <div className="space-y-4">
-              {/* Clean Page Title Card Header for Materials */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs relative overflow-hidden">
-                <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-500/12 border border-blue-500/25 text-blue-500 flex items-center justify-center shrink-0">
-                    <BookOpen className="w-5 h-5" />
+            <div className="space-y-5">
+              {/* Editorial Website Section Header for Materials */}
+              <div className="pb-4 border-b border-[var(--border)] flex flex-col @xl:flex-row @xl:items-end justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--ink-muted)]">
+                    <span className="font-semibold text-[var(--accent)] break-words">
+                      {activeClassName}
+                    </span>
+                    {activeClass?.section && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono text-[11px]">Section {activeClass.section}</span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums text-[11px]">{sortedFiles.length} item{sortedFiles.length === 1 ? '' : 's'}</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5 text-xs text-[var(--ink-muted)]">
-                      <span className="font-semibold text-[var(--accent)] break-words">
-                        {activeClassName}
-                      </span>
-                      {activeClass?.section && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[11px]">Section {activeClass.section}</span>
-                        </>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums text-[11px]">{sortedFiles.length} item{sortedFiles.length === 1 ? '' : 's'}</span>
-                    </div>
-                    <h1 className="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-[var(--ink)] break-words">
-                      Study Notes & Materials
-                    </h1>
-                    <p className="text-xs text-[var(--ink-muted)] mt-0.5 break-words leading-relaxed">
-                      Browse, preview, and download verified notes, handouts, and slides.
-                    </p>
-                  </div>
+                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] break-words">
+                    Study Notes &amp; Materials
+                  </h1>
+                  <p className="text-xs text-[var(--ink-muted)] break-words leading-relaxed">
+                    Browse, preview, and download verified notes, handouts, and lecture slides.
+                  </p>
                 </div>
 
                 {/* Header Actions */}
                 {isAdmin && (
-                  <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                  <div className="flex items-center gap-2 w-full @xl:w-auto shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -1629,7 +1649,7 @@ export default function App() {
                         setAdminPanelProfileOnly(false);
                         setIsAdminPanelOpen(true);
                       }}
-                      className="btn btn-primary w-full xs:w-auto justify-center py-2 px-3.5 text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
+                      className="btn btn-primary w-full @sm:w-auto justify-center py-2.5 px-5 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" />
                       <span>Upload Material</span>
@@ -1653,16 +1673,16 @@ export default function App() {
                 <>
                   {/* Active Filter Indicator Badge */}
                   {(selectedSubject !== 'all' || searchQuery) && (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-[var(--ink)] shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-4 py-3 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-xs text-[var(--ink)] shadow-2xs">
                       <div className="flex items-start sm:items-center gap-2 min-w-0">
-                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0 mt-1 sm:mt-0" />
+                        <BookOpen className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5 sm:mt-0" />
                         <span className="min-w-0 leading-relaxed">
                           Filtered by{' '}
-                          <strong className="font-semibold text-blue-400">
+                          <strong className="font-semibold text-[var(--accent)]">
                             {selectedSubject !== 'all'
                               ? (subjects.find((s) => s.id === selectedSubject || s.name === selectedSubject)?.name || selectedSubject)
                               : 'All Subjects'}
-                            {selectedSubject !== 'all' && searchQuery ? ' • ' : ''}
+                            {selectedSubject !== 'all' && searchQuery ? ' · ' : ''}
                             {searchQuery ? `"${searchQuery}"` : ''}
                           </strong>
                           <span className="text-[var(--ink-muted)] ml-1.5 font-mono whitespace-nowrap">
@@ -1676,9 +1696,9 @@ export default function App() {
                           setSelectedSubject('all');
                           setSearchQuery('');
                         }}
-                        className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-[11px] font-semibold text-blue-400 transition cursor-pointer whitespace-nowrap"
+                        className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-higher)] border border-[var(--accent)]/25 text-[11px] font-semibold text-[var(--accent)] transition cursor-pointer whitespace-nowrap"
                       >
-                        Reset & Show All {activeClassName} Materials
+                        Reset &amp; Show All {activeClassName} Materials
                       </button>
                     </div>
                   )}
@@ -1688,7 +1708,7 @@ export default function App() {
                     <div
                       className={
                         viewMode === 'grid'
-                          ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5'
+                          ? 'grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-3.5 sm:gap-5'
                           : 'space-y-3'
                       }
                     >
@@ -1715,13 +1735,12 @@ export default function App() {
                     </div>
                   ) : (
                     /* Clean Empty State */
-                    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-10 md:p-12 text-center space-y-4 shadow-sm relative overflow-hidden">
-                      <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center mx-auto shadow-inner relative z-10">
+                    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-8 sm:p-12 text-center space-y-4 shadow-xs relative overflow-hidden">
+                      <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center mx-auto relative z-10">
                         <BookOpen className="w-6 h-6" />
                       </div>
                       <div className="space-y-1 relative z-10">
-                        <h3 className="font-bold text-sm sm:text-base text-[var(--ink)] break-words">
+                        <h3 className="font-display font-bold text-sm sm:text-base text-[var(--ink)] break-words">
                           {selectedSubject !== 'all'
                             ? `No study materials in ${subjects.find((s) => s.id === selectedSubject || s.name === selectedSubject)?.name || selectedSubject} yet`
                             : `No materials uploaded for ${activeClassName} yet`}
@@ -1741,7 +1760,7 @@ export default function App() {
                               setSearchQuery('');
                               setSelectedSubject('all');
                             }}
-                            className="w-full xs:w-auto justify-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-sm transition cursor-pointer flex items-center gap-2"
+                            className="w-full xs:w-auto justify-center px-5 py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white font-semibold text-xs shadow-sm transition cursor-pointer flex items-center gap-2 whitespace-nowrap"
                           >
                             <span>View All Subjects</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1752,9 +1771,9 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setActiveTab('quizzes')}
-                            className="w-full xs:w-auto justify-center px-4 py-2 rounded-xl bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-xs text-[var(--ink)] font-medium transition cursor-pointer flex items-center gap-2"
+                            className="w-full xs:w-auto justify-center px-5 py-2.5 rounded-full bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-xs text-[var(--ink)] font-semibold transition cursor-pointer flex items-center gap-2 whitespace-nowrap"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                             <span>Explore Tests ({filteredQuizzes.length})</span>
                           </button>
                         )}
@@ -1768,7 +1787,7 @@ export default function App() {
                               setAdminPanelProfileOnly(false);
                               setIsAdminPanelOpen(true);
                             }}
-                            className="w-full xs:w-auto justify-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                            className="w-full xs:w-auto justify-center px-5 py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-sm whitespace-nowrap"
                           >
                             <Plus className="w-3.5 h-3.5 shrink-0" /> Upload Material Now
                           </button>
@@ -1785,33 +1804,21 @@ export default function App() {
           <div className="w-full max-w-7xl 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-[var(--ink)]">EduNexus</span>
+              <span aria-hidden="true">·</span>
+              <span>Learning Portal</span>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-              {isAdmin ? (
-                <>
-                  <span>•</span>
-                  <button
-                    type="button"
-                    onClick={handleToggleAdmin}
-                    className="text-amber-500 hover:underline font-semibold text-xs cursor-pointer"
-                  >
-                    Exit Teacher View
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span>•</span>
-                  <button
-                    type="button"
-                    onClick={handleSwitchClass}
-                    className="text-rose-400 hover:underline font-semibold text-xs cursor-pointer flex items-center gap-1"
-                  >
-                    <LogOut className="w-3 h-3" />
-                    <span>Exit Class</span>
-                  </button>
-                </>
-              )}
-            </div>
+            {!isAdmin && (
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={handleSwitchClass}
+                  className="text-rose-400 hover:underline font-semibold text-xs cursor-pointer flex items-center gap-1"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>Exit Class</span>
+                </button>
+              </div>
+            )}
           </div>
         </footer>
 

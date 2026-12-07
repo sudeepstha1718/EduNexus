@@ -34,8 +34,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       label: 'Materials',
       icon: FileText,
       count: totalFilesCount,
-      activeColor: 'text-blue-500',
-      activeBg: 'bg-blue-500/10',
+      activeColor: 'text-[var(--accent)]',
+      activeBg: 'bg-[var(--accent-soft)]',
     },
     {
       id: 'homework' as const,
@@ -43,24 +43,24 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       icon: CalendarCheck,
       count: totalHomeworkCount,
       badge: todayHomeworkCount > 0 ? todayHomeworkCount : undefined,
-      activeColor: 'text-amber-500',
-      activeBg: 'bg-amber-500/10',
+      activeColor: 'text-[var(--accent)]',
+      activeBg: 'bg-[var(--accent-soft)]',
     },
     {
       id: 'lessons' as const,
       label: 'Syllabus',
       icon: BookOpen,
       count: totalLessonsCount > 0 ? totalLessonsCount : 4,
-      activeColor: 'text-emerald-500',
-      activeBg: 'bg-emerald-500/10',
+      activeColor: 'text-[var(--accent)]',
+      activeBg: 'bg-[var(--accent-soft)]',
     },
     {
       id: 'quizzes' as const,
       label: 'Tests',
       icon: FileQuestion,
       count: totalQuizzesCount,
-      activeColor: 'text-purple-500',
-      activeBg: 'bg-purple-500/10',
+      activeColor: 'text-[var(--accent)]',
+      activeBg: 'bg-[var(--accent-soft)]',
     },
   ];
 
@@ -68,7 +68,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     <nav
       id="mobile-bottom-navigation"
       aria-label="Mobile Bottom Navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface)]/95 backdrop-blur-lg border-t border-[var(--border)] px-1 sm:px-3 h-16 flex items-center justify-around shadow-lg transition-colors pb-safe select-none"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface)]/95 backdrop-blur-lg border-t border-[var(--border)] px-2 sm:px-3 h-16 flex items-center justify-around shadow-lg transition-colors pb-safe select-none"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -80,21 +80,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             type="button"
             onClick={() => onTabChange(tab.id)}
             id={`mobile-bottom-${tab.id}`}
-            className={`flex-1 min-h-[44px] flex flex-col items-center justify-center relative py-1 px-1 rounded-xl transition-all cursor-pointer active:scale-95 ${
+            className={`flex-1 min-h-[44px] flex flex-col items-center justify-center relative py-1 px-1 rounded-2xl transition-all cursor-pointer active:scale-95 ${
               isActive
                 ? `${tab.activeColor} font-bold`
                 : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
             }`}
           >
-            {/* Top active indicator line */}
-            {isActive && (
-              <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-[var(--accent)]" />
-            )}
-
-            <div className="relative">
-              <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110' : ''}`} />
+            <div
+              className={`relative px-3.5 py-1 rounded-full transition-colors ${
+                isActive ? 'bg-[var(--accent-soft)]' : ''
+              }`}
+            >
+              <Icon className={`w-[18px] h-[18px] transition-transform ${isActive ? 'scale-105' : ''}`} />
               {tab.badge && (
-                <span className="absolute -top-1 -right-2 w-3.5 h-3.5 bg-amber-500 text-white rounded-full text-[9px] font-bold font-mono flex items-center justify-center ring-2 ring-[var(--surface)]">
+                <span className="absolute -top-1 right-1 w-3.5 h-3.5 bg-[var(--accent)] text-white rounded-full text-[9px] font-bold font-mono flex items-center justify-center ring-2 ring-[var(--surface)]">
                   {tab.badge}
                 </span>
               )}
@@ -112,9 +111,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         type="button"
         onClick={onOpenSidebar}
         id="mobile-bottom-more-btn"
-        className="flex-1 min-h-[44px] flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer active:scale-95"
+        className="flex-1 min-h-[44px] flex flex-col items-center justify-center py-1 px-1 rounded-2xl text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer active:scale-95"
       >
-        <Menu className="w-5 h-5" />
+        <div className="px-3.5 py-1">
+          <Menu className="w-[18px] h-[18px]" />
+        </div>
         <span className="text-[10px] tracking-tight truncate max-w-full mt-0.5">
           Menu
         </span>

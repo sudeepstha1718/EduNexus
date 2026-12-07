@@ -674,16 +674,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/55 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5 animate-in fade-in duration-200">
       <div
         id="student-id-directory-modal"
-        className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-2xl sm:rounded-3xl w-full max-w-5xl xl:max-w-6xl 2xl:max-w-7xl overflow-hidden flex flex-col max-h-[92vh] shadow-2xl transition-all"
+        className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-3xl w-full max-w-5xl xl:max-w-6xl 2xl:max-w-7xl overflow-hidden flex flex-col max-h-[92vh] shadow-2xl transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative bg-[var(--surface-higher)] text-[var(--ink)] px-3.5 sm:px-6 py-3 sm:py-4 flex flex-col md:flex-row md:items-center justify-between border-b border-[var(--border)] shrink-0 gap-3">
+        <div className="relative bg-[var(--surface-higher)]/70 text-[var(--ink)] px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between border-b border-[var(--border)] shrink-0 gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-12 md:pr-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -691,7 +691,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <h2 className="font-bold text-xs sm:text-base text-[var(--ink)] truncate">
                   Student ID &amp; Credentials Directory
                 </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold shrink-0">
+                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 font-bold shrink-0">
                   {filteredStudents.length} Students
                 </span>
               </div>
@@ -703,8 +703,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
           {/* School Name Editable Header & Actions */}
           <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-2xs flex-1 min-w-0 xs:min-w-[160px] sm:flex-none">
-              <School className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] flex-1 min-w-0 xs:min-w-[160px] sm:flex-none transition">
+              <School className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
               <input
                 type="text"
                 value={schoolName}
@@ -718,7 +718,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
             <button
               type="button"
               onClick={handlePrintTable}
-              className="btn btn-primary px-3 sm:px-4 py-2 min-h-[38px] text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+              className="btn btn-primary px-4 py-2 min-h-[38px] text-xs font-bold rounded-full flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
               title="Print clean table with School Name, Roll No, Name, Registration, and Password"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -727,7 +727,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
             <button
               onClick={onClose}
-              className="absolute top-3 right-3.5 md:static p-2 min-h-[38px] min-w-[38px] flex items-center justify-center bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--border)] rounded-xl transition cursor-pointer shrink-0 shadow-xs"
+              className="absolute top-3 right-3.5 md:static p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
               title="Close Dialog"
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -737,14 +737,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
         {/* Notices */}
         {actionNotice && (
-          <div className="mx-3.5 sm:mx-6 mt-3 sm:mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <div className="mx-3.5 sm:mx-6 mt-3 sm:mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{actionNotice}</span>
           </div>
         )}
 
         {actionError && (
-          <div className="mx-3.5 sm:mx-6 mt-3 sm:mt-4 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <div className="mx-3.5 sm:mx-6 mt-3 sm:mt-4 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{actionError}</span>
           </div>
@@ -755,13 +755,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
             {/* Search */}
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by Roll No, Student Name, Registration ID, or Password..."
-                className="w-full pl-10 pr-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-purple-500 text-xs sm:text-sm text-[var(--ink)] outline-none rounded-xl transition shadow-2xs"
+                className="w-full pl-10 pr-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-full transition"
               />
             </div>
 
@@ -769,11 +769,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
             <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
               {/* Class Filter */}
               <div className="relative flex items-center flex-1 sm:flex-none min-w-0 xs:min-w-[140px]">
-                <GraduationCap className="w-3.5 h-3.5 text-purple-500 absolute left-3 pointer-events-none" />
+                <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)] absolute left-3.5 pointer-events-none" />
                 <select
                   value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="w-full pl-8.5 pr-8 py-2 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-purple-500 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition shadow-2xs appearance-none"
+                  className="w-full pl-9 pr-8 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
                   aria-label="Filter by Class Grade"
                 >
                   <option value="all">All Classes ({studentList.length})</option>
@@ -786,7 +786,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     );
                   })}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-2.5 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 pointer-events-none" />
               </div>
 
               {/* Section Filter Dropdown */}
@@ -794,7 +794,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <select
                   value={selectedSectionFilter}
                   onChange={(e) => setSelectedSectionFilter(e.target.value)}
-                  className="w-full pl-3 pr-7 py-2 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-purple-500 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition shadow-2xs appearance-none"
+                  className="w-full pl-3.5 pr-8 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
                   aria-label="Filter by Section"
                 >
                   <option value="all">All Sections</option>
@@ -803,17 +803,17 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   ))}
                   <option value="none">No Section</option>
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-2.5 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 pointer-events-none" />
               </div>
 
               <button
                 type="button"
                 onClick={handleToggleRevealAllPasswords}
                 disabled={filteredStudents.length === 0}
-                className={`flex-1 sm:flex-none px-3 py-2 min-h-[36px] border text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap transition disabled:opacity-40 ${
+                className={`flex-1 sm:flex-none px-3.5 py-2 min-h-[38px] border text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition disabled:opacity-40 ${
                   allPasswordsRevealed
                     ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
-                    : 'border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--surface)] text-[var(--ink)]'
+                    : 'border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] text-[var(--ink)]'
                 }`}
                 title={allPasswordsRevealed ? 'Hide all student passwords' : 'Reveal all student passwords at once'}
               >
@@ -824,7 +824,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <button
                 type="button"
                 onClick={loadStudents}
-                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)] rounded-xl transition cursor-pointer shadow-2xs"
+                className="p-2.5 min-h-[38px] min-w-[38px] flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] rounded-full transition cursor-pointer"
                 title="Reload Directory"
               >
                 <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -833,7 +833,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsBatchOpen(true)}
-                className="flex-1 sm:flex-none px-3 py-2 min-h-[36px] border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap transition"
+                className="flex-1 sm:flex-none px-4 py-2 min-h-[38px] border border-[var(--accent)]/25 bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition"
                 title="Batch generate student accounts"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -843,7 +843,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAddOpen(!isAddOpen)}
-                className="flex-1 sm:flex-none btn btn-primary px-3 sm:px-4 py-2 min-h-[36px] text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                className="flex-1 sm:flex-none btn btn-primary px-4 py-2 min-h-[38px] text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>{isAddOpen ? 'Close' : 'Add Student'}</span>
@@ -855,16 +855,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           {isAddOpen && (
             <form
               onSubmit={handleAddStudentSubmit}
-              className="p-4 bg-[var(--surface-higher)] border border-purple-500/30 rounded-2xl space-y-3.5 animate-in fade-in"
+              className="p-4 sm:p-5 bg-[var(--surface-higher)]/70 border border-[var(--accent)]/30 rounded-3xl space-y-3.5 animate-in fade-in"
             >
               <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-[var(--accent)] flex items-center gap-1.5">
                   <Plus className="w-3.5 h-3.5" /> Create New Student Account
                 </h4>
                 <button
                   type="button"
                   onClick={() => setIsAddOpen(false)}
-                  className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  className="text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] px-2.5 py-1 rounded-full hover:bg-[var(--input-bg)] transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -891,9 +891,9 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                         setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                       }
                     }}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none font-mono"
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono"
                   />
-                  <span className="text-[10px] text-purple-600 dark:text-purple-400 font-mono block">
+                  <span className="text-[10px] text-[var(--accent)] font-mono block">
                     Saved as: <strong>{formatRollWithSection(newRollNo || '1', newSection)}</strong>
                   </span>
                 </div>
@@ -915,7 +915,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                         setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
                       }
                     }}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none cursor-pointer"
                   >
                     <option value="">Select Section</option>
                     {STUDENT_SECTION_OPTIONS.map((sec) => (
@@ -934,7 +934,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     placeholder="e.g. STD-1A or STU101"
                     value={newStudentId}
                     onChange={(e) => setNewStudentId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none font-mono font-bold"
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono font-bold"
                   />
                 </div>
 
@@ -946,19 +946,19 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     placeholder="e.g. Aarav Sharma"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none"
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-[var(--ink)] flex items-center gap-1">
-                    <GraduationCap className="w-3 h-3 text-purple-500" />
+                    <GraduationCap className="w-3 h-3 text-[var(--accent)]" />
                     <span>Class Grade</span>
                   </label>
                   <select
                     value={newClassId}
                     onChange={(e) => setNewClassId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none cursor-pointer"
                   >
                     {classes.map((cls) => (
                       <option key={cls.id} value={cls.id}>
@@ -976,7 +976,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     placeholder="e.g. password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-xl outline-none font-mono"
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono"
                   />
                 </div>
               </div>
@@ -984,7 +984,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="submit"
-                  className="btn btn-primary px-5 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                  className="btn btn-primary px-5 py-2 text-xs font-bold rounded-full cursor-pointer"
                 >
                   Create Student
                 </button>
@@ -995,10 +995,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
         {/* Students Table */}
         <div className="flex-1 overflow-y-auto px-3 sm:px-6 pb-4 sm:pb-6">
-          <div className="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--surface)] shadow-xs">
+          <div className="border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--surface)] shadow-xs">
             {isLoading ? (
               <div className="p-12 text-center text-xs text-[var(--ink-muted)] space-y-2 font-mono">
-                <RotateCcw className="w-5 h-5 animate-spin mx-auto text-purple-500" />
+                <RotateCcw className="w-5 h-5 animate-spin mx-auto text-[var(--accent)]" />
                 <p>Loading student directory...</p>
               </div>
             ) : filteredStudents.length === 0 ? (
@@ -1020,12 +1020,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     return (
                       <div
                         key={stu.id}
-                        className="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-higher)] shadow-2xs space-y-3"
+                        className="p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-higher)]/70 shadow-2xs space-y-3"
                       >
                         {/* Top: Avatar, Name, Roll No & Section Dropdown */}
                         <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-xs shrink-0 border border-purple-500/20">
+                            <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-bold text-xs shrink-0 border border-[var(--accent)]/20">
                               {stu.name.charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
@@ -1033,7 +1033,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 {stu.name}
                               </h4>
                               <div className="flex items-center gap-1.5 text-[10px] text-[var(--ink-muted)] mt-0.5">
-                                <span className="font-mono font-bold text-purple-600 dark:text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded-md border border-purple-500/20">
+                                <span className="font-mono font-bold text-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 rounded-full border border-[var(--accent)]/20">
                                   Roll {stu.rollNo || '-'}
                                 </span>
                                 <span>·</span>
@@ -1046,7 +1046,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                           <select
                             value={currentSec}
                             onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
-                            className="px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer shrink-0 min-h-[30px]"
+                            className="px-2.5 py-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer shrink-0 min-h-[30px]"
                             aria-label={`Section for ${stu.name}`}
                           >
                             <option value="">Select Section</option>
@@ -1062,7 +1062,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                         {/* Middle: Monospace Credentials (ID & Password) */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                           {/* Student ID */}
-                          <div className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface)] border border-[var(--border)]">
+                          <div className="flex items-center justify-between p-2.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
                             <div className="min-w-0">
                               <span className="text-[9px] uppercase font-bold text-[var(--ink-muted)] block">
                                 Student ID
@@ -1074,7 +1074,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleCopyValue(stu.studentId, `id-${stu.id}`)}
-                              className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer shrink-0"
+                              className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer shrink-0 rounded-full hover:bg-[var(--input-bg)]"
                               title="Copy Student ID"
                             >
                               {isIdCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
@@ -1082,7 +1082,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                           </div>
 
                           {/* Password */}
-                          <div className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface)] border border-[var(--border)]">
+                          <div className="flex items-center justify-between p-2.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
                             <div className="min-w-0">
                               <span className="text-[9px] uppercase font-bold text-[var(--ink-muted)] block">
                                 Password
@@ -1095,7 +1095,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => togglePasswordVisibility(stu.id)}
-                                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
+                                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer rounded-full hover:bg-[var(--input-bg)]"
                                 title={isPwdVisible ? 'Hide password' : 'Show password'}
                               >
                                 {isPwdVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1104,7 +1104,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleCopyValue(pwd, `pwd-${stu.id}`)}
-                                  className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
+                                  className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer rounded-full hover:bg-[var(--input-bg)]"
                                   title="Copy password"
                                 >
                                   {isPwdCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
@@ -1119,7 +1119,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleStartEdit(stu)}
-                            className="flex-1 min-h-[36px] py-1.5 px-2.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            className="flex-1 min-h-[36px] py-1.5 px-3 rounded-full bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--border)] text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
                             <Edit2 className="w-3.5 h-3.5 shrink-0" />
                             <span>Edit</span>
@@ -1131,7 +1131,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                               setResetModalStudent(stu);
                               setCustomResetPassword('');
                             }}
-                            className="flex-1 min-h-[36px] py-1.5 px-2.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                            className="flex-1 min-h-[36px] py-1.5 px-3 rounded-full bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] border border-[var(--accent)]/20 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                           >
                             <KeyRound className="w-3.5 h-3.5 shrink-0" />
                             <span>Reset Pass</span>
@@ -1140,7 +1140,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setDeleteModalStudent(stu)}
-                            className="min-h-[36px] min-w-[36px] p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 flex items-center justify-center transition cursor-pointer shrink-0"
+                            className="min-h-[36px] min-w-[36px] p-2 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 flex items-center justify-center transition cursor-pointer shrink-0"
                             title="Delete Student"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1154,7 +1154,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 {/* Desktop View: Full Table */}
                 <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[700px]">
-                    <thead className="bg-[var(--surface-higher)] border-b border-[var(--border)] text-[var(--ink-muted)] font-mono font-bold uppercase text-[10px] tracking-wider">
+                    <thead className="bg-[var(--surface-higher)]/70 border-b border-[var(--border)] text-[var(--ink-muted)] font-mono font-bold uppercase text-[10px] tracking-wider">
                       <tr>
                         <th className="py-3.5 px-4 w-20 text-center">Roll No</th>
                         <th className="py-3.5 px-3 w-36 text-center">Section</th>
@@ -1167,7 +1167,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             <button
                               type="button"
                               onClick={handleToggleRevealAllPasswords}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--border)] text-[9px] normal-case font-semibold text-[var(--ink)] hover:border-purple-500/40 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--input-bg)] border border-[var(--border)] text-[9px] normal-case font-semibold text-[var(--ink)] hover:border-[var(--accent)]/40 cursor-pointer"
                               title={allPasswordsRevealed ? 'Hide all passwords' : 'Reveal all passwords'}
                             >
                               {allPasswordsRevealed ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
@@ -1189,11 +1189,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                         return (
                           <tr
                             key={stu.id}
-                            className="hover:bg-[var(--surface-higher)] transition-colors duration-150"
+                            className="hover:bg-[var(--surface-higher)]/50 transition-colors duration-150"
                           >
                             {/* Roll No */}
-                            <td className="py-3.5 px-4 text-center font-mono font-bold text-xs text-purple-600 dark:text-purple-400 whitespace-nowrap">
-                              <span className="inline-block px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20">
+                            <td className="py-3.5 px-4 text-center font-mono font-bold text-xs text-[var(--accent)] whitespace-nowrap">
+                              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20">
                                 {stu.rollNo || '-'}
                               </span>
                             </td>
@@ -1203,7 +1203,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                               <select
                                 value={currentSec}
                                 onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
-                                className="px-2 py-1 rounded-lg bg-[var(--surface-higher)] border border-[var(--border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer focus:border-purple-500"
+                                className="px-2.5 py-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer focus:border-[var(--accent)]"
                                 aria-label={`Section for ${stu.name}`}
                               >
                                 <option value="">Select Section</option>
@@ -1219,7 +1219,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             {/* Name */}
                             <td className="py-3.5 px-4 font-bold text-[var(--ink)] text-xs">
                               <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-[11px] shrink-0 border border-purple-500/20">
+                                <div className="w-7 h-7 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-bold text-[11px] shrink-0 border border-[var(--accent)]/20">
                                   {stu.name.charAt(0).toUpperCase()}
                                 </div>
                                 <span className="truncate max-w-[180px]">{stu.name}</span>
@@ -1228,8 +1228,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
                             {/* Class Grade */}
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 text-xs font-semibold shadow-2xs">
-                                <GraduationCap className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 text-xs font-semibold">
+                                <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                                 <span>{getClassName(stu.classId)}</span>
                               </span>
                             </td>
@@ -1241,7 +1241,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleCopyValue(stu.studentId, `id-${stu.id}`)}
-                                  className="p-1 text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
+                                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer rounded-full"
                                   title="Copy Student ID"
                                 >
                                   {isIdCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
@@ -1252,13 +1252,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             {/* Password with Eye & Copy */}
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-1.5 font-mono">
-                                <span className="bg-[var(--surface-higher)] border border-[var(--border)] px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--ink)] tracking-wider">
+                                <span className="bg-[var(--input-bg)] px-3 py-1 rounded-full text-xs font-semibold text-[var(--ink)] tracking-wider">
                                   {pwd ? (isPwdVisible ? pwd : '••••••••') : 'Not set'}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => togglePasswordVisibility(stu.id)}
-                                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
+                                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer rounded-full hover:bg-[var(--input-bg)]"
                                   title={isPwdVisible ? 'Hide password' : 'Show password'}
                                 >
                                   {isPwdVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1266,7 +1266,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleCopyCredentials(stu)}
-                                  className="p-1 text-[var(--ink-muted)] hover:text-purple-500 transition cursor-pointer"
+                                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer rounded-full hover:bg-[var(--input-bg)]"
                                   title="Copy full login credentials"
                                 >
                                   {isCredCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1280,7 +1280,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleStartEdit(stu)}
-                                  className="p-1.5 rounded-lg hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--border)] transition cursor-pointer"
+                                  className="p-2 rounded-full hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
                                   title="Edit student details"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
@@ -1292,7 +1292,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                     setResetModalStudent(stu);
                                     setCustomResetPassword('');
                                   }}
-                                  className="p-1.5 rounded-lg hover:bg-purple-500/10 text-[var(--ink-muted)] hover:text-purple-500 border border-transparent hover:border-purple-500/20 transition cursor-pointer"
+                                  className="p-2 rounded-full hover:bg-[var(--accent-soft)] text-[var(--ink-muted)] hover:text-[var(--accent)] transition cursor-pointer"
                                   title="Reset student password"
                                 >
                                   <KeyRound className="w-3.5 h-3.5" />
@@ -1301,7 +1301,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setDeleteModalStudent(stu)}
-                                  className="p-1.5 rounded-lg hover:bg-rose-500/10 text-[var(--ink-muted)] hover:text-rose-500 border border-transparent hover:border-rose-500/20 transition cursor-pointer"
+                                  className="p-2 rounded-full hover:bg-rose-500/10 text-[var(--ink-muted)] hover:text-rose-500 transition cursor-pointer"
                                   title="Delete student"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1320,14 +1320,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-[var(--surface-higher)] px-4 sm:px-6 py-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--ink-muted)] shrink-0">
+        <div className="bg-[var(--surface-higher)]/70 px-4 sm:px-6 py-3.5 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--ink-muted)] shrink-0">
           <div>
             Showing <strong className="text-[var(--ink)]">{filteredStudents.length}</strong> of {studentList.length} students
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] rounded-xl text-xs font-semibold text-[var(--ink)] transition cursor-pointer shadow-xs"
+            className="btn btn-secondary px-5 py-2 text-xs font-semibold cursor-pointer"
           >
             Close
           </button>
@@ -1336,16 +1336,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
       {/* EDIT STUDENT MODAL */}
       {editingStudent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
               <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                <Edit2 className="w-4 h-4 text-purple-500" /> Edit Student Account
+                <Edit2 className="w-4 h-4 text-[var(--accent)]" /> Edit Student Account
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1368,7 +1368,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                       setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
                     }
                   }}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none font-mono"
                 />
               </div>
 
@@ -1379,19 +1379,19 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-purple-500" />
+                  <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>Class Grade</span>
                 </label>
                 <select
                   value={editClassId}
                   onChange={(e) => setEditClassId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
                 >
                   {classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -1421,7 +1421,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                       setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
                     }
                   }}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
                 >
                   <option value="">Select Section</option>
                   {STUDENT_SECTION_OPTIONS.map((sec) => (
@@ -1432,7 +1432,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   )}
                 </select>
                 {editRollNo.trim() && (
-                  <span className="text-[11px] text-purple-600 dark:text-purple-400 font-mono block">
+                  <span className="text-[11px] text-[var(--accent)] font-mono block">
                     Roll will save as: <strong>{formatRollWithSection(editRollNo.trim(), editSection)}</strong>
                   </span>
                 )}
@@ -1445,7 +1445,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   required
                   value={editStudentId}
                   onChange={(e) => setEditStudentId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none font-mono"
                 />
               </div>
 
@@ -1456,7 +1456,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
                   placeholder="Leave as is or type new password"
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none font-mono"
                 />
               </div>
 
@@ -1464,13 +1464,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingStudent(null)}
-                  className="px-4 py-2 border border-[var(--border)] rounded-xl text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] text-center"
+                  className="btn btn-secondary px-4 py-2 text-xs text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="btn btn-primary px-5 py-2 rounded-xl text-xs font-bold justify-center"
+                  className="btn btn-primary px-5 py-2 text-xs font-bold justify-center"
                 >
                   Save Changes
                 </button>
@@ -1482,16 +1482,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
       {/* BATCH GENERATE MODAL */}
       {isBatchOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
               <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-500" /> Batch Generate Accounts
+                <Sparkles className="w-4 h-4 text-[var(--accent)]" /> Batch Generate Accounts
               </h3>
               <button
                 type="button"
                 onClick={() => setIsBatchOpen(false)}
-                className="text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1504,13 +1504,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
             <form onSubmit={handleBatchSubmit} className="space-y-3.5">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-purple-500" />
+                  <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>Class Grade</span>
                 </label>
                 <select
                   value={batchClassId}
                   onChange={(e) => setBatchClassId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
                 >
                   {classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -1527,7 +1527,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <select
                   value={batchSection}
                   onChange={(e) => setBatchSection(e.target.value)}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs text-[var(--ink)] outline-none cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
                 >
                   <option value="">Select Section (No Suffix)</option>
                   {STUDENT_SECTION_OPTIONS.map((sec) => (
@@ -1545,7 +1545,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     required
                     value={batchStartRoll}
                     onChange={(e) => setBatchStartRoll(parseInt(e.target.value) || 1)}
-                    className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs font-mono text-[var(--ink)] outline-none"
+                    className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-2xl text-xs font-mono text-[var(--ink)] outline-none"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1557,7 +1557,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     required
                     value={batchEndRoll}
                     onChange={(e) => setBatchEndRoll(parseInt(e.target.value) || batchStartRoll)}
-                    className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs font-mono text-[var(--ink)] outline-none"
+                    className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-2xl text-xs font-mono text-[var(--ink)] outline-none"
                   />
                 </div>
               </div>
@@ -1569,12 +1569,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   required
                   value={batchDefaultPassword}
                   onChange={(e) => setBatchDefaultPassword(e.target.value)}
-                  className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs font-mono text-[var(--ink)] outline-none"
+                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs font-mono text-[var(--ink)] outline-none"
                 />
               </div>
 
               {/* Live Preview Info */}
-              <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-600 dark:text-purple-400 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[11px] text-[var(--accent)] space-y-1">
                 <div className="font-bold flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5" />
                   <span>
@@ -1590,14 +1590,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsBatchOpen(false)}
-                  className="px-4 py-2 border border-[var(--border)] rounded-xl text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer text-center"
+                  className="btn btn-secondary px-4 py-2 text-xs cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isGeneratingBatch}
-                  className="btn btn-primary px-5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="btn btn-primary px-5 py-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isGeneratingBatch ? (
                     <>
@@ -1619,16 +1619,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
       {/* RESET PASSWORD MODAL */}
       {resetModalStudent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
               <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-purple-500" /> Reset Password
+                <KeyRound className="w-4 h-4 text-[var(--accent)]" /> Reset Password
               </h3>
               <button
                 type="button"
                 onClick={() => setResetModalStudent(null)}
-                className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1645,20 +1645,20 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 value={customResetPassword}
                 onChange={(e) => setCustomResetPassword(e.target.value)}
                 placeholder="Enter new password (e.g. 123456)"
-                className="w-full px-3.5 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl text-xs font-mono text-[var(--ink)] outline-none focus:border-purple-500"
+                className="w-full px-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] rounded-full text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--accent)]"
               />
 
               <div className="flex flex-col-reverse xs:flex-row items-stretch xs:items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setResetModalStudent(null)}
-                  className="px-4 py-2 border border-[var(--border)] rounded-xl text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] text-center"
+                  className="btn btn-secondary px-4 py-2 text-xs text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="btn btn-primary px-5 py-2 rounded-xl text-xs font-bold justify-center"
+                  className="btn btn-primary px-5 py-2 text-xs font-bold justify-center"
                 >
                   Update Password
                 </button>
@@ -1670,10 +1670,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
       {/* DELETE CONFIRM MODAL */}
       {deleteModalStudent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-500 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1682,7 +1682,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               </div>
             </div>
 
-            <p className="text-xs text-[var(--ink-muted)] leading-relaxed bg-[var(--surface-higher)] p-3 rounded-xl border border-[var(--border)] break-words">
+            <p className="text-xs text-[var(--ink-muted)] leading-relaxed bg-[var(--surface-higher)]/70 p-3.5 rounded-2xl border border-[var(--border)] break-words">
               Are you sure you want to delete <strong className="text-[var(--ink)]">"{deleteModalStudent.name}"</strong> (ID: {deleteModalStudent.studentId})? All test attempts and scores will be removed.
             </p>
 
@@ -1690,14 +1690,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <button
                 type="button"
                 onClick={() => setDeleteModalStudent(null)}
-                className="px-4 py-2 border border-[var(--border)] rounded-xl text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] text-center"
+                className="btn btn-secondary px-4 py-2 text-xs text-center"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition cursor-pointer text-center"
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-full text-xs font-bold transition cursor-pointer text-center"
               >
                 Yes, Delete
               </button>

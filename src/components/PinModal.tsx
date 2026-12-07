@@ -128,16 +128,16 @@ export const PinModal: React.FC<PinModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-md max-h-[92vh] overflow-y-auto p-4 sm:p-6 text-[var(--ink)] space-y-4 sm:space-y-5 rounded-2xl shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-md max-h-[92vh] overflow-y-auto p-5 sm:p-7 text-[var(--ink)] space-y-5 rounded-3xl shadow-2xl">
         {/* Dialog Header */}
-        <div className="flex items-center justify-between gap-2 pb-3 sm:pb-4 border-b border-[var(--border)]">
+        <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-geist font-bold text-sm sm:text-base text-[var(--ink)] truncate">
+              <h3 className="font-display font-bold text-base text-[var(--ink)] truncate">
                 Administrator Sign In
               </h3>
               <p className="text-xs text-[var(--ink-muted)] truncate">
@@ -148,7 +148,7 @@ export const PinModal: React.FC<PinModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
+            className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-4 h-4" />
@@ -160,24 +160,24 @@ export const PinModal: React.FC<PinModalProps> = ({
         </p>
 
         {isLocked && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-rose-400 font-semibold min-w-0">
-              <Clock className="w-4 h-4 shrink-0 text-rose-400" />
+          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-rose-500 dark:text-rose-300 font-semibold min-w-0">
+              <Clock className="w-4 h-4 shrink-0 text-rose-500" />
               <span>Login temporarily locked. Please wait before trying again.</span>
             </div>
-            <span className="font-mono text-xs font-bold px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 shrink-0">
+            <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 shrink-0">
               {formatLockoutCountdown(lockoutSeconds)}
             </span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="admin-username-input" className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5">
+            <label htmlFor="admin-username-input" className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
               Admin Username
             </label>
             <div className="relative">
-              <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none z-10" />
+              <User className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)] pointer-events-none z-10" />
               <input
                 type="text"
                 value={username}
@@ -190,17 +190,17 @@ export const PinModal: React.FC<PinModalProps> = ({
                 autoComplete="username"
                 autoFocus
                 id="admin-username-input"
-                className="w-full !pl-11 pr-3.5 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-amber-500 text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/60 outline-none rounded-xl font-mono transition disabled:opacity-50"
+                className="w-full !rounded-full !border-[var(--input-border)] !pl-11 pr-4 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="admin-passcode-input" className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5">
+            <label htmlFor="admin-passcode-input" className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
               Admin Password
             </label>
             <div className="relative">
-              <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none z-10" />
+              <KeyRound className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)] pointer-events-none z-10" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -212,13 +212,13 @@ export const PinModal: React.FC<PinModalProps> = ({
                 placeholder={isLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter admin password'}
                 autoComplete="current-password"
                 id="admin-passcode-input"
-                className="w-full !pl-11 !pr-11 py-2.5 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-amber-500 text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/60 outline-none rounded-xl font-mono transition disabled:opacity-50"
+                className="w-full !rounded-full !border-[var(--input-border)] !pl-11 !pr-11 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 disabled={isLocked || isVerifying}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-[var(--ink)] p-1 cursor-pointer transition disabled:opacity-30"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--accent)] hover:opacity-80 p-1 rounded-full cursor-pointer transition disabled:opacity-30"
                 title={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -226,18 +226,18 @@ export const PinModal: React.FC<PinModalProps> = ({
             </div>
 
             {error && !isLocked && (
-              <p className="flex items-center gap-1.5 text-xs text-rose-400 mt-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+              <p className="flex items-center gap-1.5 text-xs text-rose-500 dark:text-rose-400 mt-2.5 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{error}</span>
               </p>
             )}
           </div>
 
-          <div className="flex flex-col-reverse xs:flex-row items-stretch xs:items-center gap-2 pt-2">
+          <div className="flex flex-col-reverse xs:flex-row items-stretch xs:items-center gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="btn flex-1 py-2.5 justify-center rounded-xl text-xs"
+              className="btn btn-secondary flex-1 py-2.5 justify-center rounded-full text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
@@ -245,7 +245,7 @@ export const PinModal: React.FC<PinModalProps> = ({
               type="submit"
               disabled={isLocked || isVerifying || !username.trim() || !password}
               id="unlock-admin-btn"
-              className="btn btn-primary flex-1 py-2.5 justify-center rounded-xl text-xs font-semibold disabled:opacity-50"
+              className="btn btn-primary flex-1 py-2.5 justify-center rounded-full text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               {isVerifying ? (
                 <span className="flex items-center gap-1.5">

@@ -133,22 +133,24 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   };
 
   return (
-    <div className={`space-y-2.5 font-mono ${className}`} onPaste={handlePaste}>
+    <div className={`space-y-2.5 ${className}`} onPaste={handlePaste}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="text-xs font-bold text-[#f2f2f4]/80 flex items-center gap-1.5">
-          <ImageIcon className="w-3.5 h-3.5 text-[#4cc9f0]" />
+        <label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+          <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
           <span>{label}</span>
-          <span className="text-[11px] font-normal text-[#f2f2f4]/40">(Optional)</span>
+          <span className="text-[11px] font-normal text-[var(--ink-muted)]">(Optional)</span>
         </label>
 
         {/* Upload vs URL Tabs & Optional Dismiss */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center bg-[#111113] p-0.5 border border-[rgba(242,242,244,0.1)] text-[11px] font-bold">
+          <div className="flex items-center bg-[var(--input-bg)] p-1 rounded-full text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setMode('upload')}
-              className={`px-2 sm:px-2.5 py-1 transition cursor-pointer flex items-center gap-1 ${
-                mode === 'upload' ? 'bg-[#4cc9f0] text-[#111113]' : 'text-[#f2f2f4]/60 hover:text-[#f2f2f4]'
+              className={`px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1 ${
+                mode === 'upload'
+                  ? 'bg-[var(--surface)] text-[var(--accent)] shadow-2xs'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
               <UploadCloud className="w-3 h-3 shrink-0" /> <span>Upload Photo</span>
@@ -156,8 +158,10 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
             <button
               type="button"
               onClick={() => setMode('url')}
-              className={`px-2 sm:px-2.5 py-1 transition cursor-pointer flex items-center gap-1 ${
-                mode === 'url' ? 'bg-[#4cc9f0] text-[#111113]' : 'text-[#f2f2f4]/60 hover:text-[#f2f2f4]'
+              className={`px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1 ${
+                mode === 'url'
+                  ? 'bg-[var(--surface)] text-[var(--accent)] shadow-2xs'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
               <LinkIcon className="w-3 h-3 shrink-0" /> <span>Image Link</span>
@@ -168,7 +172,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
             <button
               type="button"
               onClick={onRemove}
-              className="p-1 text-[#f2f2f4]/40 hover:text-rose-400 hover:bg-[#1c1c1f] transition cursor-pointer"
+              className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
               title="Close image attachment"
             >
               <X className="w-3.5 h-3.5" />
@@ -184,10 +188,10 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed p-4 sm:p-5 text-center transition cursor-pointer flex flex-col items-center justify-center gap-2 ${
+          className={`border-2 border-dashed rounded-2xl p-4 sm:p-5 text-center transition cursor-pointer flex flex-col items-center justify-center gap-2 ${
             isDragging
-              ? 'border-[#4cc9f0] bg-[#4cc9f0]/10'
-              : 'border-[rgba(242,242,244,0.15)] hover:border-[#4cc9f0]/50 bg-[#111113] hover:bg-[#1c1c1f]'
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+              : 'border-[var(--border)] hover:border-[var(--accent)]/50 bg-[var(--surface)] hover:bg-[var(--surface-higher)]'
           }`}
         >
           <input
@@ -198,7 +202,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
             onChange={handleFileInputChange}
           />
 
-          <div className="w-10 h-10 bg-[#4cc9f0]/15 text-[#4cc9f0] border border-[#4cc9f0]/30 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center">
             {isProcessing ? (
               <RefreshCw className="w-5 h-5 animate-spin" />
             ) : (
@@ -207,13 +211,13 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
           </div>
 
           <div className="space-y-0.5">
-            <p className="text-xs font-bold text-[#f2f2f4]">
+            <p className="text-xs font-bold text-[var(--ink)]">
               {isProcessing
                 ? 'Processing & Compressing Photo...'
                 : 'Click to upload photo or drag and drop here'}
             </p>
-            <p className="text-[11px] text-[#f2f2f4]/50 font-sans">
-              Supports JPG, PNG, WebP, Diagrams & Screenshots (Auto-optimized for fast printing)
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              Supports JPG, PNG, WebP, Diagrams &amp; Screenshots (Auto-optimized for fast printing)
             </p>
           </div>
         </div>
@@ -246,12 +250,12 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
               }
             }}
             placeholder={placeholder}
-            className="flex-1 min-w-0 px-3 py-2 bg-[#111113] border border-[rgba(242,242,244,0.1)] text-xs font-medium text-[#f2f2f4] focus:outline-none focus:border-[#4cc9f0]"
+            className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-medium text-[var(--ink)] outline-none transition"
           />
           <button
             type="button"
             onClick={handleUrlSubmit}
-            className="btn btn-primary px-3 py-2 text-xs font-bold transition cursor-pointer shrink-0 justify-center"
+            className="btn btn-primary px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer shrink-0 justify-center"
           >
             Apply Link
           </button>
@@ -260,10 +264,10 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
 
       {/* Preview Section if Image is set */}
       {value && (
-        <div className="bg-[#1c1c1f] border border-[rgba(242,242,244,0.1)] p-3 space-y-2">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#f2f2f4]/80">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>Photo Attached</span>
             </div>
 
@@ -274,14 +278,14 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
                   if (fileInputRef.current) fileInputRef.current.click();
                   else setMode('upload');
                 }}
-                className="text-[11px] font-bold text-[#4cc9f0] hover:text-[#4cc9f0]/80 bg-[#4cc9f0]/15 border border-[#4cc9f0]/30 px-2 py-1 transition cursor-pointer"
+                className="text-[11px] font-bold text-[var(--accent)] hover:opacity-80 bg-[var(--accent-soft)] border border-[var(--accent)]/20 px-3 py-1 rounded-full transition cursor-pointer"
               >
                 Change Photo
               </button>
               <button
                 type="button"
                 onClick={handleClear}
-                className="text-[11px] font-bold text-rose-400 hover:text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-1 transition cursor-pointer flex items-center gap-1"
+                className="text-[11px] font-bold text-rose-500 hover:bg-rose-500/20 bg-rose-500/10 border border-rose-500/25 px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1"
               >
                 <X className="w-3 h-3" /> Remove
               </button>
@@ -296,11 +300,11 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
             onChange={handleFileInputChange}
           />
 
-          <div className="border border-[rgba(242,242,244,0.1)] overflow-hidden max-h-56 w-full max-w-md bg-[#111113] flex items-center justify-center p-2">
+          <div className="border border-[var(--border)] rounded-2xl overflow-hidden max-h-56 w-full max-w-md bg-[var(--surface-higher)] flex items-center justify-center p-2">
             <img
               src={value}
               alt="Question diagram preview"
-              className="max-h-52 max-w-full w-auto object-contain bg-white"
+              className="max-h-52 max-w-full w-auto object-contain bg-white rounded-xl"
               referrerPolicy="no-referrer"
             />
           </div>
@@ -308,7 +312,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
       )}
 
       {errorMessage && (
-        <p className="text-xs font-semibold text-rose-400 flex items-center gap-1">
+        <p className="text-xs font-semibold text-rose-500 flex items-center gap-1">
           <AlertCircle className="w-3.5 h-3.5" />
           {errorMessage}
         </p>

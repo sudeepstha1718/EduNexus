@@ -100,12 +100,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const validSubjects = subjects.filter((s) => s.id !== 'all');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in font-sans">
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Modal Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--surface-higher)] shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--surface-higher)]/70 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center shadow-xs shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -120,7 +120,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] rounded-xl transition cursor-pointer shrink-0"
+            className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -130,7 +130,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6 flex-1">
           {error && (
-            <div className="p-3 bg-rose-500/15 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+            <div className="p-3.5 bg-rose-500/15 border border-rose-500/30 rounded-2xl text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -138,8 +138,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
           {/* Section 1: Academic Scope (Class, Subject, Term) */}
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1 border-b border-[var(--border)]">
-              <School className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1.5 border-b border-[var(--border)]">
+              <School className="w-4 h-4 text-[var(--accent)]" />
               <span>Academic Details</span>
             </div>
 
@@ -152,11 +152,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 <select
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer shadow-xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition cursor-pointer"
                   required
                 >
                   {classes.map((c) => (
-                    <option key={c.id} value={c.id} className="bg-[#191c24] text-slate-100 py-1">
+                    <option key={c.id} value={c.id}>
                       {c.name} {c.section ? `(${c.section})` : ''}
                     </option>
                   ))}
@@ -171,11 +171,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer shadow-xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition cursor-pointer"
                   required
                 >
                   {validSubjects.map((s) => (
-                    <option key={s.id} value={s.name} className="bg-[#191c24] text-slate-100 py-1">
+                    <option key={s.id} value={s.name}>
                       {s.name}
                     </option>
                   ))}
@@ -190,13 +190,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 <select
                   value={term}
                   onChange={(e) => setTerm(e.target.value as TermType)}
-                  className="w-full bg-[var(--surface-higher)] text-blue-600 dark:text-blue-400 font-bold border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer shadow-xs [&>option]:bg-[#191c24] [&>option]:text-slate-100"
+                  className="w-full bg-[var(--input-bg)] text-[var(--accent)] font-bold border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition cursor-pointer"
                   required
                 >
-                  <option value="term1" className="bg-[#191c24] text-slate-100 py-1">1st Term</option>
-                  <option value="term2" className="bg-[#191c24] text-slate-100 py-1">2nd Term</option>
-                  <option value="term3" className="bg-[#191c24] text-slate-100 py-1">3rd Term</option>
-                  <option value="term4" className="bg-[#191c24] text-slate-100 py-1">4th Term</option>
+                  <option value="term1">1st Term</option>
+                  <option value="term2">2nd Term</option>
+                  <option value="term3">3rd Term</option>
+                  <option value="term4">4th Term</option>
                 </select>
               </div>
             </div>
@@ -204,8 +204,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
           {/* Section 2: Unit & Lesson Identification */}
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1 border-b border-[var(--border)]">
-              <Hash className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1.5 border-b border-[var(--border)]">
+              <Hash className="w-4 h-4 text-[var(--accent)]" />
               <span>Unit &amp; Lesson Structure</span>
             </div>
 
@@ -219,7 +219,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="e.g. Unit 1: Algebra or Chapter 3"
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition placeholder:text-[var(--ink-muted)] shadow-xs"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition placeholder:text-[var(--ink-muted)]"
                 />
               </div>
 
@@ -232,7 +232,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   value={lessonNo}
                   onChange={(e) => setLessonNo(e.target.value)}
                   placeholder="e.g. Lesson 2 or 2"
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition placeholder:text-[var(--ink-muted)] shadow-xs"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition placeholder:text-[var(--ink-muted)]"
                 />
               </div>
             </div>
@@ -240,8 +240,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
           {/* Section 3: Lesson Title & Content */}
           <div className="space-y-3.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1 border-b border-[var(--border)]">
-              <FileText className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] pb-1.5 border-b border-[var(--border)]">
+              <FileText className="w-4 h-4 text-[var(--accent)]" />
               <span>Lesson Content &amp; Key Concepts</span>
             </div>
 
@@ -256,7 +256,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Solving Quadratic Equations with Factoring"
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition placeholder:text-[var(--ink-muted)] shadow-xs"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-full px-4 py-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition placeholder:text-[var(--ink-muted)]"
                 />
               </div>
 
@@ -269,7 +269,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
                   placeholder="Brief summary of concepts, formulas, or competencies covered in this lesson..."
-                  className="w-full bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs resize-none leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition placeholder:text-[var(--ink-muted)] shadow-xs"
+                  className="w-full bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--input-border)] rounded-2xl px-4 py-3 text-xs resize-none leading-relaxed focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] focus:border-[var(--accent)] transition placeholder:text-[var(--ink-muted)]"
                 />
               </div>
             </div>
@@ -280,7 +280,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="btn btn-secondary text-xs px-4 py-2 cursor-pointer font-semibold justify-center"
+              className="btn btn-secondary text-xs px-5 py-2.5 rounded-full cursor-pointer font-semibold justify-center"
               disabled={isSubmitting}
             >
               Cancel
@@ -288,7 +288,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn btn-primary text-xs px-5 py-2 flex items-center justify-center gap-1.5 font-bold cursor-pointer shadow-xs"
+              className="btn btn-primary text-xs px-6 py-2.5 rounded-full flex items-center justify-center gap-1.5 font-bold cursor-pointer shadow-xs"
             >
               <Check className="w-4 h-4 shrink-0" />
               <span>{isSubmitting ? 'Saving...' : editingLesson ? 'Update Lesson' : 'Add to Syllabus'}</span>

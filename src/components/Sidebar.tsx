@@ -10,20 +10,14 @@ import {
   Sun,
   Moon,
   ShieldCheck,
-  Lock,
-  Layers,
-  ChevronRight,
   ChevronDown,
   X,
-  Settings,
   GraduationCap,
-  Sparkles,
-  Award,
-  CheckCircle2,
-  FolderOpen,
   User,
   Tag,
   KeyRound,
+  CreditCard,
+  PanelLeftClose,
 } from 'lucide-react';
 import { ClassItem, StudentUser } from '../types';
 import { AppLogo } from './AppLogo';
@@ -32,6 +26,8 @@ import { BackgroundPicker } from './BackgroundPicker';
 export interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
+  isDesktopOpen?: boolean;
+  onToggleDesktop?: () => void;
   isAdmin: boolean;
   onToggleAdmin: () => void;
   classes: ClassItem[];
@@ -64,11 +60,14 @@ export interface SidebarProps {
   isTakingQuiz?: boolean;
   adminName?: string;
   onOpenAdminProfile?: () => void;
+  onOpenStudentIdPass?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   isOpen = false,
   onClose,
+  isDesktopOpen = true,
+  onToggleDesktop,
   isAdmin,
   onToggleAdmin,
   classes,
@@ -101,6 +100,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isTakingQuiz = false,
   adminName = 'Sudeep Shrestha',
   onOpenAdminProfile,
+  onOpenStudentIdPass,
 }) => {
   const handleTabClick = (tab: 'files' | 'quizzes' | 'homework' | 'lessons') => {
     onTabChange(tab);
@@ -116,9 +116,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       subtitle: 'Notes, PDFs & Handouts',
       icon: FileText,
       count: totalFilesCount,
-      iconColor: 'text-blue-500 dark:text-blue-400',
-      iconBg: 'bg-blue-500/10 border-blue-500/20',
-      activeBorder: 'border-blue-500',
+      iconColor: 'text-[var(--accent)]',
+      iconBg: 'bg-[var(--accent-soft)]',
     },
     {
       id: 'homework' as const,
@@ -126,9 +125,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       subtitle: todayHomeworkCount > 0 ? `${todayHomeworkCount} due today` : 'Daily assignments',
       icon: CalendarCheck,
       count: totalHomeworkCount,
-      iconColor: 'text-amber-500 dark:text-amber-400',
-      iconBg: 'bg-amber-500/10 border-amber-500/20',
-      activeBorder: 'border-amber-500',
+      iconColor: 'text-amber-600 dark:text-amber-400',
+      iconBg: 'bg-amber-500/12',
       badge: todayHomeworkCount > 0 ? `${todayHomeworkCount} today` : undefined,
     },
     {
@@ -137,9 +135,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       subtitle: 'Term progression',
       icon: BookOpen,
       count: totalLessonsCount > 0 ? totalLessonsCount : 4,
-      iconColor: 'text-emerald-500 dark:text-emerald-400',
-      iconBg: 'bg-emerald-500/10 border-emerald-500/20',
-      activeBorder: 'border-emerald-500',
+      iconColor: 'text-emerald-600 dark:text-emerald-400',
+      iconBg: 'bg-emerald-500/12',
     },
     {
       id: 'quizzes' as const,
@@ -147,9 +144,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       subtitle: 'Online tests & past marks',
       icon: FileQuestion,
       count: totalQuizzesCount,
-      iconColor: 'text-purple-500 dark:text-purple-400',
-      iconBg: 'bg-purple-500/10 border-purple-500/20',
-      activeBorder: 'border-purple-500',
+      iconColor: 'text-[var(--accent)]',
+      iconBg: 'bg-[var(--accent-soft)]',
     },
   ];
 
@@ -159,56 +155,72 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden transition-opacity duration-300"
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300"
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar Panel */}
+      {/* Collapsible Left Sidebar (>= md) + Slide-Over Mobile Drawer (< md) */}
       <aside
         id="app-left-sidebar"
-        className={`fixed inset-y-0 md:sticky md:top-0 left-0 h-dvh md:h-screen w-[85vw] max-w-xs sm:w-72 md:w-64 lg:w-72 bg-[var(--surface)] border-r border-[var(--border)] z-50 md:z-20 flex flex-col transition-transform duration-200 ease-in-out shrink-0 select-none overflow-hidden ${
-          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
+        className={`fixed inset-y-0 left-0 h-dvh w-[84vw] max-w-xs md:sticky md:top-0 bg-[var(--surface)] border-r border-[var(--border)] z-50 md:z-20 flex flex-col transition-all duration-200 ease-in-out shrink-0 select-none overflow-hidden ${
+          isOpen
+            ? 'translate-x-0 shadow-2xl pointer-events-auto'
+            : '-translate-x-full pointer-events-none'
+        } ${
+          isDesktopOpen
+            ? 'md:translate-x-0 md:pointer-events-auto md:w-64 lg:w-[272px] md:opacity-100 md:shadow-none'
+            : 'md:-translate-x-full md:pointer-events-none md:w-0 md:border-r-0 md:opacity-0 md:shadow-none'
         }`}
       >
-        {/* Top Branding Section */}
-        <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2.5 shrink-0 bg-[var(--surface)]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="relative shrink-0">
-              <AppLogo size={28} className="shrink-0" />
-              <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[var(--surface)]" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-base tracking-tight text-[var(--ink)] leading-none truncate">
-                  Edu<span className="text-amber-500 font-extrabold">Nexus</span>
+        <div className="flex flex-col h-full w-full md:w-64 lg:w-[272px] shrink-0">
+          {/* Top Brand Section */}
+          <div className="px-4 h-16 border-b border-[var(--border)] flex items-center justify-between gap-2.5 shrink-0 bg-[var(--surface)]">
+            <button
+              type="button"
+              onClick={() => !isTakingQuiz && handleTabClick('files')}
+              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+            >
+              <AppLogo size={34} className="shrink-0" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-display font-extrabold text-[15.5px] tracking-tight text-[var(--ink)] leading-none truncate">
+                  Edu<span className="text-[var(--accent)]">Nexus</span>
                 </span>
-                <span className="text-[9px] font-mono px-1 py-0.5 rounded-md bg-[var(--surface-higher)] text-[var(--accent)] border border-[var(--border)] leading-none font-bold">
-                  v2
+                <span className="text-[10px] font-semibold tracking-wide text-[var(--ink-muted)] mt-0.5 truncate">
+                  Learning Portal
                 </span>
               </div>
-              <span className="text-[9.5px] font-semibold tracking-wider uppercase text-amber-600 dark:text-amber-400 mt-0.5 truncate">
-                Learning Portal
-              </span>
-            </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="md:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
+              aria-label="Close menu"
+              title="Close menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            {onToggleDesktop && (
+              <button
+                type="button"
+                id="sidebar-collapse-btn"
+                onClick={onToggleDesktop}
+                className="hidden md:flex w-8 h-8 items-center justify-center rounded-full bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer shrink-0"
+                aria-label="Close sidebar"
+                title="Close sidebar"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
-          {/* Mobile close button with 40px touch hitbox */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
-            aria-label="Close menu"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
         {/* Scrollable Middle Container */}
-        <div className="flex-1 overflow-y-auto px-3 py-3.5 space-y-4 no-scrollbar">
-          {/* Active Class Switcher / Info Card */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-higher)]/70 p-2.5 space-y-2 transition-colors">
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
+        <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-5 no-scrollbar">
+          {/* Active Classroom Card */}
+          <div className="rounded-3xl bg-[var(--input-bg)]/85 p-3.5 space-y-2.5 transition-colors">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--ink-muted)] px-1">
               <span className="flex items-center gap-1.5">
                 <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>Classroom</span>
@@ -228,22 +240,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             {isAdmin ? (
-              /* Teacher / Admin Class Selector */
               <div className="space-y-2">
                 <div className="relative">
                   <select
                     value={selectedClassId}
                     onChange={(e) => onSelectClass && onSelectClass(e.target.value)}
-                    className="w-full text-xs font-semibold bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-lg px-2.5 py-2.5 pr-8 appearance-none focus:outline-hidden focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
+                    aria-label="Filter Workspace Class"
+                    className="w-full text-xs font-semibold bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-full pl-3.5 pr-8 py-2.5 appearance-none focus:outline-none focus:border-[var(--accent)] cursor-pointer shadow-2xs"
                   >
-                    <option value="all">🌐 All Classes (Combined View)</option>
+                    <option value="all">All Classes (Combined)</option>
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
-                        🎓 {c.name} {c.section ? `· Section ${c.section}` : ''}
+                        {c.name} {c.section ? `· Section ${c.section}` : ''}
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="w-4 h-4 text-[var(--ink-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-4 h-4 text-[var(--ink-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
 
                 {onManageClasses && (
@@ -253,7 +265,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onManageClasses();
                       if (onClose) onClose();
                     }}
-                    className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--accent)] transition cursor-pointer"
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--accent-soft)] border border-[var(--border)] text-[var(--accent)] transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Manage Classes</span>
@@ -261,10 +273,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
               </div>
             ) : (
-              /* Student Active Class Display */
-              <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
                 <div className="min-w-0">
-                  <div className="font-bold text-sm text-[var(--ink)] truncate">
+                  <div className="font-display font-bold text-[13px] text-[var(--ink)] truncate">
                     {activeClassName}
                   </div>
                   {activeClass?.section && (
@@ -273,18 +284,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Enrolled</span>
-                </div>
+                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full shrink-0">
+                  Enrolled
+                </span>
               </div>
             )}
           </div>
 
-          {/* Primary Navigation Menu (Materials, Homework, Syllabus, Tests) */}
+          {/* Primary Navigation Menu (Left Side) */}
           <div className="space-y-1.5">
-            <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-              Main Options
+            <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+              Workspace
             </div>
 
             <nav className="space-y-1" aria-label="Portal Navigation">
@@ -298,37 +308,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={() => handleTabClick(item.id)}
                     id={`sidebar-nav-${item.id}`}
-                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all cursor-pointer group relative ${
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-full text-left transition-all cursor-pointer group ${
                       isActive
-                        ? 'bg-[var(--surface-higher)] text-[var(--ink)] shadow-2xs border border-[var(--border)] font-semibold'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)]/60'
+                        ? 'bg-[var(--accent)] text-white shadow-sm'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)]'
                     }`}
                   >
-                    {/* Active Accent Bar on left */}
-                    {isActive && (
-                      <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-md bg-[var(--accent)]" />
-                    )}
-
-                    <div className="flex items-center gap-2.5 min-w-0 pl-0.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border transition-all ${
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform ${
                           isActive
-                            ? 'bg-[var(--accent)] text-white border-[var(--accent)] shadow-2xs'
+                            ? 'bg-white/20 text-white'
                             : `${item.iconBg} ${item.iconColor} group-hover:scale-105`
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
+                        <Icon className="w-4 h-4" />
                       </div>
 
                       <div className="flex flex-col min-w-0">
                         <span
                           className={`text-xs leading-snug truncate ${
-                            isActive ? 'font-bold text-[var(--ink)]' : 'font-medium'
+                            isActive ? 'font-bold text-white' : 'font-semibold text-[var(--ink)]'
                           }`}
                         >
                           {item.label}
                         </span>
-                        <span className="text-[10px] text-[var(--ink-muted)] truncate leading-none mt-0.5">
+                        <span
+                          className={`text-[10px] truncate leading-none mt-0.5 ${
+                            isActive ? 'text-white/80' : 'text-[var(--ink-muted)]'
+                          }`}
+                        >
                           {item.subtitle}
                         </span>
                       </div>
@@ -336,15 +345,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                     <div className="flex items-center gap-1 shrink-0">
                       {item.badge && !isActive && (
-                        <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                        <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
                           {item.badge}
                         </span>
                       )}
                       <span
-                        className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-md leading-none ${
+                        className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full leading-none ${
                           isActive
-                            ? 'bg-[var(--accent)]/15 text-[var(--accent)] font-bold border border-[var(--accent)]/20'
-                            : 'bg-[var(--surface-higher)] text-[var(--ink-muted)] border border-[var(--border)]'
+                            ? 'bg-white/25 text-white font-bold'
+                            : 'bg-[var(--input-bg)] text-[var(--ink-muted)]'
                         }`}
                       >
                         {item.count}
@@ -356,141 +365,169 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </nav>
           </div>
 
-          {/* Quick Actions & Tools Section */}
-          <div className="space-y-2 pt-2 border-t border-[var(--border)]/60">
-            <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-              {isAdmin ? 'Teacher Actions' : 'Student Center'}
-            </div>
-
+          {/* Role Actions & Tools (Left Side) */}
+          <div className="space-y-3 pt-3 border-t border-[var(--border)]">
             {isAdmin ? (
-              /* Teacher Quick Action Buttons */
-              <div className="space-y-1">
-                {onOpenUpload && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenUpload();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                    <span>Upload Material</span>
-                  </button>
-                )}
+              <>
+                <div className="space-y-1">
+                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                    Create &amp; Publish
+                  </div>
 
-                {onOpenCreateQuiz && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenCreateQuiz();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                    <span>Create Test / Exam</span>
-                  </button>
-                )}
+                  {onOpenUpload && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenUpload();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                      <span>Upload Material</span>
+                    </button>
+                  )}
 
-                {onOpenAddHomework && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenAddHomework();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span>Assign Homework</span>
-                  </button>
-                )}
+                  {onOpenCreateQuiz && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenCreateQuiz();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                      <span>Create Test / Exam</span>
+                    </button>
+                  )}
 
-                {onOpenAddLesson && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenAddLesson();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Add Syllabus Topic</span>
-                  </button>
-                )}
+                  {onOpenAddHomework && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenAddHomework();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-amber-500/12 text-amber-500 flex items-center justify-center shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                      <span>Assign Homework</span>
+                    </button>
+                  )}
 
-                {onManageSubjects && (
-                  <button
-                    type="button"
-                    id="sidebar-manage-subjects-btn"
-                    onClick={() => {
-                      onManageSubjects();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
-                  >
-                    <Tag className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                    <span>Manage Subjects</span>
-                  </button>
-                )}
+                  {onOpenAddLesson && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenAddLesson();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-emerald-500/12 text-emerald-500 flex items-center justify-center shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                      <span>Add Syllabus Topic</span>
+                    </button>
+                  )}
+                </div>
 
-                {onManageStudents && (
-                  <button
-                    type="button"
-                    id="sidebar-manage-students-btn"
-                    onClick={() => {
-                      onManageStudents();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] hover:text-[var(--accent)] transition cursor-pointer"
-                  >
-                    <KeyRound className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
-                    <span>Student Passwords</span>
-                  </button>
-                )}
+                <div className="space-y-1 pt-2 border-t border-[var(--border)]">
+                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                    Management
+                  </div>
 
-                {onOpenAdminProfile && (
-                  <button
-                    type="button"
-                    id="sidebar-admin-profile-btn"
-                    onClick={() => {
-                      onOpenAdminProfile();
-                      if (onClose) onClose();
-                    }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 mt-1 rounded-lg text-xs font-semibold text-[var(--ink)] bg-[var(--surface-higher)]/60 border border-[var(--border)]/70 hover:border-amber-500/40 hover:text-amber-500 transition cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <User className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <span className="truncate">My Profile</span>
-                    </span>
-                    <span className="text-[10px] font-medium text-[var(--ink-muted)] truncate max-w-[95px]">
-                      {adminName || 'Sudeep Shrestha'}
-                    </span>
-                  </button>
-                )}
+                  {onManageSubjects && (
+                    <button
+                      type="button"
+                      id="sidebar-manage-subjects-btn"
+                      onClick={() => {
+                        onManageSubjects();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <Tag className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 ml-1" />
+                      <span>Manage Subjects</span>
+                    </button>
+                  )}
 
-              </div>
+                  {onManageStudents && (
+                    <button
+                      type="button"
+                      id="sidebar-manage-students-btn"
+                      onClick={() => {
+                        onManageStudents();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 ml-1" />
+                      <span>Student Passwords</span>
+                    </button>
+                  )}
+
+                  {onOpenStudentIdPass && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenStudentIdPass();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-xs font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <CreditCard className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 ml-1" />
+                      <span>Student ID Directory</span>
+                    </button>
+                  )}
+
+                  {onOpenAdminProfile && (
+                    <button
+                      type="button"
+                      id="sidebar-admin-profile-btn"
+                      onClick={() => {
+                        onOpenAdminProfile();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2.5 mt-1 rounded-full text-xs font-semibold text-[var(--ink)] bg-[var(--input-bg)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0 ml-0.5">
+                        <User className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                        <span className="truncate">My Profile</span>
+                      </span>
+                      <span className="text-[10px] font-medium text-[var(--ink-muted)] truncate max-w-[95px]">
+                        {adminName || 'Admin'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </>
             ) : (
-              /* Student Center */
               <div className="space-y-2">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                  Student Center
+                </div>
                 {currentStudent ? (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-higher)]/60 p-3 space-y-2.5">
+                  <div className="rounded-3xl bg-[var(--input-bg)]/80 p-3.5 space-y-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full p-[2px] bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 flex items-center justify-center shrink-0">
-                        <div className="w-full h-full rounded-full bg-[var(--surface)] overflow-hidden flex items-center justify-center text-xs font-bold text-[var(--ink)]">
-                          {currentStudent.avatarUrl ? (
-                            <img
-                              src={currentStudent.avatarUrl}
-                              alt={currentStudent.name}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            currentStudent.name.charAt(0).toUpperCase()
-                          )}
-                        </div>
+                      <div className="w-9 h-9 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shrink-0 overflow-hidden text-xs font-bold">
+                        {currentStudent.avatarUrl ? (
+                          <img
+                            src={currentStudent.avatarUrl}
+                            alt={currentStudent.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          currentStudent.name.charAt(0).toUpperCase()
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-[var(--ink)] truncate">
@@ -512,9 +549,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onOpenStudentProfile();
                             if (onClose) onClose();
                           }}
-                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--ink)] transition cursor-pointer active:scale-[0.98]"
+                          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-[var(--ink)] transition cursor-pointer"
                         >
-                          <User className="w-3.5 h-3.5 text-sky-500" />
+                          <User className="w-3.5 h-3.5 text-[var(--accent)]" />
                           <span>My Profile</span>
                         </button>
                       )}
@@ -526,7 +563,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onOpenStudentSubmissions();
                             if (onClose) onClose();
                           }}
-                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-[var(--accent)] text-white hover:opacity-95 transition cursor-pointer shadow-xs active:scale-[0.98]"
+                          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold bg-[var(--accent)] text-white hover:bg-[var(--accent-vibrant)] transition cursor-pointer shadow-xs"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
                           <span>My Marks &amp; Submissions</span>
@@ -540,7 +577,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onStudentLogout();
                             if (onClose) onClose();
                           }}
-                          className="w-full flex items-center justify-center gap-1.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full text-[11px] font-semibold text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
                         >
                           <LogOut className="w-3 h-3" />
                           <span>Sign Out</span>
@@ -556,7 +593,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onOpenStudentAuth('login');
                         if (onClose) onClose();
                       }}
-                      className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[var(--accent)] hover:opacity-95 text-white text-xs font-bold transition cursor-pointer shadow-sm active:scale-[0.98]"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-vibrant)] text-white text-xs font-bold transition cursor-pointer shadow-sm"
                     >
                       <UserCheck className="w-4 h-4" />
                       <span>Student Login / Sign Up</span>
@@ -568,16 +605,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Mobile-Only Bottom Utility Controls (Only shown on small screens when drawer is open and header controls might be hidden) */}
-        <div className="p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-[var(--border)] bg-[var(--surface)] space-y-2 shrink-0 md:hidden">
+        {/* Mobile-Only Bottom Utility Controls */}
+        <div className="p-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-[var(--border)] bg-[var(--surface)] space-y-2 shrink-0 md:hidden">
           <div className="flex items-center justify-between gap-2">
-            {/* Theme Toggle Button */}
             {onToggleTheme && (
               <button
                 type="button"
                 onClick={onToggleTheme}
                 id="sidebar-theme-toggle"
-                className="flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-full bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer"
                 title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
                 {theme === 'dark' ? (
@@ -587,20 +623,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </>
                 ) : (
                   <>
-                    <Moon className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                    <Moon className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                     <span>Dark Mode</span>
                   </>
                 )}
               </button>
             )}
 
-            {/* Background Style Switcher */}
             <div className="shrink-0">
               <BackgroundPicker theme={theme} />
             </div>
           </div>
 
-          {/* Mode Switcher / Class Exit Button for Mobile Drawer */}
           {isAdmin ? (
             <button
               type="button"
@@ -609,10 +643,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 if (onClose) onClose();
               }}
               id="sidebar-admin-toggle"
-              className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-amber-500/40 text-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold transition cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold transition cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>Admin Mode Active (Switch)</span>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Exit Admin Mode</span>
             </button>
           ) : (
             !isTakingQuiz && onSwitchClass && (
@@ -623,13 +657,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   if (onClose) onClose();
                 }}
                 id="sidebar-exit-class-btn"
-                className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold transition cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-full bg-rose-500/10 hover:bg-rose-500/15 text-rose-500 dark:text-rose-400 text-xs font-semibold transition cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
                 <span>Exit Class</span>
               </button>
             )
           )}
+        </div>
         </div>
       </aside>
     </>

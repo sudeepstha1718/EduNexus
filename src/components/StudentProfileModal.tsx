@@ -271,7 +271,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -288,13 +288,13 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
         />
 
         {/* Top Bar */}
-        <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-higher)]/60 flex items-center justify-between gap-2 shrink-0">
           {view === 'profile' ? (
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-bold text-sm sm:text-base tracking-tight text-[var(--ink)] truncate">
                 @{profileStu.studentId}
               </span>
-              <BadgeCheck className="w-4 h-4 text-sky-500 shrink-0" />
+              <BadgeCheck className="w-4 h-4 text-[var(--accent)] shrink-0" />
             </div>
           ) : (
             <button
@@ -313,7 +313,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
             aria-label="Close Profile"
           >
             <X className="w-5 h-5" />
@@ -323,13 +323,13 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500 flex items-center gap-2 font-medium">
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500 flex items-center gap-2 font-medium">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
           {successMsg && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-500 flex items-center gap-2 font-medium">
+            <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-500 flex items-center gap-2 font-medium">
               <Check className="w-4 h-4 shrink-0" />
               <span>{successMsg}</span>
             </div>
@@ -360,7 +360,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-sky-500 hover:bg-sky-600 text-white border-2 border-[var(--surface)] flex items-center justify-center shadow cursor-pointer transition"
+                    className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white border-2 border-[var(--surface)] flex items-center justify-center shadow cursor-pointer transition"
                     title="Change photo"
                     aria-label="Change photo"
                   >
@@ -424,7 +424,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     )}
                     {(profileStu.fatherName || profileStu.motherName) && (
                       <div className="flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                        <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                         <span>
                           {[
                             profileStu.fatherName ? `Father: ${profileStu.fatherName}` : '',
@@ -439,7 +439,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                 )}
               </div>
 
-              {/* Instagram 2-Button Row */}
+              {/* Action 2-Button Row */}
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
@@ -448,7 +448,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     setErrorMsg(null);
                     setView('edit');
                   }}
-                  className="min-h-[38px] px-3 py-2 rounded-xl bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer"
+                  className="min-h-[38px] px-4 py-2 rounded-full bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer"
                 >
                   Edit profile
                 </button>
@@ -458,7 +458,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     setErrorMsg(null);
                     setView('password');
                   }}
-                  className="min-h-[38px] px-3 py-2 rounded-xl bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] border border-[var(--border)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer"
+                  className="min-h-[38px] px-4 py-2 rounded-full bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-xs font-semibold text-[var(--ink)] transition cursor-pointer"
                 >
                   Change password
                 </button>
@@ -502,7 +502,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
           {view === 'edit' && (
             <form onSubmit={handleSaveProfile} className="space-y-4">
               {avatarInput && (
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)]">
+                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--input-bg)]">
                   <div className="flex items-center gap-3">
                     <img
                       src={avatarInput}
@@ -515,7 +515,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setAvatarInput('')}
-                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Remove</span>
@@ -534,7 +534,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     placeholder="Your full name"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                    className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                   />
                 </div>
 
@@ -548,7 +548,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     value={usernameInput}
                     onChange={(e) => setUsernameInput(e.target.value)}
                     placeholder="e.g. STD-1A or alex15"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                    className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                   />
                 </div>
               </div>
@@ -568,7 +568,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                   value={bioInput}
                   onChange={(e) => setBioInput(e.target.value)}
                   placeholder="Write a short bio..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition resize-none"
+                  className="w-full px-4 py-3 rounded-2xl bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition resize-none"
                 />
               </div>
 
@@ -587,7 +587,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                       value={fatherInput}
                       onChange={(e) => setFatherInput(e.target.value)}
                       placeholder="Optional"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                      className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                     />
                   </div>
 
@@ -600,7 +600,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                       value={motherInput}
                       onChange={(e) => setMotherInput(e.target.value)}
                       placeholder="Optional"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                      className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                     />
                   </div>
 
@@ -613,7 +613,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                       value={phoneInput}
                       onChange={(e) => setPhoneInput(e.target.value)}
                       placeholder="Optional"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                      className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                     />
                   </div>
 
@@ -626,7 +626,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                       value={addressInput}
                       onChange={(e) => setAddressInput(e.target.value)}
                       placeholder="Optional"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                      className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                     />
                   </div>
                 </div>
@@ -636,14 +636,14 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setView('profile')}
-                  className="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-higher)] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer transition"
+                  className="px-5 py-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-higher)] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingProfile}
-                  className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer transition disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold cursor-pointer transition disabled:opacity-50"
                 >
                   {isSavingProfile ? 'Saving...' : 'Save Profile'}
                 </button>
@@ -659,19 +659,19 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                   Current Password *
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showCurrentPwd ? 'text' : 'password'}
                     required
                     value={currentPwd}
                     onChange={(e) => setCurrentPwd(e.target.value)}
                     placeholder="Enter current password"
-                    className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-10 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                    className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-11 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                   />
                   <button
                     type="button"
                     onClick={() => setShowCurrentPwd((p) => !p)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                     aria-label={showCurrentPwd ? 'Hide current password' : 'View current password'}
                   >
                     {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -684,19 +684,19 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                   New Password *
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showNewPwd ? 'text' : 'password'}
                     required
                     value={newPwd}
                     onChange={(e) => setNewPwd(e.target.value)}
                     placeholder="At least 3 characters"
-                    className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-10 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                    className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-11 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPwd((p) => !p)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                     aria-label={showNewPwd ? 'Hide new password' : 'View new password'}
                   >
                     {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -709,19 +709,19 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                   Confirm New Password *
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showConfirmPwd ? 'text' : 'password'}
                     required
                     value={confirmPwd}
                     onChange={(e) => setConfirmPwd(e.target.value)}
                     placeholder="Repeat new password"
-                    className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-10 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-sky-500 font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                    className="w-full input-with-left-icon input-with-right-icon !pl-11 !pr-11 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPwd((p) => !p)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                     aria-label={showConfirmPwd ? 'Hide confirm password' : 'View confirm password'}
                   >
                     {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -733,14 +733,14 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setView('profile')}
-                  className="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-higher)] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer transition"
+                  className="px-5 py-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-higher)] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingPwd}
-                  className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer transition disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold cursor-pointer transition disabled:opacity-50"
                 >
                   {isSavingPwd ? 'Updating...' : 'Update Password'}
                 </button>

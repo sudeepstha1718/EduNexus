@@ -454,23 +454,23 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200 print:p-0 print:static print:bg-white print:overflow-visible">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200 print:p-0 print:static print:bg-white print:overflow-visible">
       <div
         id="teacher-grade-modal"
-        className="bg-[var(--surface)] max-w-5xl lg:max-w-6xl xl:max-w-7xl w-full max-h-[92dvh] flex flex-col border border-[var(--border)] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden my-auto print:max-h-none print:overflow-visible print:border-none print:shadow-none print:w-full print:max-w-none print:rounded-none print:my-0 text-[var(--ink)]"
+        className="bg-[var(--surface)] max-w-5xl lg:max-w-6xl xl:max-w-7xl w-full max-h-[92dvh] flex flex-col border border-[var(--border)] rounded-3xl shadow-2xl overflow-hidden my-auto print:max-h-none print:overflow-visible print:border-none print:shadow-none print:w-full print:max-w-none print:rounded-none print:my-0 text-[var(--ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* TOP HEADER */}
-        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2.5 bg-[var(--surface-higher)] text-[var(--ink)] shrink-0 print:hidden">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="p-2 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 shrink-0">
-              <FileCheck className="w-4 h-4 text-blue-500" />
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2.5 bg-[var(--surface-higher)]/70 text-[var(--ink)] shrink-0 print:hidden">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="p-2.5 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 shrink-0">
+              <FileCheck className="w-4 h-4 text-[var(--accent)]" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xs sm:text-sm font-bold tracking-tight truncate text-[var(--ink)]">Student Answer Paper &amp; Grade Review</h2>
                 {isAdmin && (
-                  <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                  <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 shrink-0">
                     Teacher Mode • Editable
                   </span>
                 )}
@@ -483,7 +483,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
             {/* Live Score Pill in Header */}
-            <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1 rounded-lg shadow-2xs">
+            <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] px-3 py-1 rounded-full shadow-2xs">
               <span className="text-[10.5px] font-bold text-[var(--ink-muted)] uppercase tracking-wider hidden sm:inline">Score:</span>
               <span className="font-mono font-bold text-xs text-[var(--ink)]">
                 {evaluation.totalScore} / {evaluation.maxScore}
@@ -491,7 +491,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
               <span className="text-[10.5px] font-semibold text-[var(--ink-muted)]">
                 ({evaluation.percentage}%)
               </span>
-              <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-[11px] border border-amber-500/30">
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-[11px] border border-amber-500/30">
                 {evaluation.gradeLetter}
               </span>
             </div>
@@ -500,10 +500,10 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
               <button
                 type="button"
                 onClick={handleDirectPrint}
-                className="px-2.5 py-1.5 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)] rounded-lg transition cursor-pointer text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-2xs"
+                className="px-3.5 py-1.5 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] rounded-full transition cursor-pointer text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-2xs"
                 title="Print official student answer paper"
               >
-                <Printer className="w-3.5 h-3.5 text-blue-500" />
+                <Printer className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span className="hidden sm:inline">Print Paper</span>
                 <span className="sm:hidden">Print</span>
               </button>
@@ -511,7 +511,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-lg transition cursor-pointer shrink-0 shadow-2xs"
+              className="p-2 bg-[var(--surface)] hover:bg-[var(--input-bg)] border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-full transition cursor-pointer shrink-0 shadow-2xs"
               title="Close Dialog (Esc)"
             >
               <X className="w-4 h-4" />
@@ -523,15 +523,15 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
         <div
           className={
             showPrintPreview
-              ? 'flex-1 overflow-y-auto overflow-x-hidden bg-[var(--bg)] p-3 sm:p-5 space-y-3.5 print:p-0 print:m-0 print:overflow-visible print:bg-white print:block'
+              ? 'flex-1 overflow-y-auto overflow-x-hidden bg-slate-100/90 dark:bg-[#09090b] p-3 sm:p-5 space-y-3.5 print:p-0 print:m-0 print:overflow-visible print:bg-white print:block'
               : 'hidden print:block'
           }
         >
           {/* Clean Print Toolbar: ONLY School Name + Print Button */}
-          <div className="bg-[var(--surface-higher)] p-4 sm:p-5 border border-[var(--border)] rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 print:hidden shadow-xs">
+          <div className="bg-[var(--surface)] p-4 sm:p-5 border border-[var(--border)] rounded-3xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 print:hidden shadow-xs">
             {/* School Name Input */}
-            <div className="flex items-center gap-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3 py-2 flex-1 max-w-md shadow-2xs">
-              <School className="w-4 h-4 text-blue-500 shrink-0" />
+            <div className="flex items-center gap-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-full px-4 py-2 flex-1 max-w-md transition">
+              <School className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <input
                 type="text"
                 value={schoolName}
@@ -546,7 +546,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
               <button
                 type="button"
                 onClick={handleDirectPrint}
-                className="btn btn-primary flex-1 xs:flex-none px-4 py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-xs active:scale-95"
+                className="btn btn-primary flex-1 xs:flex-none px-5 py-2 text-xs font-bold rounded-full flex items-center justify-center gap-2 transition cursor-pointer shadow-xs active:scale-95"
                 title="Print directly using browser print dialog"
               >
                 <Printer className="w-4 h-4 shrink-0" />
@@ -556,10 +556,10 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPrintPreview(false)}
-                className="flex-1 xs:flex-none px-3.5 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)] rounded-xl transition cursor-pointer text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs"
+                className="flex-1 xs:flex-none px-4 py-2 border border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] text-[var(--ink)] rounded-full transition cursor-pointer text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs"
                 title="Return to grading editor"
               >
-                <ArrowLeft className="w-4 h-4 text-blue-500 shrink-0" />
+                <ArrowLeft className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <span>Back to Grading</span>
               </button>
             </div>
@@ -978,33 +978,33 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
         {/* MAIN GRADING & MARKS ADJUSTMENT VIEW */}
         {!showPrintPreview && (
-          <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 print:hidden">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 print:hidden">
             {/* STUDENT SUMMARY BANNER */}
-            <div className="bg-[var(--surface-higher)] p-3.5 sm:p-5 border border-[var(--border)] rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 shadow-xs">
-              <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center font-bold text-sm shadow-2xs shrink-0">
+            <div className="bg-[var(--surface-higher)]/70 p-4 sm:p-5 border border-[var(--border)] rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 shadow-xs">
+              <div className="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
+                <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center font-bold text-sm shadow-2xs shrink-0">
                   {submission.studentName ? submission.studentName[0].toUpperCase() : 'S'}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center flex-wrap gap-2">
                     <h3 className="font-bold text-sm sm:text-base text-[var(--ink)] truncate max-w-full">{submission.studentName}</h3>
-                    <span className="text-[11px] font-mono px-2 py-0.5 font-bold bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)] rounded-md shrink-0">
+                    <span className="text-[11px] font-mono px-2.5 py-0.5 font-bold bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)] rounded-full shrink-0">
                       Roll: {resolveStudentRollNo(submission.studentRoll, submission.studentId)}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ink-muted)] mt-1 font-medium">
                     <span className="flex items-center gap-1">
-                      <Layers className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <Layers className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                       {classNameStr}
                     </span>
                     <span aria-hidden="true">•</span>
                     <span className="flex items-center gap-1">
-                      <BookOpen className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <BookOpen className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                       {submission.subject || evaluation.subject || 'General'}
                     </span>
                     <span aria-hidden="true">•</span>
                     <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <Calendar className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                       {new Date(submission.submittedAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -1016,11 +1016,11 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                 <div className="text-left sm:text-right">
                   <div className="text-[10.5px] font-bold text-[var(--ink-muted)] uppercase tracking-wider">Score Awarded</div>
                   <div className="text-xl sm:text-2xl font-bold font-mono text-[var(--ink)] leading-none mt-0.5">
-                    <span className="text-blue-600 dark:text-blue-400">{evaluation.totalScore}</span> / {evaluation.maxScore}{' '}
+                    <span className="text-[var(--accent)]">{evaluation.totalScore}</span> / {evaluation.maxScore}{' '}
                     <span className="text-xs font-semibold text-[var(--ink-muted)]">({evaluation.percentage}%)</span>
                   </div>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold text-base flex items-center justify-center shadow-2xs shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold text-base flex items-center justify-center shadow-2xs shrink-0">
                   {evaluation.gradeLetter}
                 </div>
               </div>
@@ -1029,7 +1029,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
             {/* SECTION HEADER */}
             <div className="flex items-center justify-between pb-1">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">
@@ -1040,7 +1040,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                 </span>
               </div>
               {isLoadingQuestions && (
-                <span className="text-xs font-semibold text-blue-500 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[var(--accent)] flex items-center gap-1.5">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                   Loading...
                 </span>
@@ -1049,13 +1049,13 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
             {/* QUESTIONS LIST */}
             {isLoadingQuestions && evaluation.questions.length === 0 ? (
-              <div className="bg-[var(--surface-higher)] p-10 border border-[var(--border)] rounded-2xl text-center space-y-3 shadow-xs">
-                <RefreshCw className="w-8 h-8 text-blue-500 animate-spin mx-auto" />
+              <div className="bg-[var(--surface-higher)]/70 p-10 border border-[var(--border)] rounded-3xl text-center space-y-3 shadow-xs">
+                <RefreshCw className="w-8 h-8 text-[var(--accent)] animate-spin mx-auto" />
                 <h4 className="text-sm font-bold text-[var(--ink)]">Loading Assessment Questions &amp; Student Responses...</h4>
                 <p className="text-xs text-[var(--ink-muted)]">Retrieving question details, options, and student answer keys.</p>
               </div>
             ) : evaluation.questions.length === 0 ? (
-              <div className="bg-[var(--surface-higher)] p-10 border border-dashed border-[var(--border)] rounded-2xl text-center space-y-3 shadow-xs">
+              <div className="bg-[var(--surface-higher)]/70 p-10 border border-dashed border-[var(--border)] rounded-3xl text-center space-y-3 shadow-xs">
                 <HelpCircle className="w-10 h-10 text-[var(--ink-muted)] mx-auto" />
                 <h4 className="text-sm font-bold text-[var(--ink)]">No Questions Loaded Yet</h4>
                 <p className="text-xs text-[var(--ink-muted)] max-w-md mx-auto">
@@ -1064,7 +1064,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => loadQuestionsData(submission.id)}
-                  className="btn btn-primary px-4 py-2 text-xs font-bold rounded-xl cursor-pointer inline-flex items-center gap-2 shadow-xs"
+                  className="btn btn-primary px-5 py-2.5 text-xs font-bold rounded-full cursor-pointer inline-flex items-center gap-2 shadow-xs"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Fetch Assessment Questions</span>
@@ -1083,34 +1083,34 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                   return (
                     <div
                       key={q.questionId || idx}
-                      className="bg-[var(--surface)] p-4 sm:p-5 border border-[var(--border)] rounded-2xl space-y-4 shadow-xs"
+                      className="bg-[var(--surface)] p-4 sm:p-5 border border-[var(--border)] rounded-3xl space-y-4 shadow-xs"
                     >
                       {/* Question Header & Marks Toolbar */}
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
                         <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                          <span className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-500/20">
+                          <span className="w-8 h-8 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] font-bold text-xs flex items-center justify-center shrink-0 border border-[var(--accent)]/20">
                             Q{idx + 1}
                           </span>
-                          <span className="font-semibold text-sm sm:text-base text-[var(--ink)] leading-snug break-words flex-1">
+                          <span className="font-semibold text-sm sm:text-base text-[var(--ink)] leading-snug break-words flex-1 pt-0.5">
                             {cleanQuestionPrompt(q.questionText || `Question ${idx + 1}`)}
                           </span>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0 justify-start lg:justify-end">
-                          <span className={`px-2.5 py-1 text-xs font-bold rounded-lg border flex items-center gap-1.5 ${status.bg}`}>
+                          <span className={`px-3 py-1 text-xs font-bold rounded-full border flex items-center gap-1.5 ${status.bg}`}>
                             {status.icon}
                             <span>{status.label}</span>
                           </span>
 
                           {deduction > 0 && (
-                            <span className="px-2 py-0.5 bg-rose-500/10 border border-rose-500/30 text-rose-500 rounded-lg text-[11px] font-bold">
+                            <span className="px-2.5 py-0.5 bg-rose-500/10 border border-rose-500/30 text-rose-500 rounded-full text-[11px] font-bold">
                               Deduction: -{deduction.toFixed(1)}
                             </span>
                           )}
 
                           {/* Marks Input & Quick Actions */}
                           {isAdmin ? (
-                            <div className="flex flex-wrap items-center gap-1.5 bg-[var(--surface-higher)] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[var(--border)] shadow-2xs max-w-full">
+                            <div className="flex flex-wrap items-center gap-1.5 bg-[var(--surface-higher)]/70 px-3 py-1.5 rounded-2xl border border-[var(--border)] shadow-2xs max-w-full">
                               <span className="text-xs font-bold text-[var(--ink-muted)] whitespace-nowrap">Marks:</span>
                               <input
                                 type="number"
@@ -1122,7 +1122,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                   const val = e.target.value;
                                   handleScoreChange(idx, val === '' ? 0 : parseFloat(val) || 0);
                                 }}
-                                className="w-16 px-2 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-xs font-bold text-[var(--ink)] text-center focus:outline-none focus:border-blue-500 shadow-2xs"
+                                className="w-16 px-2.5 py-1 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] rounded-full text-xs font-bold text-[var(--ink)] text-center focus:outline-none transition"
                               />
                               <span className="text-xs font-bold text-[var(--ink-muted)] whitespace-nowrap">/ {q.maxPoints}</span>
 
@@ -1133,7 +1133,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleSetFullMarks(idx)}
-                                  className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
+                                  className="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
                                   title="Give Full Marks"
                                 >
                                   Full ({q.maxPoints})
@@ -1141,7 +1141,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleQuickAdd(idx, 0.5)}
-                                  className="px-1.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
+                                  className="px-2 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
                                   title="Add 0.5 marks"
                                 >
                                   +0.5
@@ -1149,7 +1149,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleQuickAdd(idx, 1)}
-                                  className="px-1.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
+                                  className="px-2 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
                                   title="Add 1.0 mark"
                                 >
                                   +1.0
@@ -1157,7 +1157,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleQuickDeduct(idx, 0.5)}
-                                  className="px-1.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
+                                  className="px-2 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
                                   title="Deduct 0.5 marks"
                                 >
                                   -0.5
@@ -1165,7 +1165,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleSetZeroMarks(idx)}
-                                  className="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
+                                  className="px-2.5 py-1 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[11px] font-bold cursor-pointer transition whitespace-nowrap active:scale-95"
                                   title="Set to 0 marks (Incorrect)"
                                 >
                                   0 (Zero)
@@ -1173,7 +1173,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <span className="text-xs font-bold text-[var(--ink)] bg-[var(--surface-higher)] px-3 py-1.5 rounded-xl border border-[var(--border)]">
+                            <span className="text-xs font-bold text-[var(--ink)] bg-[var(--surface-higher)]/70 px-3.5 py-1.5 rounded-full border border-[var(--border)]">
                               {q.pointsAwarded} / {q.maxPoints} Marks
                             </span>
                           )}
@@ -1186,16 +1186,16 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                         const figUrl = typeof rawFig === 'string' && rawFig.trim().length > 0 ? rawFig.trim() : null;
                         if (!figUrl) return null;
                         return (
-                          <div className="p-3 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl space-y-2">
+                          <div className="p-3.5 bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-2xl space-y-2">
                             <div className="text-[11px] font-bold text-[var(--ink-muted)] uppercase tracking-wider flex items-center gap-1.5">
-                              <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
+                              <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
                               <span>Question Figure / Diagram:</span>
                             </div>
-                            <div className="max-w-md overflow-hidden border border-[var(--border)] bg-[var(--surface)] rounded-lg p-2">
+                            <div className="max-w-md overflow-hidden border border-[var(--border)] bg-[var(--surface)] rounded-2xl p-2">
                               <img
                                 src={figUrl}
                                 alt={`Figure for Question ${idx + 1}`}
-                                className="max-h-60 w-auto max-w-full mx-auto object-contain rounded"
+                                className="max-h-60 w-auto max-w-full mx-auto object-contain rounded-xl"
                                 referrerPolicy="no-referrer"
                                 loading="eager"
                               />
@@ -1206,17 +1206,17 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
                       {/* MULTIPLE-CHOICE OPTIONS (IF MCQ) */}
                       {Array.isArray(q.options) && q.options.length > 0 ? (
-                        <div className="p-3 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl space-y-2">
+                        <div className="p-3.5 bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-2xl space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--ink-muted)]">
                             <span className="uppercase tracking-wider text-[11px] font-bold">
-                              Options &amp; Student's Choice:
+                              Options &amp; Student&apos;s Choice:
                             </span>
                             <span>
-                              Student ticked: <strong className="text-blue-600 dark:text-blue-400 font-bold">{studentAnswerStr}</strong>
+                              Student ticked: <strong className="text-[var(--accent)] font-bold">{studentAnswerStr}</strong>
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                             {q.options.map((opt: string, optIdx: number) => {
                               const optLetter = String.fromCharCode(65 + optIdx);
                               const isStudent = isOptionSelected(q.studentAnswer, opt, optIdx, q.selectedOptionId);
@@ -1230,21 +1230,21 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                               if (isStudent && isKey) {
                                 border = 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold';
                                 badge = (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500 text-white font-bold shrink-0 whitespace-nowrap">
+                                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500 text-white font-bold shrink-0 whitespace-nowrap">
                                     Student Choice (Right ✓)
                                   </span>
                                 );
                               } else if (isStudent && !isKey) {
                                 border = 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300 font-semibold';
                                 badge = (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-500 text-white font-bold shrink-0 whitespace-nowrap">
+                                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-500 text-white font-bold shrink-0 whitespace-nowrap">
                                     Student Choice (Wrong ✗)
                                   </span>
                                 );
                               } else if (!isStudent && isKey) {
                                 border = 'border-emerald-500/30 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 font-medium';
                                 badge = (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 font-bold shrink-0 whitespace-nowrap">
+                                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 font-bold shrink-0 whitespace-nowrap">
                                     Correct Key
                                   </span>
                                 );
@@ -1253,15 +1253,15 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                               return (
                                 <div
                                   key={optIdx}
-                                  className={`p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs transition overflow-hidden ${border}`}
+                                  className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs transition overflow-hidden ${border}`}
                                 >
                                   <div className="flex items-center gap-2 flex-1 min-w-0">
-                                    <span className="w-5 h-5 rounded-md bg-[var(--surface-higher)] border border-[var(--border)] text-[var(--ink)] text-[10px] font-bold flex items-center justify-center shrink-0">
+                                    <span className="w-6 h-6 rounded-full bg-[var(--surface-higher)] border border-[var(--border)] text-[var(--ink)] text-[10px] font-bold flex items-center justify-center shrink-0">
                                       {optLetter}
                                     </span>
                                     <span className="text-xs break-words whitespace-normal leading-snug flex-1 min-w-0">{cleanOpt}</span>
                                     {optImg && (
-                                      <img src={optImg} alt={`Option ${optLetter}`} className="h-7 max-w-[60px] object-contain border border-[var(--border)] rounded p-0.5 ml-1 inline-block shrink-0" referrerPolicy="no-referrer" />
+                                      <img src={optImg} alt={`Option ${optLetter}`} className="h-7 max-w-[60px] object-contain border border-[var(--border)] rounded-lg p-0.5 ml-1 inline-block shrink-0" referrerPolicy="no-referrer" />
                                     )}
                                   </div>
                                   {badge}
@@ -1273,14 +1273,14 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                       ) : (
                         /* NON-MCQ ANSWERS COMPARISON BOX */
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <div className="p-3 bg-[var(--surface-higher)] border border-[var(--border)] rounded-xl space-y-1.5">
+                          <div className="p-3.5 bg-[var(--surface-higher)]/70 border border-[var(--border)] rounded-2xl space-y-2">
                             <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
                               <span className="flex items-center gap-1.5 font-bold">
-                                <User className="w-3.5 h-3.5 text-blue-500" />
-                                Student's Submitted Answer:
+                                <User className="w-3.5 h-3.5 text-[var(--accent)]" />
+                                Student&apos;s Submitted Answer:
                               </span>
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                                   q.pointsAwarded >= q.maxPoints
                                     ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                                     : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
@@ -1289,19 +1289,19 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                 {q.pointsAwarded >= q.maxPoints ? 'Right ✓' : 'Wrong ✗'}
                               </span>
                             </div>
-                            <div className="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-xs sm:text-sm font-mono text-[var(--ink)] break-words whitespace-pre-wrap">
+                            <div className="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-xs sm:text-sm font-mono text-[var(--ink)] break-words whitespace-pre-wrap">
                               {studentAnswerStr}
                             </div>
                           </div>
 
-                          <div className="p-3 bg-[var(--surface-higher)] border border-blue-500/30 rounded-xl space-y-1.5">
-                            <div className="flex items-center justify-between text-xs font-bold text-blue-600 dark:text-blue-400">
+                          <div className="p-3.5 bg-[var(--accent-soft)]/35 border border-[var(--accent)]/25 rounded-2xl space-y-2">
+                            <div className="flex items-center justify-between text-xs font-bold text-[var(--accent)]">
                               <span className="flex items-center gap-1.5">
                                 <Check className="w-3.5 h-3.5" />
                                 Teacher Model Solution:
                               </span>
                             </div>
-                            <div className="p-2.5 bg-[var(--surface)] border border-blue-500/20 rounded-lg text-xs sm:text-sm font-mono text-blue-600 dark:text-blue-400 break-words whitespace-pre-wrap">
+                            <div className="p-3 bg-[var(--surface)] border border-[var(--accent)]/20 rounded-xl text-xs sm:text-sm font-mono text-[var(--accent)] break-words whitespace-pre-wrap">
                               {q.correctAnswer || 'Standard model answer specified in test'}
                             </div>
                           </div>
@@ -1310,13 +1310,13 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
                       {/* Multi-item sub evaluations (blanks / match pairs) */}
                       {Array.isArray(q.subEvaluations) && q.subEvaluations.length > 0 && (
-                        <div className="bg-[var(--surface-higher)] p-3 border border-[var(--border)] rounded-xl space-y-2">
+                        <div className="bg-[var(--surface-higher)]/70 p-3.5 border border-[var(--border)] rounded-2xl space-y-2">
                           <h5 className="text-[11px] font-bold text-[var(--ink-muted)] uppercase tracking-wider">Sub-Part Item Breakdown:</h5>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {q.subEvaluations.map((se: any, sIdx: number) => (
                               <div
                                 key={sIdx}
-                                className={`p-2.5 rounded-lg border text-xs space-y-1 ${
+                                className={`p-3 rounded-2xl border text-xs space-y-1 ${
                                   se.isCorrect === true || se.isCorrect === 'true'
                                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                                     : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
@@ -1343,9 +1343,9 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
         )}
 
         {/* FOOTER ACTIONS */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--border)] bg-[var(--surface-higher)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 print:hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--border)] bg-[var(--surface-higher)]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 print:hidden">
           {saveError ? (
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-500 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-lg">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-500 bg-rose-500/10 border border-rose-500/30 px-3.5 py-1.5 rounded-full">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{saveError}</span>
             </div>
@@ -1357,16 +1357,16 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPrintPreview(false)}
-                className="flex-1 sm:flex-none px-4 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)] text-xs font-semibold rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
+                className="flex-1 sm:flex-none px-4 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] text-xs font-semibold rounded-full transition cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
               >
-                <ArrowLeft className="w-4 h-4 text-blue-500" />
+                <ArrowLeft className="w-4 h-4 text-[var(--accent)]" />
                 <span>Back to Grading</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 sm:flex-none px-4 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs font-semibold rounded-xl transition cursor-pointer shadow-2xs"
+                className="flex-1 sm:flex-none px-4 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs font-semibold rounded-full transition cursor-pointer shadow-2xs"
               >
                 Close Viewer
               </button>
@@ -1377,7 +1377,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                 type="button"
                 onClick={handleSaveGrade}
                 disabled={isSaving}
-                className="btn btn-primary flex-1 sm:flex-none px-5 py-2 text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-xs active:scale-95 disabled:opacity-50"
+                className="btn btn-primary flex-1 sm:flex-none px-5 py-2 text-xs font-bold rounded-full transition cursor-pointer flex items-center justify-center gap-2 shadow-xs active:scale-95 disabled:opacity-50"
               >
                 {isSaving ? (
                   <>

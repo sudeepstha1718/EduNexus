@@ -469,16 +469,16 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-1.5 xs:p-2 sm:p-5 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/55 backdrop-blur-sm flex items-center justify-center p-1.5 xs:p-2 sm:p-5 animate-in fade-in duration-200">
       <div
         id="quiz-editor-modal"
-        className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-xl sm:rounded-3xl w-full max-w-4xl xl:max-w-5xl 2xl:max-w-6xl overflow-hidden flex flex-col max-h-[95vh] shadow-2xl transition-all"
+        className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-2xl sm:rounded-3xl w-full max-w-4xl xl:max-w-5xl 2xl:max-w-6xl overflow-hidden flex flex-col max-h-[95vh] shadow-2xl transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[var(--surface-higher)] text-[var(--ink)] px-3.5 sm:px-6 py-3 sm:py-4 flex items-center justify-between border-b border-[var(--border)] shrink-0 gap-2">
+        <div className="bg-[var(--surface-higher)]/70 text-[var(--ink)] px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-[var(--border)] shrink-0 gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shrink-0">
               <FileQuestion className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -492,7 +492,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 sm:p-2 bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--border)] rounded-xl transition cursor-pointer shrink-0 shadow-xs"
+            className="p-2 hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-full transition cursor-pointer shrink-0"
           >
             <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -501,20 +501,20 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-3 xs:p-4 sm:p-6 space-y-4 sm:space-y-6 bg-[var(--bg)]">
           {validationError && (
-            <div className="bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 px-4 py-3 rounded-xl text-xs font-semibold">
+            <div className="bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 px-4 py-3 rounded-2xl text-xs font-semibold">
               {validationError}
             </div>
           )}
 
           {/* Basic Assessment Metadata */}
-          <div className="bg-[var(--surface)] p-4 sm:p-5 rounded-2xl border border-[var(--border)] space-y-4 shadow-xs">
+          <div className="bg-[var(--surface)] p-4 sm:p-5 rounded-3xl border border-[var(--border)] space-y-4 shadow-xs">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
               General Assessment Information
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="sm:col-span-2 space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
                   Assessment Title <span className="text-amber-500">*</span>
                 </label>
                 <input
@@ -523,16 +523,16 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Chapter 4: Cell Structure & Cellular Respiration Quiz"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">Target Class</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">Target Class</label>
                 <select
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs sm:text-sm text-[var(--ink)] outline-none cursor-pointer transition shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none cursor-pointer transition"
                 >
                   <option value="all">All Classes / Universal Test</option>
                   {classes.map((cls) => (
@@ -543,12 +543,12 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                 </select>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">Subject</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">Subject</label>
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs sm:text-sm text-[var(--ink)] outline-none cursor-pointer transition shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none cursor-pointer transition"
                 >
                   {subjects
                     .filter((sub) => sub.id !== 'all' && sub.name.toLowerCase() !== 'all subjects')
@@ -560,8 +560,8 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                 </select>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
                   Time Limit (Minutes){' '}
                   <span className="text-[var(--ink-muted)] font-normal">(0 = Untimed)</span>
                 </label>
@@ -571,32 +571,32 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                   max="360"
                   value={timeLimitMinutes}
                   onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">Publish Status</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">Publish Status</label>
                 <button
                   type="button"
                   onClick={() => setIsPublished(!isPublished)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-between transition cursor-pointer shadow-2xs ${
+                  className={`w-full px-4 py-2.5 rounded-full border text-xs sm:text-sm font-bold flex items-center justify-between transition cursor-pointer ${
                     isPublished
-                      ? 'bg-blue-500/10 border-blue-500/40 text-blue-600 dark:text-blue-400'
-                      : 'bg-[var(--surface-higher)] border-[var(--border)] text-[var(--ink-muted)]'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent)]/30 text-[var(--accent)]'
+                      : 'bg-[var(--input-bg)] border-[var(--input-border)] text-[var(--ink-muted)]'
                   }`}
                 >
                   <span>{isPublished ? 'Published (Live for Students)' : 'Draft (Hidden)'}</span>
                   {isPublished ? (
-                    <ToggleRight className="w-5 h-5 text-blue-500" />
+                    <ToggleRight className="w-5 h-5 text-[var(--accent)]" />
                   ) : (
                     <ToggleLeft className="w-5 h-5 text-[var(--ink-muted)]" />
                   )}
                 </button>
               </div>
 
-              <div className="sm:col-span-2 space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
                   Instructions / Description
                 </label>
                 <textarea
@@ -604,7 +604,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="e.g. Read each question carefully. You may answer in full sentences where requested."
-                  className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs sm:text-sm text-[var(--ink)] outline-none transition shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
                 />
               </div>
             </div>
@@ -615,10 +615,10 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-blue-500" /> Assessment Questions ({questions.length})
+                  <Layers className="w-4 h-4 text-[var(--accent)]" /> Assessment Questions ({questions.length})
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Total Marks: <strong className="text-blue-600 dark:text-blue-400 font-bold">{totalPoints} pts</strong>
+                  Total Marks: <strong className="text-[var(--accent)] font-bold">{totalPoints} pts</strong>
                 </p>
               </div>
 
@@ -644,11 +644,11 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                       }}
                       onClick={() => handleButtonClick(type)}
                       title={`Click: Add ${label} • Hold / Right-click: Set marks (${currentDefault} pts)`}
-                      className="group select-none relative px-2 xs:px-2.5 sm:px-3 py-1.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] hover:border-blue-500/50 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      className="group select-none relative px-3 py-1.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-higher)] text-[var(--ink)] border border-[var(--border)] hover:border-[var(--accent)]/50 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
-                      <Plus className="w-3.5 h-3.5 text-blue-500 group-hover:rotate-90 transition-transform duration-200" />
+                      <Plus className="w-3.5 h-3.5 text-[var(--accent)] group-hover:rotate-90 transition-transform duration-200" />
                       <span>{label}</span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--surface-higher)] text-[var(--ink-muted)] group-hover:text-blue-600 dark:group-hover:text-blue-400 border border-[var(--border)]">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--input-bg)] text-[var(--ink-muted)] group-hover:text-[var(--accent)]">
                         {currentDefault}m
                       </span>
                     </button>
@@ -668,15 +668,15 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
               return (
                 <div
                   key={qKey}
-                  className="bg-[var(--surface)] p-3 xs:p-4 sm:p-5 border border-[var(--border)] rounded-xl sm:rounded-3xl space-y-4 relative shadow-xs"
+                  className="bg-[var(--surface)] p-4 sm:p-5 border border-[var(--border)] rounded-3xl space-y-4 relative shadow-xs"
                 >
                   {/* Top Bar of Card */}
                   <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[var(--border)]">
                     <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                      <span className="w-7 h-7 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 font-mono font-bold text-xs flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink)] bg-[var(--surface-higher)] border border-[var(--border)] px-2.5 py-1 rounded-lg">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink)] bg-[var(--input-bg)] px-3 py-1 rounded-full">
                         {q.type.replace('_', ' ')}
                       </span>
                     </div>
@@ -693,7 +693,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                           onChange={(e) =>
                             handleUpdateQuestion(idx, 'points', Number(e.target.value) || 1)
                           }
-                          className="w-16 px-2.5 py-1 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs font-bold text-[var(--ink)] text-center outline-none rounded-xl"
+                          className="w-16 px-2.5 py-1 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-bold text-[var(--ink)] text-center outline-none rounded-full"
                         />
                       </div>
 
@@ -702,7 +702,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDuplicateQuestion(idx)}
-                          className="p-1.5 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                          className="px-2.5 py-1.5 rounded-full text-[var(--accent)] hover:bg-[var(--accent-soft)] transition cursor-pointer flex items-center gap-1"
                           title="Duplicate this question"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -712,7 +712,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                           type="button"
                           onClick={() => handleMoveQuestion(idx, 'up')}
                           disabled={idx === 0}
-                          className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition disabled:opacity-30 cursor-pointer"
+                          className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition disabled:opacity-30 cursor-pointer"
                           title="Move Question Up"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -721,7 +721,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                           type="button"
                           onClick={() => handleMoveQuestion(idx, 'down')}
                           disabled={idx === questions.length - 1}
-                          className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition disabled:opacity-30 cursor-pointer"
+                          className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition disabled:opacity-30 cursor-pointer"
                           title="Move Question Down"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -729,7 +729,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteQuestion(idx)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition cursor-pointer ml-1"
+                          className="p-1.5 rounded-full text-rose-500 hover:bg-rose-500/10 transition cursor-pointer ml-1"
                           title="Delete Question"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -741,7 +741,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                     {/* Question Prompt Field */}
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-xs font-semibold text-[var(--ink)] block">
+                        <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
                           Question Prompt / Statement <span className="text-amber-500">*</span>
                         </label>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -751,10 +751,10 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               onClick={() => {
                                 setShowImageUploadMap((prev) => ({ ...prev, [qKey]: true }));
                               }}
-                              className="text-xs text-[var(--ink)] hover:text-blue-600 bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer border border-[var(--border)] shadow-2xs"
+                              className="text-xs text-[var(--ink)] hover:text-[var(--accent)] bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] px-3 py-1 rounded-full flex items-center gap-1.5 transition cursor-pointer border border-[var(--border)] shadow-2xs"
                               title="Attach a photo, diagram, geometry figure, or science illustration to this question"
                             >
-                              <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
+                              <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
                               <span>+ Attach Photo</span>
                             </button>
                           )}
@@ -765,7 +765,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                 setShowImageUploadMap((prev) => ({ ...prev, [qKey]: false }));
                                 handleUpdateQuestion(idx, 'imageUrl', undefined);
                               }}
-                              className="text-xs text-amber-500 bg-[var(--surface-higher)] border border-amber-500/30 px-2.5 py-1 rounded-xl flex items-center gap-1 transition cursor-pointer"
+                              className="text-xs text-amber-500 bg-[var(--surface-higher)] border border-amber-500/30 px-3 py-1 rounded-full flex items-center gap-1 transition cursor-pointer"
                               title="Cancel photo attachment"
                             >
                               <X className="w-3 h-3" />
@@ -776,17 +776,17 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                             type="button"
                             onClick={() => handleGenerateAiSolution(idx)}
                             disabled={aiGeneratingIndex === idx || !q.questionText.trim()}
-                            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:opacity-80 bg-blue-500/10 border border-blue-500/30 px-3 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40"
+                            className="text-xs font-bold text-[var(--accent)] hover:opacity-80 bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-3 py-1 rounded-full flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40"
                             title="Auto-draft the teacher solution and rubric for this prompt"
                           >
                             {aiGeneratingIndex === idx ? (
                               <>
-                                <RefreshCw className="w-3 h-3 animate-spin text-blue-500" />
+                                <RefreshCw className="w-3 h-3 animate-spin" />
                                 <span>Drafting with AI...</span>
                               </>
                             ) : (
                               <>
-                                <Wand2 className="w-3 h-3 text-blue-500" />
+                                <Wand2 className="w-3 h-3" />
                                 <span>Auto-Generate Solution with AI</span>
                               </>
                             )}
@@ -799,13 +799,13 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         value={q.questionText}
                         onChange={(e) => handleUpdateQuestion(idx, 'questionText', e.target.value)}
                         placeholder="Type the question statement or problem here..."
-                        className="w-full px-3.5 py-2.5 bg-[var(--surface-higher)] focus:border-blue-500 border border-[var(--border)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-xl transition shadow-2xs"
+                        className="w-full px-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-2xl transition"
                       />
                     </div>
 
                     {/* Question Image / Photo Upload */}
                     {isImageVisible && (
-                      <div className="bg-[var(--surface-higher)] p-3.5 sm:p-4 border border-[var(--border)] rounded-2xl space-y-2">
+                      <div className="bg-[var(--surface-higher)]/70 p-3.5 sm:p-4 border border-[var(--border)] rounded-2xl space-y-2">
                         <ImageUploadField
                           value={q.imageUrl || ''}
                           onChange={(val) => {
@@ -830,14 +830,14 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                     {/* Sub-Questions (a, b, c) Builder - for picture questions, questions with images, or questions with subquestions */}
                     {(Boolean(q.imageUrl && q.imageUrl.trim()) || q.type === 'picture_question' || (q.subQuestions && q.subQuestions.length > 0)) && (
-                      <div className="space-y-4 bg-[var(--surface-higher)] p-4 border border-[var(--border)] rounded-2xl">
+                      <div className="space-y-4 bg-[var(--surface-higher)]/70 p-4 border border-[var(--border)] rounded-2xl">
                         {/* Sub-Questions Builder Header */}
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                                <ListOrdered className="w-4 h-4 text-blue-500" />
-                                Sub-Questions / Multi-Part Tasks (e.g. (a), (b), (c)) & Sub-MCQs
+                                <ListOrdered className="w-4 h-4 text-[var(--accent)]" />
+                                Sub-Questions / Multi-Part Tasks (e.g. (a), (b), (c)) &amp; Sub-MCQs
                               </label>
                               <p className="text-[11px] text-[var(--ink-muted)]">
                                 Add structured sub-questions or sub-MCQs based on the picture or diagram. Each sub-question has its own points and teacher reference solution.
@@ -871,7 +871,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                   const combinedRef = updatedSubQs.map(sq => `${sq.label} ${sq.correctAnswer}`).filter(Boolean).join('; ');
                                   if (combinedRef) handleUpdateQuestion(idx, 'correctAnswer', combinedRef);
                                 }}
-                                className="px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-blue-600 dark:text-blue-400 border border-[var(--border)] text-xs font-bold flex items-center gap-1 rounded-xl transition cursor-pointer shadow-2xs"
+                                className="px-3.5 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--accent)] border border-[var(--border)] text-xs font-bold flex items-center gap-1 rounded-full transition cursor-pointer shadow-2xs"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>+ Text Sub-Question</span>
@@ -905,7 +905,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                   const combinedRef = updatedSubQs.map(sq => `${sq.label} ${sq.correctAnswer}`).filter(Boolean).join('; ');
                                   if (combinedRef) handleUpdateQuestion(idx, 'correctAnswer', combinedRef);
                                 }}
-                                className="px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 text-xs font-bold flex items-center gap-1 rounded-xl transition cursor-pointer shadow-2xs"
+                                className="px-3.5 py-1.5 bg-[var(--accent-soft)] hover:bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/25 text-xs font-bold flex items-center gap-1 rounded-full transition cursor-pointer shadow-2xs"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>+ Sub-MCQ</span>
@@ -933,7 +933,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                             newSubQs[sqIdx] = { ...sq, label: e.target.value };
                                             handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                           }}
-                                          className="w-12 px-2 py-1 bg-[var(--surface-higher)] border border-[var(--border)] font-mono font-bold text-xs text-center text-blue-600 dark:text-blue-400 rounded-lg outline-none"
+                                          className="w-12 px-2 py-1 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] font-mono font-bold text-xs text-center text-[var(--accent)] rounded-full outline-none"
                                           placeholder="(a)"
                                         />
                                         <span className="text-xs font-bold text-[var(--ink)]">
@@ -941,7 +941,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                         </span>
 
                                         {/* Type Selector: Text vs Sub-MCQ */}
-                                        <div className="flex items-center gap-1 bg-[var(--surface-higher)] p-0.5 rounded-lg border border-[var(--border)]">
+                                        <div className="flex items-center gap-1 bg-[var(--input-bg)] p-0.5 rounded-full">
                                           <button
                                             type="button"
                                             onClick={() => {
@@ -949,9 +949,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                               newSubQs[sqIdx] = { ...sq, type: 'text' };
                                               handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                             }}
-                                            className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
                                               !isSubMcq
-                                                ? 'bg-blue-600 text-white shadow-2xs'
+                                                ? 'bg-[var(--accent)] text-white shadow-2xs'
                                                 : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                                             }`}
                                           >
@@ -970,9 +970,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                               };
                                               handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                             }}
-                                            className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
                                               isSubMcq
-                                                ? 'bg-purple-600 text-white shadow-2xs'
+                                                ? 'bg-[var(--accent)] text-white shadow-2xs'
                                                 : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                                             }`}
                                           >
@@ -996,7 +996,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                               const subPointsSum = newSubQs.reduce((sum, s) => sum + (Number(s.points) || 1), 0);
                                               handleUpdateQuestion(idx, 'points', subPointsSum);
                                             }}
-                                            className="w-14 px-2 py-1 bg-[var(--surface-higher)] border border-[var(--border)] text-xs font-bold text-[var(--ink)] text-center rounded-lg outline-none"
+                                            className="w-14 px-2 py-1 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-bold text-[var(--ink)] text-center rounded-full outline-none"
                                           />
                                         </div>
 
@@ -1010,7 +1010,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                               handleUpdateQuestion(idx, 'points', subPointsSum);
                                             }
                                           }}
-                                          className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
+                                          className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer"
                                           title="Delete Sub-Question"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
@@ -1020,7 +1020,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                                     {/* Sub-Question Prompt */}
                                     <div className="space-y-1">
-                                      <label className="text-[11px] font-semibold text-[var(--ink-muted)] block">
+                                      <label className="text-[11px] font-semibold text-[var(--ink-muted)] block pl-1">
                                         Sub-Question Prompt:
                                       </label>
                                       <input
@@ -1033,15 +1033,15 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                           handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                         }}
                                         placeholder="e.g. Identify organelle labelled (A) and describe its function"
-                                        className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-xs text-[var(--ink)] rounded-xl outline-none"
+                                        className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                                       />
                                     </div>
 
                                     {/* Sub-MCQ Options Builder */}
                                     {isSubMcq ? (
-                                      <div className="space-y-2 bg-[var(--surface-higher)] p-3 rounded-xl border border-[var(--border)]">
+                                      <div className="space-y-2 bg-[var(--surface-higher)]/70 p-3 rounded-2xl border border-[var(--border)]">
                                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--ink)]">
-                                          <span>Sub-MCQ Choices (Click radio icon to select correct answer):</span>
+                                          <span>Sub-MCQ Choices (Click badge to select correct answer):</span>
                                           <button
                                             type="button"
                                             onClick={() => {
@@ -1051,7 +1051,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                               newSubQs[sqIdx] = { ...sq, options: newOpts };
                                               handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                             }}
-                                            className="text-[10px] text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
+                                            className="text-[10px] text-[var(--accent)] hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
                                           >
                                             <Plus className="w-3 h-3" /> Add Choice
                                           </button>
@@ -1072,8 +1072,8 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                                   }}
                                                   className={`w-6 h-6 rounded-full border flex items-center justify-center font-bold text-[10px] shrink-0 transition cursor-pointer ${
                                                     isSelected
-                                                      ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
-                                                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:border-purple-400'
+                                                      ? 'bg-[var(--accent)] text-white border-[var(--accent)] shadow-2xs'
+                                                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:border-[var(--accent)]/60'
                                                   }`}
                                                   title="Mark as correct answer"
                                                 >
@@ -1094,7 +1094,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                                     };
                                                     handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                                   }}
-                                                  className="flex-1 min-w-0 px-2.5 py-1.5 bg-[var(--surface)] border border-[var(--border)] focus:border-purple-500 text-xs text-[var(--ink)] rounded-lg outline-none"
+                                                  className="flex-1 min-w-0 px-3 py-1.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                                                   placeholder={`Option ${optLetter}`}
                                                 />
                                                 {(sq.options?.length || 0) > 2 && (
@@ -1110,7 +1110,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                                       };
                                                       handleUpdateQuestion(idx, 'subQuestions', newSubQs);
                                                     }}
-                                                    className="p-1 text-rose-500 hover:bg-rose-500/10 rounded transition cursor-pointer"
+                                                    className="p-1 text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer"
                                                   >
                                                     <Trash2 className="w-3 h-3" />
                                                   </button>
@@ -1122,8 +1122,8 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                       </div>
                                     ) : (
                                       /* Short Answer Reference Answer */
-                                      <div className="space-y-1 bg-blue-500/5 p-2.5 border border-blue-500/25 rounded-xl">
-                                        <label className="text-[11px] font-bold text-blue-600 dark:text-blue-400 block">
+                                      <div className="space-y-1.5 bg-[var(--accent-soft)]/50 p-3 border border-[var(--accent)]/20 rounded-2xl">
+                                        <label className="text-[11px] font-bold text-[var(--accent)] block pl-1">
                                           Teacher Reference Answer for {sq.label || `Part ${sqIdx + 1}`} (Hidden from Students):
                                         </label>
                                         <input
@@ -1138,7 +1138,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                             if (combinedRef) handleUpdateQuestion(idx, 'correctAnswer', combinedRef);
                                           }}
                                           placeholder="e.g. Chloroplast - conducts photosynthesis to produce glucose"
-                                          className="w-full px-3 py-1.5 bg-[var(--surface)] border border-[var(--border)] focus:border-blue-500 text-xs text-[var(--ink)] rounded-lg outline-none"
+                                          className="w-full px-3.5 py-2 bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                                         />
                                       </div>
                                     )}
@@ -1154,7 +1154,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                   {/* Specific Question Type Controls */}
                   {/* 1. MCQ Options */}
                   {q.type === 'mcq' && (
-                    <div className="space-y-2 bg-[var(--surface-higher)] p-3.5 sm:p-4 border border-[var(--border)] rounded-2xl">
+                    <div className="space-y-2.5 bg-[var(--surface-higher)]/70 p-4 border border-[var(--border)] rounded-2xl">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label className="text-xs font-semibold text-[var(--ink)]">
                           Option Choices (Select Radio for Correct Answer):
@@ -1168,7 +1168,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               '',
                             ]);
                           }}
-                          className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+                          className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer shrink-0"
                         >
                           + Add Option
                         </button>
@@ -1195,7 +1195,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                   handleUpdateQuestion(idx, 'correctAnswer', selectedAns);
                                 }}
                                 title={`Click to select Option ${optionLetter} as the correct answer`}
-                                className="w-4 h-4 accent-blue-600 cursor-pointer"
+                                className="w-4 h-4 accent-[var(--accent)] cursor-pointer"
                               />
                               <input
                                 type="text"
@@ -1217,8 +1217,8 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                   });
                                 }}
                                 placeholder={`Option ${optionLetter} (type answer option)`}
-                                className={`flex-1 min-w-0 px-3 py-2 bg-[var(--surface)] border text-xs text-[var(--ink)] outline-none rounded-xl transition ${
-                                  isCorrect ? 'border-blue-500 ring-1 ring-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold' : 'border-[var(--border)]'
+                                className={`flex-1 min-w-0 px-3.5 py-2 border text-xs text-[var(--ink)] outline-none rounded-full transition ${
+                                  isCorrect ? 'border-[var(--accent)] ring-2 ring-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold' : 'border-[var(--input-border)] bg-[var(--input-bg)] focus:border-[var(--accent)]'
                                 }`}
                               />
                               {(q.options || []).length > 2 && (
@@ -1231,7 +1231,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                       handleUpdateQuestion(idx, 'correctAnswer', newOpts[0] || 'A');
                                     }
                                   }}
-                                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                                  className="p-1.5 rounded-full text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -1245,7 +1245,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                   {/* 2. True / False */}
                   {q.type === 'true_false' && (
-                    <div className="space-y-2 bg-[var(--surface-higher)] p-3.5 sm:p-4 border border-[var(--border)] rounded-2xl">
+                    <div className="space-y-2.5 bg-[var(--surface-higher)]/70 p-4 border border-[var(--border)] rounded-2xl">
                       <label className="text-xs font-semibold text-[var(--ink)] block">
                         Correct Answer:
                       </label>
@@ -1253,9 +1253,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         {['True', 'False'].map((tf) => (
                           <label
                             key={tf}
-                            className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-bold cursor-pointer transition ${
+                            className={`flex items-center gap-2 px-4 py-2 border rounded-full text-xs font-bold cursor-pointer transition ${
                               q.correctAnswer === tf
-                                ? 'bg-blue-500/10 border-blue-500 text-blue-600 dark:text-blue-400'
+                                ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
                                 : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink)] hover:bg-[var(--surface-highest)]'
                             }`}
                           >
@@ -1264,7 +1264,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               name={`tf-${q.id || idx}`}
                               checked={q.correctAnswer === tf}
                               onChange={() => handleUpdateQuestion(idx, 'correctAnswer', tf)}
-                              className="w-4 h-4 accent-blue-600"
+                              className="w-4 h-4 accent-[var(--accent)]"
                             />
                             <span>{tf}</span>
                           </label>
@@ -1275,12 +1275,12 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                   {/* 3. Fill in Blanks with Multi-Item and Word Bank Options */}
                   {q.type === 'fill_blanks' && (
-                    <div className="space-y-4 bg-[var(--surface-higher)] p-4 border border-[var(--border)] rounded-2xl">
+                    <div className="space-y-4 bg-[var(--surface-higher)]/70 p-4 border border-[var(--border)] rounded-2xl">
                       {/* Mode / Structure Header */}
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
                         <div>
                           <h4 className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                            <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
                             Fill in the Blanks (Multi-Sentence or Single Blank)
                           </h4>
                           <p className="text-[11px] text-[var(--ink-muted)]">
@@ -1313,7 +1313,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               .join('; ');
                             if (refStr) handleUpdateQuestion(idx, 'correctAnswer', refStr);
                           }}
-                          className="px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-blue-600 dark:text-blue-400 border border-[var(--border)] text-xs font-bold flex items-center gap-1 rounded-xl transition cursor-pointer shadow-2xs"
+                          className="px-3.5 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-highest)] text-[var(--accent)] border border-[var(--border)] text-xs font-bold flex items-center gap-1 rounded-full transition cursor-pointer shadow-2xs"
                         >
                           <Plus className="w-3.5 h-3.5" /> Add Blank Sentence
                         </button>
@@ -1325,10 +1325,10 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                           {q.blankItems.map((bi, biIdx) => (
                             <div
                               key={bi.id || biIdx}
-                              className="bg-[var(--surface)] p-3.5 border border-[var(--border)] rounded-xl space-y-2.5 shadow-2xs"
+                              className="bg-[var(--surface)] p-4 border border-[var(--border)] rounded-2xl space-y-2.5 shadow-2xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 rounded-lg">
+                                <span className="text-xs font-bold text-[var(--accent)] bg-[var(--accent-soft)] border border-[var(--accent)]/20 px-2.5 py-0.5 rounded-full">
                                   Sentence / Blank #{biIdx + 1}
                                 </span>
                                 <div className="flex items-center gap-2">
@@ -1346,7 +1346,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                         const totalPoints = newBlanks.reduce((sum, b) => sum + (Number(b.points) || 1), 0);
                                         handleUpdateQuestion(idx, 'points', totalPoints);
                                       }}
-                                      className="w-14 px-2 py-1 bg-[var(--surface-higher)] border border-[var(--border)] text-xs font-bold text-[var(--ink)] text-center rounded-lg outline-none"
+                                      className="w-14 px-2 py-1 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-bold text-[var(--ink)] text-center rounded-full outline-none"
                                     />
                                   </div>
                                   <button
@@ -1361,7 +1361,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                         handleUpdateQuestion(idx, 'correctAnswer', refStr);
                                       }
                                     }}
-                                    className="p-1 text-rose-500 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
+                                    className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer"
                                     title="Delete Blank Sentence"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1372,7 +1372,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               {/* Prefix, Expected Answer, Suffix Grid */}
                               <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
                                 <div className="md:col-span-4 space-y-1">
-                                  <label className="text-[11px] text-[var(--ink-muted)] block">
+                                  <label className="text-[11px] text-[var(--ink-muted)] block pl-1">
                                     Text before blank:
                                   </label>
                                   <input
@@ -1384,12 +1384,12 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                       handleUpdateQuestion(idx, 'blankItems', newBlanks);
                                     }}
                                     placeholder="e.g. 1. The powerhouse of cell is"
-                                    className="w-full px-3 py-1.5 bg-[var(--surface-higher)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-lg outline-none"
+                                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                                   />
                                 </div>
 
                                 <div className="md:col-span-4 space-y-1">
-                                  <label className="text-[11px] font-bold text-blue-600 dark:text-blue-400 block">
+                                  <label className="text-[11px] font-bold text-[var(--accent)] block pl-1">
                                     Expected Word in [ Blank ] <span className="text-amber-500">*</span>:
                                   </label>
                                   <input
@@ -1404,12 +1404,12 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                       handleUpdateQuestion(idx, 'correctAnswer', refStr);
                                     }}
                                     placeholder="e.g. mitochondria"
-                                    className="w-full px-3 py-1.5 bg-[var(--surface-higher)] border border-blue-500/40 text-xs font-bold text-blue-600 dark:text-blue-400 rounded-lg outline-none focus:border-blue-500"
+                                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--accent)] rounded-full outline-none focus:border-[var(--accent)]"
                                   />
                                 </div>
 
                                 <div className="md:col-span-4 space-y-1">
-                                  <label className="text-[11px] text-[var(--ink-muted)] block">
+                                  <label className="text-[11px] text-[var(--ink-muted)] block pl-1">
                                     Text after blank (optional):
                                   </label>
                                   <input
@@ -1421,7 +1421,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                       handleUpdateQuestion(idx, 'blankItems', newBlanks);
                                     }}
                                     placeholder="e.g. producing cellular energy."
-                                    className="w-full px-3 py-1.5 bg-[var(--surface-higher)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-lg outline-none"
+                                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                                   />
                                 </div>
                               </div>
@@ -1430,9 +1430,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         </div>
                       ) : (
                         /* Single Sentence Blank */
-                        <div className="space-y-3 bg-[var(--surface)] p-3.5 border border-[var(--border)] rounded-xl shadow-2xs">
-                          <div className="space-y-1">
-                            <label className="text-xs font-semibold text-[var(--ink)] block">
+                        <div className="space-y-3 bg-[var(--surface)] p-4 border border-[var(--border)] rounded-2xl shadow-2xs">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
                               Blank Sentence Template <span className="text-[var(--ink-muted)] font-normal">(Use _______ for blank)</span>:
                             </label>
                             <input
@@ -1440,12 +1440,12 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               value={q.blankTemplate || ''}
                               onChange={(e) => handleUpdateQuestion(idx, 'blankTemplate', e.target.value)}
                               placeholder="e.g. The powerhouse of the cell is called the _______."
-                              className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-lg outline-none"
+                              className="w-full px-4 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                             />
                           </div>
 
-                          <div className="space-y-1">
-                            <label className="text-xs font-bold text-blue-600 dark:text-blue-400 block">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-[var(--accent)] block pl-1">
                               Expected Word / Phrase for Blank <span className="text-amber-500">*</span>:
                             </label>
                             <input
@@ -1454,17 +1454,17 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               value={q.correctAnswer || ''}
                               onChange={(e) => handleUpdateQuestion(idx, 'correctAnswer', e.target.value)}
                               placeholder="e.g. mitochondria"
-                              className="w-full px-3 py-2 bg-[var(--surface-higher)] border border-blue-500/40 text-xs font-bold text-blue-600 dark:text-blue-400 rounded-lg outline-none focus:border-blue-500"
+                              className="w-full px-4 py-2 bg-[var(--input-bg)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--accent)] rounded-full outline-none focus:border-[var(--accent)]"
                             />
                           </div>
                         </div>
                       )}
 
                       {/* Options / Word Bank for Fill in the Blanks */}
-                      <div className="bg-[var(--surface)] p-3.5 border border-[var(--border)] rounded-xl space-y-2.5 shadow-2xs">
+                      <div className="bg-[var(--surface)] p-4 border border-[var(--border)] rounded-2xl space-y-2.5 shadow-2xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <label className="text-xs font-bold text-blue-600 dark:text-blue-400 block">
+                            <label className="text-xs font-bold text-[var(--accent)] block">
                               Word Bank / Options Pool (Optional):
                             </label>
                             <p className="text-[11px] text-[var(--ink-muted)]">
@@ -1488,10 +1488,10 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                 const combined = Array.from(new Set([...currentOpts, ...words]));
                                 handleUpdateQuestion(idx, 'options', combined);
                               }}
-                              className="px-2.5 py-1 bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-blue-600 dark:text-blue-400 border border-[var(--border)] text-[11px] font-bold rounded-lg transition cursor-pointer"
+                              className="px-3 py-1.5 bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] text-[var(--accent)] border border-[var(--border)] text-[11px] font-bold rounded-full transition cursor-pointer"
                               title="Add all correct blank answers to word bank"
                             >
-                              ⚡ Auto-Populate from Answers
+                              Auto-Populate from Answers
                             </button>
                             <button
                               type="button"
@@ -1499,9 +1499,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                 const currentOpts = q.options || [];
                                 handleUpdateQuestion(idx, 'options', [...currentOpts, '']);
                               }}
-                              className="px-2.5 py-1 bg-[var(--surface-higher)] hover:bg-[var(--surface-highest)] text-[var(--ink)] border border-[var(--border)] text-[11px] font-bold rounded-lg transition cursor-pointer flex items-center gap-1"
+                              className="px-3 py-1.5 bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--border)] text-[11px] font-bold rounded-full transition cursor-pointer flex items-center gap-1"
                             >
-                              <Plus className="w-3 h-3 text-blue-500" /> Add Choice
+                              <Plus className="w-3 h-3 text-[var(--accent)]" /> Add Choice
                             </button>
                           </div>
                         </div>
@@ -1510,7 +1510,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         {(q.options || []).length > 0 ? (
                           <div className="flex flex-wrap gap-2 pt-1">
                             {(q.options || []).map((opt, optI) => (
-                              <div key={optI} className="flex items-center gap-1 bg-[var(--surface-higher)] border border-blue-500/30 px-2.5 py-1 rounded-lg">
+                              <div key={optI} className="flex items-center gap-1.5 bg-[var(--input-bg)] border border-[var(--accent)]/25 px-3 py-1.5 rounded-full">
                                 <input
                                   type="text"
                                   value={opt}
@@ -1546,7 +1546,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                   {/* 4. Match the Following Pairs */}
                   {q.type === 'match_following' && (
-                    <div className="space-y-2 bg-[var(--surface-higher)] p-3.5 sm:p-4 border border-[var(--border)] rounded-2xl">
+                    <div className="space-y-2.5 bg-[var(--surface-higher)]/70 p-4 border border-[var(--border)] rounded-2xl">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label className="text-xs font-semibold text-[var(--ink)]">
                           Matching Pairs (Left Item ➔ Right Match):
@@ -1571,7 +1571,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                               .join(', ');
                             if (refStr) handleUpdateQuestion(idx, 'correctAnswer', refStr);
                           }}
-                          className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+                          className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer shrink-0"
                         >
                           + Add Pair
                         </button>
@@ -1579,7 +1579,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                       <div className="space-y-2">
                         {(q.matchingPairs || []).map((pair, pIdx) => (
-                          <div key={pIdx} className="flex flex-col xs:flex-row items-stretch xs:items-center gap-1.5 xs:gap-2 p-2 xs:p-0 rounded-xl xs:rounded-none bg-[var(--surface)]/40 xs:bg-transparent border xs:border-0 border-[var(--border)]">
+                          <div key={pIdx} className="flex flex-col xs:flex-row items-stretch xs:items-center gap-1.5 xs:gap-2 p-2 xs:p-0 rounded-2xl xs:rounded-none bg-[var(--surface)]/40 xs:bg-transparent border xs:border-0 border-[var(--border)]">
                             <input
                               type="text"
                               value={pair.left}
@@ -1594,9 +1594,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                 if (refStr) handleUpdateQuestion(idx, 'correctAnswer', refStr);
                               }}
                               placeholder={`Left item ${pIdx + 1}`}
-                              className="flex-1 min-w-0 px-3 py-2 bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-xl outline-none"
+                              className="flex-1 min-w-0 px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                             />
-                            <span className="hidden xs:inline text-blue-500 font-bold shrink-0">➔</span>
+                            <span className="hidden xs:inline text-[var(--accent)] font-bold shrink-0">➔</span>
                             <div className="flex items-center gap-1.5 flex-1 min-w-0">
                               <input
                                 type="text"
@@ -1612,7 +1612,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                   if (refStr) handleUpdateQuestion(idx, 'correctAnswer', refStr);
                                 }}
                                 placeholder={`Right match ${pIdx + 1}`}
-                                className="flex-1 min-w-0 px-3 py-2 bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--ink)] rounded-xl outline-none"
+                                className="flex-1 min-w-0 px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
                               />
                               {(q.matchingPairs || []).length > 2 && (
                                 <button
@@ -1628,7 +1628,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                                       .join(', ');
                                     handleUpdateQuestion(idx, 'correctAnswer', refStr);
                                   }}
-                                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                                  className="p-1.5 rounded-full text-rose-500 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -1642,9 +1642,9 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
                   {/* Model Solution for Q&A and standalone Picture questions */}
                   {(q.type === 'question_answer' || (q.type === 'picture_question' && (!q.subQuestions || q.subQuestions.length === 0))) && (
-                    <div className="bg-[var(--surface-higher)] border border-[var(--border)] p-3.5 sm:p-4 rounded-2xl space-y-2 shadow-2xs">
-                      <label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-blue-500" />
+                    <div className="bg-[var(--surface-higher)]/70 border border-[var(--border)] p-4 rounded-2xl space-y-2 shadow-2xs">
+                      <label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 pl-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" />
                         Teacher Model Solution / Reference Answer:
                       </label>
                       <textarea
@@ -1653,7 +1653,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         value={q.correctAnswer}
                         onChange={(e) => handleUpdateQuestion(idx, 'correctAnswer', e.target.value)}
                         placeholder="Type the model answer or key concepts required for marks..."
-                        className="w-full px-3.5 py-2.5 bg-[var(--surface)] border border-[var(--border)] focus:border-blue-500 text-xs sm:text-sm text-[var(--ink)] outline-none rounded-xl transition shadow-2xs"
+                        className="w-full px-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-2xl transition"
                       />
                     </div>
                   )}
@@ -1664,13 +1664,13 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
         </form>
 
         {/* Footer Actions */}
-        <div className="bg-[var(--surface-higher)] px-4 sm:px-6 py-3 sm:py-4 border-t border-[var(--border)] flex items-center justify-end gap-3 shrink-0">
+        <div className="bg-[var(--surface-higher)]/70 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--border)] flex items-center justify-end gap-3 shrink-0">
           <div className="flex flex-col-reverse xs:flex-row items-stretch xs:items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="flex-1 sm:flex-none px-4 py-2 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-higher)] rounded-xl text-xs font-semibold text-[var(--ink)] transition cursor-pointer shadow-xs text-center"
+              className="btn btn-secondary flex-1 sm:flex-none px-5 py-2.5 rounded-full text-xs font-semibold transition cursor-pointer text-center"
             >
               Cancel
             </button>
@@ -1678,7 +1678,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={isSaving}
-              className="btn btn-primary flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 sm:px-5 py-2 text-xs font-bold rounded-xl cursor-pointer disabled:opacity-50 shadow-xs"
+              className="btn btn-primary flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 text-xs font-bold rounded-full cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{isSaving ? 'Saving...' : 'Save Assessment'}</span>
@@ -1690,16 +1690,16 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
       {/* Default Marks Configuration Popover Dialog (Opened via Hold / Long-press or Right-click) */}
       {marksPopoverType && (
         <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-150"
           onClick={() => setMarksPopoverType(null)}
         >
           <div
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto space-y-4 relative"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl shadow-2xl p-5 sm:p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto space-y-4 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center shrink-0">
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
@@ -1714,7 +1714,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMarksPopoverType(null)}
-                className="p-1.5 rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer"
+                className="p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1723,7 +1723,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
             {/* Marks input and test-wide update explanation */}
             <div className="space-y-3 pt-1">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--ink)] block">
+                <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
                   Marks Per Question:
                 </label>
                 <div className="flex items-center gap-2">
@@ -1741,17 +1741,17 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                         handleSavePopoverMarks();
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] focus:border-blue-500 text-sm font-bold text-[var(--ink)] outline-none transition shadow-2xs"
+                    className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-bold text-[var(--ink)] outline-none transition"
                   />
                   <span className="text-xs font-bold text-[var(--ink-muted)] px-1">pts</span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-[var(--surface-higher)] border border-[var(--border)] text-xs text-[var(--ink-muted)] leading-relaxed">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-higher)]/70 border border-[var(--border)] text-xs text-[var(--ink-muted)] leading-relaxed">
                 {questions.some((q) => q.type === marksPopoverType) ? (
                   <span>
                     Will update all{' '}
-                    <strong className="text-blue-600 dark:text-blue-400 font-bold">
+                    <strong className="text-[var(--accent)] font-bold">
                       {questions.filter((q) => q.type === marksPopoverType).length}
                     </strong>{' '}
                     existing {QUESTION_TYPE_LABELS[marksPopoverType]} question{questions.filter((q) => q.type === marksPopoverType).length > 1 ? 's' : ''} in this test to{' '}
@@ -1771,14 +1771,14 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMarksPopoverType(null)}
-                className="px-3.5 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-higher)] transition cursor-pointer text-center"
+                className="btn btn-secondary px-4 py-2 rounded-full text-xs font-semibold cursor-pointer text-center"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSavePopoverMarks}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shadow-sm active:scale-95 text-center"
+                className="btn btn-primary px-5 py-2 rounded-full text-xs font-bold transition cursor-pointer active:scale-95 text-center"
               >
                 Update Marks
               </button>
