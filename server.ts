@@ -164,28 +164,87 @@ async function getQuizMetaCached(quizId: string): Promise<{ id: string; title: s
   });
 }
 
-async function getStudentMetaMapCached(): Promise<Map<string, { rollNo: string; classId: string; name: string }>> {
-  const entries = await cachedRead('live_student_meta', 15000, async () => {
-    const { rows } = await pool.query(`SELECT student_id, roll_no, class_id, name FROM students`);
-    const list: Array<[string, { rollNo: string; classId: string; name: string }]> = [];
-    for (const st of rows) {
-      const sid = String(st.student_id || '').trim().toLowerCase();
-      if (!sid) continue;
-      const meta = {
-        rollNo: st.roll_no ? String(st.roll_no).trim() : '',
-        classId: st.class_id ? String(st.class_id).trim() : '',
-        name: st.name ? String(st.name).trim() : '',
-      };
-      list.push([sid, meta]);
-      if (sid.startsWith('std-')) {
-        list.push([sid.slice(4), meta]);
-      } else {
-        list.push([`std-${sid}`, meta]);
-      }
-    }
-    return list;
+interface StudentMetaEntry {
+  dbId: string;
+  studentId: string;
+  rollNo: string;
+  section: string;
+  classId: string;
+  name: string;
+}
+
+function deriveSectionFromRoll(rollNo?: string | null, section?: string | null): string {
+  if (section !== null && section !== undefined && String(section).trim() !== '') {
+    return String(section).trim().toUpperCase();
+  }
+  const m = rollNo ? String(rollNo).trim().match(/^\d+([A-Za-z])$/) : null;
+  return m ? m[1].toUpperCase() : '';
+}
+
+interface StudentMetaLookup {
+  get: (studentId: string, classId?: string | null, studentDbId?: string | null) => StudentMetaEntry | undefined;
+}
+
+async function getStudentMetaMapCached(): Promise<StudentMetaLookup> {
+  const rows = await cachedRead('live_student_meta', 15000, async () => {
+    const { rows } = await pool.query(`SELECT id, student_id, roll_no, section, class_id, name FROM students`);
+    return rows as Array<{ id: string; student_id: string; roll_no: string | null; section: string | null; class_id: string; name: string }>;
   });
-  return new Map(entries);
+
+  const byDbId = new Map<string, StudentMetaEntry>();
+  const byClassAndKey = new Map<string, StudentMetaEntry>();
+  const unambiguousByKey = new Map<string, StudentMetaEntry | null>();
+
+  const registerGlobal = (key: string, meta: StudentMetaEntry) => {
+    if (!key) return;
+    const existing = unambiguousByKey.get(key);
+    if (existing === undefined) {
+      unambiguousByKey.set(key, meta);
+    } else if (existing && existing.dbId !== meta.dbId) {
+      unambiguousByKey.set(key, null);
+    }
+  };
+
+  for (const st of rows) {
+    const sid = String(st.student_id || '').trim().toLowerCase();
+    if (!sid) continue;
+    const rollNo = st.roll_no ? String(st.roll_no).trim() : '';
+    const classId = st.class_id ? String(st.class_id).trim() : '';
+    const meta: StudentMetaEntry = {
+      dbId: String(st.id || ''),
+      studentId: String(st.student_id || '').trim(),
+      rollNo,
+      section: deriveSectionFromRoll(rollNo, st.section),
+      classId,
+      name: st.name ? String(st.name).trim() : '',
+    };
+
+    if (meta.dbId) byDbId.set(meta.dbId, meta);
+    const alt = sid.startsWith('std-') ? sid.slice(4) : `std-${sid}`;
+    if (classId) {
+      byClassAndKey.set(`${classId}::${sid}`, meta);
+      byClassAndKey.set(`${classId}::${alt}`, meta);
+    }
+    registerGlobal(sid, meta);
+    registerGlobal(alt, meta);
+  }
+
+  return {
+    get(studentId: string, classId?: string | null, studentDbId?: string | null): StudentMetaEntry | undefined {
+      if (studentDbId && byDbId.has(studentDbId)) {
+        return byDbId.get(studentDbId);
+      }
+      const key = String(studentId || '').trim().toLowerCase();
+      if (!key) return undefined;
+      const cleanClass = classId && classId !== 'all' ? String(classId).trim() : '';
+      if (cleanClass) {
+        const classMatch = byClassAndKey.get(`${cleanClass}::${key}`);
+        if (classMatch) return classMatch;
+      }
+      const unambiguous = unambiguousByKey.get(key);
+      return unambiguous || undefined;
+    },
+  };
 }
 
 function resolveGuestRollFallback(studentId: string): string {
@@ -759,6 +818,7 @@ async function initDatabase() {
     await client.query(`
       ALTER TABLE quiz_submissions DROP CONSTRAINT IF EXISTS quiz_submissions_quiz_id_fkey;
       ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS student_id VARCHAR(100);
+      ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS student_db_id VARCHAR(100);
       ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS attempt_id VARCHAR(100);
       ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS quiz_title TEXT;
       ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS quiz_subject TEXT;
@@ -784,11 +844,11 @@ async function initDatabase() {
       );
     `);
 
-    // 9. Students Table (Self-registration, Student ID, Password)
+    // 9. Students Table (Self-registration, Student ID, Password — scoped per class_id, NOT globally unique)
     await client.query(`
       CREATE TABLE IF NOT EXISTS students (
         id VARCHAR(100) PRIMARY KEY,
-        student_id VARCHAR(100) UNIQUE NOT NULL,
+        student_id VARCHAR(100) NOT NULL,
         name TEXT NOT NULL,
         class_id VARCHAR(100) NOT NULL,
         password TEXT NOT NULL,
@@ -797,7 +857,7 @@ async function initDatabase() {
       );
     `);
 
-    // 10. Quiz Attempts Table (Strict single-attempt / no-retest tracking)
+    // 10. Quiz Attempts Table (Strict single-attempt / no-retest tracking, scoped per class & student)
     await client.query(`
       CREATE TABLE IF NOT EXISTS quiz_attempts (
         id VARCHAR(100) PRIMARY KEY,
@@ -805,8 +865,7 @@ async function initDatabase() {
         student_id VARCHAR(100) NOT NULL,
         student_name TEXT NOT NULL,
         started_at TIMESTAMPTZ DEFAULT NOW(),
-        status VARCHAR(50) DEFAULT 'in_progress',
-        UNIQUE(quiz_id, student_id)
+        status VARCHAR(50) DEFAULT 'in_progress'
       );
     `);
 
@@ -848,7 +907,7 @@ async function initDatabase() {
       );
     `);
 
-    // Ensure roll_no, section, and optional profile columns exist on students table, and draft_answers on quiz_attempts
+    // Ensure roll_no, section, optional profile columns exist on students table, and draft/class/auto-submit tracking on quiz_attempts
     await client.query(`
       ALTER TABLE students ADD COLUMN IF NOT EXISTS roll_no TEXT;
       ALTER TABLE students ADD COLUMN IF NOT EXISTS section VARCHAR(10);
@@ -858,6 +917,10 @@ async function initDatabase() {
       ALTER TABLE students ADD COLUMN IF NOT EXISTS mother_name TEXT;
       ALTER TABLE students ADD COLUMN IF NOT EXISTS phone TEXT;
       ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+      ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS class_id VARCHAR(100);
+      ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS student_db_id VARCHAR(100);
+      ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS auto_submitted BOOLEAN DEFAULT FALSE;
+      ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS submission_id VARCHAR(100);
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS draft_answers JSONB;
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS randomization_map JSONB;
@@ -868,12 +931,63 @@ async function initDatabase() {
       ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS draft_updated_ms BIGINT DEFAULT 0;
     `);
 
+    // Drop legacy global uniqueness constraints that caused cross-class student ID collisions (e.g. Grade 3 vs Grade 4B)
+    await client.query(`
+      ALTER TABLE students DROP CONSTRAINT IF EXISTS students_student_id_key;
+      DROP INDEX IF EXISTS students_student_id_key;
+      ALTER TABLE quiz_attempts DROP CONSTRAINT IF EXISTS quiz_attempts_quiz_id_student_id_key;
+      DROP INDEX IF EXISTS quiz_attempts_quiz_id_student_id_key;
+      DROP INDEX IF EXISTS idx_unique_submission_quiz_student;
+    `);
+
+    // Backfill class_id & student_db_id safely without altering existing class assignments
+    await client.query(`
+      UPDATE quiz_attempts qa
+      SET class_id = q.class_id
+      FROM quizzes q
+      WHERE qa.quiz_id = q.id
+        AND (qa.class_id IS NULL OR qa.class_id = '')
+        AND q.class_id IS NOT NULL
+        AND q.class_id <> ''
+        AND q.class_id <> 'all';
+    `);
+    await client.query(`
+      UPDATE quiz_attempts qa
+      SET class_id = st_unique.class_id,
+          student_db_id = COALESCE(qa.student_db_id, st_unique.id)
+      FROM (
+        SELECT LOWER(student_id) AS low_sid, MIN(id) AS id, MIN(class_id) AS class_id
+        FROM students
+        GROUP BY LOWER(student_id)
+        HAVING COUNT(*) = 1
+      ) st_unique
+      WHERE (qa.class_id IS NULL OR qa.class_id = '')
+        AND LOWER(qa.student_id) = st_unique.low_sid;
+    `);
+    await client.query(`
+      UPDATE quiz_attempts qa
+      SET student_db_id = st.id
+      FROM students st
+      WHERE qa.student_db_id IS NULL
+        AND qa.class_id = st.class_id
+        AND LOWER(qa.student_id) = LOWER(st.student_id);
+    `);
+    await client.query(`
+      UPDATE quiz_submissions qs
+      SET student_db_id = st.id
+      FROM students st
+      WHERE qs.student_db_id IS NULL
+        AND qs.class_id = st.class_id
+        AND LOWER(qs.student_id) = LOWER(st.student_id);
+    `);
+
     // High-performance database & expression indexes (for simultaneous classroom access & large dashboards)
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_questions_quiz_order ON questions(quiz_id, order_index, id);
       CREATE INDEX IF NOT EXISTS idx_submissions_quiz ON quiz_submissions(quiz_id);
       CREATE INDEX IF NOT EXISTS idx_submissions_class ON quiz_submissions(class_id);
       CREATE INDEX IF NOT EXISTS idx_submissions_student_id ON quiz_submissions(student_id);
+      CREATE INDEX IF NOT EXISTS idx_submissions_student_db_id ON quiz_submissions(student_db_id);
       CREATE INDEX IF NOT EXISTS idx_submissions_student_roll ON quiz_submissions(student_roll);
       CREATE INDEX IF NOT EXISTS idx_submissions_attempt_id ON quiz_submissions(attempt_id);
       CREATE INDEX IF NOT EXISTS idx_submissions_quiz_lower_student ON quiz_submissions(quiz_id, LOWER(student_id));
@@ -885,8 +999,10 @@ async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_attempts_quiz_student ON quiz_attempts(quiz_id, student_id);
       CREATE INDEX IF NOT EXISTS idx_attempts_quiz_lower_student ON quiz_attempts(quiz_id, LOWER(student_id));
       CREATE INDEX IF NOT EXISTS idx_attempts_quiz_status ON quiz_attempts(quiz_id, status);
+      CREATE INDEX IF NOT EXISTS idx_attempts_status_started ON quiz_attempts(status, started_at);
       CREATE INDEX IF NOT EXISTS idx_attempts_status_updated ON quiz_attempts(status, updated_at DESC);
       CREATE INDEX IF NOT EXISTS idx_attempts_student ON quiz_attempts(student_id);
+      CREATE INDEX IF NOT EXISTS idx_attempts_student_db_id ON quiz_attempts(student_db_id);
       CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
       CREATE INDEX IF NOT EXISTS idx_students_id ON students(student_id);
       CREATE INDEX IF NOT EXISTS idx_students_roll ON students(roll_no);
@@ -894,6 +1010,25 @@ async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_students_lower_roll ON students(LOWER(roll_no));
       CREATE INDEX IF NOT EXISTS idx_students_lower_name ON students(LOWER(name));
     `);
+
+    // Enforce class-scoped Student ID & Roll No uniqueness (different classes may independently use 4B / STD-4B)
+    try {
+      await client.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_students_unique_class_student_id
+        ON students(class_id, LOWER(student_id));
+      `);
+    } catch (idxErr: any) {
+      console.warn('Note creating idx_students_unique_class_student_id:', idxErr?.message || idxErr);
+    }
+    try {
+      await client.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_students_unique_class_roll_no
+        ON students(class_id, LOWER(roll_no))
+        WHERE roll_no IS NOT NULL AND TRIM(roll_no) != '';
+      `);
+    } catch (idxErr: any) {
+      console.warn('Note creating idx_students_unique_class_roll_no:', idxErr?.message || idxErr);
+    }
 
     // Enforce DB-level uniqueness on non-null attempt_id to guarantee zero duplicate submissions under races
     try {
@@ -906,15 +1041,23 @@ async function initDatabase() {
       console.warn('Note creating idx_unique_submission_attempt_id:', idxErr?.message || idxErr);
     }
 
-    // Prevent concurrent race from creating two submissions for the same non-admin student on the same exam
+    // Class-scoped uniqueness per quiz + class + student (so Grade 3 STD-4B and Grade 4 STD-4B never clash on shared tests)
     try {
       await client.query(`
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_submission_quiz_student
-        ON quiz_submissions(quiz_id, LOWER(student_id))
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_attempts_unique_quiz_class_student
+        ON quiz_attempts(quiz_id, COALESCE(class_id, ''), LOWER(student_id));
+      `);
+    } catch (idxErr: any) {
+      console.warn('Note creating idx_attempts_unique_quiz_class_student:', idxErr?.message || idxErr);
+    }
+    try {
+      await client.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_submission_quiz_class_student
+        ON quiz_submissions(quiz_id, COALESCE(class_id, ''), LOWER(student_id))
         WHERE student_id IS NOT NULL AND student_id NOT LIKE 'admin%';
       `);
     } catch (idxErr: any) {
-      console.warn('Note creating idx_unique_submission_quiz_student:', idxErr?.message || idxErr);
+      console.warn('Note creating idx_unique_submission_quiz_class_student:', idxErr?.message || idxErr);
     }
 
     // 13. Persistent Login Attempt Lockout Table (survives refreshes & server restarts)
@@ -2261,6 +2404,426 @@ function calculateFallbackEvaluation(
   };
 }
 
+async function resolveClassStudentRecord(params: {
+  studentDbId?: string | null;
+  studentId?: string | null;
+  studentName?: string | null;
+  studentRoll?: string | null;
+  classId?: string | null;
+  quizClassId?: string | null;
+}) {
+  const rawClass =
+    params.classId && params.classId !== 'all'
+      ? String(params.classId).trim()
+      : params.quizClassId && params.quizClassId !== 'all'
+        ? String(params.quizClassId).trim()
+        : '';
+  const rawSid = String(params.studentId || '').trim();
+  const stuMetaMap = await getStudentMetaMapCached().catch(() => null);
+  const meta = stuMetaMap ? stuMetaMap.get(rawSid, rawClass, params.studentDbId || null) : undefined;
+
+  const resolvedStudentDbId = meta?.dbId || (params.studentDbId ? String(params.studentDbId).trim() : null);
+  const resolvedClassId = meta?.classId || rawClass || '';
+  const resolvedStudentId = meta?.studentId || rawSid;
+  const resolvedStudentName = String(params.studentName || meta?.name || 'Student').trim().slice(0, 200);
+
+  const initialRoll = String(params.studentRoll || '').trim();
+  let resolvedRoll = resolveStudentRollNo(initialRoll, resolvedStudentId);
+  if ((!resolvedRoll || resolvedRoll === '-') && meta?.rollNo) {
+    resolvedRoll = resolveStudentRollNo(meta.rollNo, resolvedStudentId);
+  }
+  if (!resolvedRoll || resolvedRoll === '-') {
+    resolvedRoll = resolveGuestRollFallback(resolvedStudentId);
+  }
+
+  return {
+    studentDbId: resolvedStudentDbId,
+    classId: resolvedClassId,
+    studentId: resolvedStudentId,
+    studentName: resolvedStudentName,
+    studentRoll: resolvedRoll || '-',
+    section: meta?.section || deriveSectionFromRoll(resolvedRoll),
+  };
+}
+
+function extractCanonicalStudentAnswersAndSelections(
+  questions: any[],
+  rawAnswers: Record<string, any> | null | undefined,
+  rawOptionSelections?: Record<string, any> | null,
+  rawSubOptionSelections?: Record<string, any> | null
+) {
+  const srcAnswers = rawAnswers && typeof rawAnswers === 'object' && !Array.isArray(rawAnswers) ? rawAnswers : {};
+  const resolvedOptionSelections: Record<string, string> = {
+    ...(srcAnswers.__optionSelections && typeof srcAnswers.__optionSelections === 'object' ? srcAnswers.__optionSelections : {}),
+    ...(rawOptionSelections && typeof rawOptionSelections === 'object' ? rawOptionSelections : {}),
+  };
+  const resolvedSubOptionSelections: Record<string, Record<string, string>> = {
+    ...(srcAnswers.__subOptionSelections && typeof srcAnswers.__subOptionSelections === 'object' ? srcAnswers.__subOptionSelections : {}),
+    ...(rawSubOptionSelections && typeof rawSubOptionSelections === 'object' ? rawSubOptionSelections : {}),
+  };
+
+  const cleanStudentAnswers: Record<string, any> = {};
+  for (const [k, v] of Object.entries(srcAnswers)) {
+    if (k === '__optionSelections' || k === '__subOptionSelections') continue;
+    cleanStudentAnswers[k] = v;
+  }
+
+  for (const q of questions) {
+    let opts: any[] = [];
+    let subQs: any[] = [];
+    try {
+      if (q.options) opts = typeof q.options === 'string' ? JSON.parse(q.options) : q.options;
+      if (q.sub_questions) subQs = typeof q.sub_questions === 'string' ? JSON.parse(q.sub_questions) : q.sub_questions;
+    } catch {}
+
+    const optId = resolvedOptionSelections[q.id];
+    if (optId && Array.isArray(opts) && opts.length > 0 && (q.type === 'mcq' || (q.type === 'picture_question' && subQs.length === 0))) {
+      const origIdx = parseOptionIndex(optId);
+      if (origIdx !== null && origIdx >= 0 && origIdx < opts.length) {
+        cleanStudentAnswers[q.id] = opts[origIdx];
+      }
+    }
+
+    if (Array.isArray(subQs) && subQs.length > 0 && resolvedSubOptionSelections[q.id]) {
+      const subAnswerObj =
+        typeof cleanStudentAnswers[q.id] === 'object' && cleanStudentAnswers[q.id] !== null
+          ? { ...cleanStudentAnswers[q.id] }
+          : {};
+      for (let sqIdx = 0; sqIdx < subQs.length; sqIdx++) {
+        const sq = subQs[sqIdx];
+        const sqKey = String(sq.id || `sq_${sqIdx}`);
+        const subOptId = resolvedSubOptionSelections[q.id]?.[sq.id] || resolvedSubOptionSelections[q.id]?.[sqKey];
+        if (subOptId && sq.type === 'mcq' && Array.isArray(sq.options)) {
+          const origIdx = parseOptionIndex(subOptId);
+          if (origIdx !== null && origIdx >= 0 && origIdx < sq.options.length) {
+            subAnswerObj[sqKey] = sq.options[origIdx];
+            if (sq.id && sq.id !== sqKey) subAnswerObj[sq.id] = sq.options[origIdx];
+          }
+        }
+      }
+      cleanStudentAnswers[q.id] = subAnswerObj;
+    }
+  }
+
+  return { cleanStudentAnswers, resolvedOptionSelections, resolvedSubOptionSelections };
+}
+
+async function finalizeAttemptToSubmission(
+  attemptId: string,
+  options: { autoSubmitted: boolean; forcedByAdmin?: boolean }
+): Promise<{ status: 'submitted' | 'already_submitted' | 'not_found'; submissionId?: string; evaluation?: any }> {
+  const { rows: attemptRows } = await pool.query(`SELECT * FROM quiz_attempts WHERE id = $1 LIMIT 1`, [attemptId]);
+  if (attemptRows.length === 0) return { status: 'not_found' };
+  const attempt = attemptRows[0];
+
+  if (attempt.status === 'submitted' || attempt.submission_id) {
+    const { rows: existingSub } = await pool.query(
+      `SELECT id, ai_evaluation FROM quiz_submissions WHERE id = $1 OR attempt_id = $2 LIMIT 1`,
+      [attempt.submission_id || '', attempt.id]
+    );
+    if (existingSub.length > 0) {
+      const parsed = typeof existingSub[0].ai_evaluation === 'string' ? JSON.parse(existingSub[0].ai_evaluation) : existingSub[0].ai_evaluation;
+      return { status: 'already_submitted', submissionId: existingSub[0].id, evaluation: parsed };
+    }
+  }
+
+  const { rows: quizRows } = await pool.query(`SELECT * FROM quizzes WHERE id = $1 LIMIT 1`, [attempt.quiz_id]);
+  if (quizRows.length === 0) return { status: 'not_found' };
+  const quiz = quizRows[0];
+
+  const [questionsRes, resolvedStu] = await Promise.all([
+    pool.query(`SELECT * FROM questions WHERE quiz_id = $1 ORDER BY order_index ASC, id ASC`, [quiz.id]),
+    resolveClassStudentRecord({
+      studentDbId: attempt.student_db_id,
+      studentId: attempt.student_id,
+      studentName: attempt.student_name,
+      classId: attempt.class_id,
+      quizClassId: quiz.class_id,
+    }),
+  ]);
+  const questions = questionsRes.rows;
+
+  const classRes =
+    resolvedStu.classId && resolvedStu.classId !== 'all'
+      ? await pool.query(`SELECT * FROM classes WHERE id = $1 LIMIT 1`, [resolvedStu.classId])
+      : { rows: [] as any[] };
+  const classRow = classRes.rows[0] || null;
+  const educationalProfile = getClassEducationalProfile(
+    classRow?.name || resolvedStu.classId || '',
+    classRow?.section || '',
+    classRow?.description || ''
+  );
+
+  let rawDraft: Record<string, any> = {};
+  try {
+    rawDraft = typeof attempt.draft_answers === 'string'
+      ? JSON.parse(attempt.draft_answers || '{}')
+      : (attempt.draft_answers || {});
+  } catch {
+    rawDraft = {};
+  }
+
+  const { cleanStudentAnswers, resolvedOptionSelections, resolvedSubOptionSelections } =
+    extractCanonicalStudentAnswersAndSelections(questions, rawDraft);
+
+  const fallbackEval = calculateFallbackEvaluation(
+    quiz,
+    questions,
+    resolvedStu.studentName,
+    cleanStudentAnswers,
+    educationalProfile,
+    { studentId: resolvedStu.studentId, studentRoll: resolvedStu.studentRoll }
+  );
+
+  const reconciledQuestions = questions.map((matchingQ: any) =>
+    evaluateSingleQuestion(
+      matchingQ,
+      cleanStudentAnswers[matchingQ.id],
+      undefined,
+      resolvedOptionSelections[matchingQ.id],
+      resolvedSubOptionSelections[matchingQ.id]
+    )
+  );
+  const stats = calculateQuizScore(reconciledQuestions);
+  const evaluationResult: any = {
+    ...fallbackEval,
+    questions: reconciledQuestions,
+    totalScore: stats.totalScore,
+    maxScore: stats.maxScore,
+    percentage: stats.percentage,
+    gradeLetter: stats.gradeLetter,
+    studentName: resolvedStu.studentName,
+    studentRoll: resolvedStu.studentRoll,
+    studentId: resolvedStu.studentId,
+    classId: resolvedStu.classId,
+    quizTitle: quiz.title,
+    subject: quiz.subject,
+    autoSubmitted: options.autoSubmitted,
+    forcedByTeacher: Boolean(options.forcedByAdmin),
+  };
+
+  if (options.autoSubmitted) {
+    evaluationResult.overallFeedback = `Auto-submitted after the 24-hour assessment window (${resolvedStu.studentName}): Scored ${stats.totalScore} / ${stats.maxScore} (${stats.percentage}%).`;
+  } else if (options.forcedByAdmin) {
+    evaluationResult.overallFeedback = `Finalized and submitted by teacher (${resolvedStu.studentName}): Scored ${stats.totalScore} / ${stats.maxScore} (${stats.percentage}%).`;
+  }
+
+  const questionsSnapshot = questions.map((item) => mapDbQuestion(item, false));
+  const submissionId = `sub-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const nowIso = new Date().toISOString();
+  const answeredCount = countAnsweredQuestions(questions, cleanStudentAnswers);
+  const totalQuestions = questions.length;
+  const altStdId = resolvedStu.studentId.toUpperCase().startsWith('STD-')
+    ? resolvedStu.studentId.slice(4).trim()
+    : `STD-${resolvedStu.studentId}`;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: lockedRows } = await client.query(`SELECT * FROM quiz_attempts WHERE id = $1 FOR UPDATE`, [attemptId]);
+    const locked = lockedRows[0];
+    if (!locked) {
+      await client.query('ROLLBACK');
+      return { status: 'not_found' };
+    }
+
+    const { rows: existingSubs } = await client.query(
+      `SELECT id, ai_evaluation FROM quiz_submissions
+       WHERE attempt_id = $1
+          OR (
+            quiz_id = $2
+            AND (
+              ($3::text IS NOT NULL AND student_db_id = $3)
+              OR (
+                student_db_id IS NULL
+                AND COALESCE(NULLIF(class_id, 'all'), '') = COALESCE(NULLIF($4, 'all'), '')
+                AND LOWER(student_id) IN (LOWER($5), LOWER($6))
+              )
+            )
+          )
+       LIMIT 1`,
+      [attemptId, quiz.id, resolvedStu.studentDbId, resolvedStu.classId, resolvedStu.studentId, altStdId]
+    );
+
+    if (existingSubs.length > 0) {
+      await client.query(
+        `UPDATE quiz_attempts
+         SET status = 'submitted',
+             submission_id = COALESCE(submission_id, $2),
+             class_id = COALESCE(NULLIF(class_id, ''), $3),
+             student_db_id = COALESCE(student_db_id, $4),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [attemptId, existingSubs[0].id, resolvedStu.classId || null, resolvedStu.studentDbId]
+      );
+      await client.query('COMMIT');
+      const parsed = typeof existingSubs[0].ai_evaluation === 'string'
+        ? JSON.parse(existingSubs[0].ai_evaluation)
+        : existingSubs[0].ai_evaluation;
+      return { status: 'already_submitted', submissionId: existingSubs[0].id, evaluation: parsed };
+    }
+
+    await client.query(
+      `INSERT INTO quiz_submissions (
+         id, quiz_id, student_id, student_db_id, attempt_id, student_name, student_roll, class_id, submitted_at,
+         student_answers, ai_evaluation, total_score, max_score, status, quiz_title, quiz_subject, grade_letter, questions_snapshot
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+      [
+        submissionId,
+        quiz.id,
+        resolvedStu.studentId,
+        resolvedStu.studentDbId,
+        attemptId,
+        resolvedStu.studentName,
+        resolvedStu.studentRoll === '-' ? '' : resolvedStu.studentRoll,
+        resolvedStu.classId,
+        nowIso,
+        JSON.stringify(cleanStudentAnswers),
+        JSON.stringify(evaluationResult),
+        evaluationResult.totalScore,
+        evaluationResult.maxScore,
+        'graded',
+        quiz.title,
+        quiz.subject,
+        evaluationResult.gradeLetter || 'F',
+        JSON.stringify(questionsSnapshot),
+      ]
+    );
+
+    await backupSubmissionRow(client, {
+      id: submissionId,
+      quiz_id: quiz.id,
+      student_id: resolvedStu.studentId,
+      student_db_id: resolvedStu.studentDbId,
+      attempt_id: attemptId,
+      student_name: resolvedStu.studentName,
+      student_roll: resolvedStu.studentRoll === '-' ? '' : resolvedStu.studentRoll,
+      class_id: resolvedStu.classId,
+      submitted_at: nowIso,
+      student_answers: cleanStudentAnswers,
+      ai_evaluation: evaluationResult,
+      total_score: evaluationResult.totalScore,
+      max_score: evaluationResult.maxScore,
+      status: 'graded',
+      quiz_title: quiz.title,
+      quiz_subject: quiz.subject,
+      grade_letter: evaluationResult.gradeLetter || 'F',
+      questions_snapshot: questionsSnapshot,
+    }, options.autoSubmitted ? 'auto_submitted_24h' : 'teacher_finished');
+
+    await client.query(
+      `UPDATE quiz_attempts
+       SET status = 'submitted',
+           auto_submitted = $2,
+           submission_id = $3,
+           class_id = COALESCE(NULLIF(class_id, ''), $4),
+           student_db_id = COALESCE(student_db_id, $5),
+           live_score = $6,
+           max_score = $7,
+           answered_count = $8,
+           total_questions = $9,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [
+        attemptId,
+        options.autoSubmitted,
+        submissionId,
+        resolvedStu.classId || null,
+        resolvedStu.studentDbId,
+        Number(evaluationResult.totalScore || 0),
+        Number(evaluationResult.maxScore || 0),
+        answeredCount,
+        totalQuestions,
+      ]
+    );
+
+    await client.query('COMMIT');
+    broadcastLiveMonitorEvent('attempt:submitted', {
+      quizId: quiz.id,
+      quizTitle: quiz.title,
+      quizSubject: quiz.subject,
+      classId: resolvedStu.classId,
+      studentId: resolvedStu.studentId,
+      studentName: resolvedStu.studentName,
+      studentRoll: resolvedStu.studentRoll,
+      submissionId,
+      attemptId,
+      totalScore: Number(evaluationResult.totalScore || 0),
+      maxScore: Number(evaluationResult.maxScore || 0),
+      percentage: Number(evaluationResult.percentage || 0),
+      gradeLetter: evaluationResult.gradeLetter || 'F',
+      answeredCount,
+      totalQuestions,
+      progressPercentage: totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 100,
+      submittedAt: nowIso,
+      status: 'graded',
+      autoSubmitted: options.autoSubmitted,
+      forcedByTeacher: Boolean(options.forcedByAdmin),
+    });
+
+    return { status: 'submitted', submissionId, evaluation: evaluationResult };
+  } catch (err: any) {
+    try { await client.query('ROLLBACK'); } catch {}
+    if (err?.code === '23505') {
+      const { rows: raceSubs } = await pool.query(
+        `SELECT id, ai_evaluation FROM quiz_submissions WHERE attempt_id = $1 LIMIT 1`,
+        [attemptId]
+      );
+      if (raceSubs.length > 0) {
+        const parsed = typeof raceSubs[0].ai_evaluation === 'string'
+          ? JSON.parse(raceSubs[0].ai_evaluation)
+          : raceSubs[0].ai_evaluation;
+        return { status: 'already_submitted', submissionId: raceSubs[0].id, evaluation: parsed };
+      }
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+let activeSweepPromise: Promise<number> | null = null;
+let lastSweepCompletedAtMs = 0;
+
+async function sweepExpiredAttempts(force = false): Promise<number> {
+  if (!force && Date.now() - lastSweepCompletedAtMs < 5000) return 0;
+  if (activeSweepPromise) return activeSweepPromise;
+
+  activeSweepPromise = (async () => {
+    let finalizedCount = 0;
+    try {
+      const { rows } = await pool.query(
+        `SELECT a.id
+         FROM quiz_attempts a
+         JOIN quizzes q ON a.quiz_id = q.id
+         WHERE a.status = 'in_progress'
+           AND LOWER(a.student_id) NOT LIKE 'admin%'
+           AND LOWER(a.student_id) <> 'admin'
+           AND a.started_at <= NOW() - INTERVAL '24 hours'
+         ORDER BY a.started_at ASC
+         LIMIT 100`
+      );
+      for (const row of rows) {
+        try {
+          const result = await finalizeAttemptToSubmission(row.id, { autoSubmitted: true });
+          if (result.status === 'submitted' || result.status === 'already_submitted') {
+            finalizedCount++;
+          }
+        } catch (err: any) {
+          console.error(`Failed to auto-submit expired attempt ${row.id}:`, err?.message || err);
+        }
+      }
+      lastSweepCompletedAtMs = Date.now();
+    } finally {
+      activeSweepPromise = null;
+    }
+    return finalizedCount;
+  })();
+
+  return activeSweepPromise;
+}
+
 // 6. Student Evaluation API (Fast, Idempotent, Transactional, Self-Contained & Server-Validated)
 app.post('/api/quizzes/evaluate', async (req, res) => {
   try {
@@ -2288,26 +2851,7 @@ app.post('/api/quizzes/evaluate', async (req, res) => {
     const authUser = getAuthUser(req);
     const isAdminUser = authUser?.role === 'admin';
 
-    let effectiveStudentId = '';
-    if (isAdminUser) {
-      effectiveStudentId = String(studentId || `admin_${Date.now()}`).trim();
-    } else if (authUser?.role === 'student') {
-      effectiveStudentId = String(authUser.studentId || authUser.id || '').trim();
-    } else {
-      const rawGuestId = String(studentId || studentRoll || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')).trim();
-      effectiveStudentId = rawGuestId.toLowerCase().startsWith('admin') ? `guest_${Date.now()}` : rawGuestId;
-    }
-
-    if (!effectiveStudentId) {
-      effectiveStudentId = `guest_${Date.now()}`;
-    }
-
-    const altStdId = effectiveStudentId.toUpperCase().startsWith('STD-')
-      ? effectiveStudentId.slice(4).trim()
-      : `STD-${effectiveStudentId}`;
-
-    // 0. Idempotency Guard: If this exact attemptId was ALREADY saved (e.g., student retried after a dropped HTTP response),
-    // return the stored evaluation cleanly instead of failing or double-inserting!
+    // 0. Idempotency Guard: If this exact attemptId was ALREADY saved, return the stored evaluation cleanly
     if (rawAttemptId) {
       const { rows: existingByAttempt } = await pool.query(
         `SELECT s.*, COALESCE(q.title, s.quiz_title, 'Assessment') as resolved_quiz_title FROM quiz_submissions s LEFT JOIN quizzes q ON s.quiz_id = q.id WHERE s.attempt_id = $1 LIMIT 1`,
@@ -2327,16 +2871,92 @@ app.post('/api/quizzes/evaluate', async (req, res) => {
       }
     }
 
-    // Check if re-test is blocked (only for non-admin students)
+    // 1. Fetch Quiz & Questions
+    const { rows: quizRows } = await pool.query(`SELECT * FROM quizzes WHERE id = $1`, [quizId]);
+    if (quizRows.length === 0) {
+      return res.status(404).json({ error: 'Quiz not found' });
+    }
+    const quiz = quizRows[0];
+    if (!isAdminUser && !quiz.is_published) {
+      return res.status(403).json({ error: 'This assessment is not currently published for students.' });
+    }
+
+    let effectiveStudentId = '';
+    let resolvedStudentDbId: string | null = null;
+    let resolvedClassId = (classId && classId !== 'all') ? String(classId).trim() : (quiz.class_id && quiz.class_id !== 'all' ? String(quiz.class_id).trim() : '');
+    let finalStudentRoll = String(studentRoll || '').trim();
+
+    if (isAdminUser) {
+      effectiveStudentId = String(studentId || `admin_${Date.now()}`).trim();
+      resolvedClassId = classId || quiz.class_id || '';
+    } else if (authUser?.role === 'student') {
+      const stuRecord = await resolveClassStudentRecord({
+        studentDbId: authUser.id,
+        studentId: authUser.studentId || authUser.id,
+        studentName: cleanName,
+        studentRoll,
+        classId: authUser.classId || classId,
+        quizClassId: quiz.class_id,
+      });
+      effectiveStudentId = stuRecord.studentId;
+      resolvedStudentDbId = stuRecord.studentDbId;
+      resolvedClassId = stuRecord.classId || resolvedClassId;
+      finalStudentRoll = stuRecord.studentRoll;
+    } else {
+      const rawGuestId = String(studentId || studentRoll || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')).trim();
+      const safeGuestId = rawGuestId.toLowerCase().startsWith('admin') ? `guest_${Date.now()}` : rawGuestId;
+      const stuRecord = await resolveClassStudentRecord({
+        studentId: safeGuestId || `guest_${Date.now()}`,
+        studentName: cleanName,
+        studentRoll,
+        classId,
+        quizClassId: quiz.class_id,
+      });
+      effectiveStudentId = stuRecord.studentId || `guest_${Date.now()}`;
+      resolvedStudentDbId = stuRecord.studentDbId;
+      resolvedClassId = stuRecord.classId || resolvedClassId;
+      finalStudentRoll = stuRecord.studentRoll;
+    }
+
+    if (!effectiveStudentId) {
+      effectiveStudentId = `guest_${Date.now()}`;
+    }
+
+    const altStdId = effectiveStudentId.toUpperCase().startsWith('STD-')
+      ? effectiveStudentId.slice(4).trim()
+      : `STD-${effectiveStudentId}`;
+
+    // Check if re-test is blocked (scoped by studentDbId + classId so cross-class IDs never collide)
     if (!isAdminUser) {
       const [attemptCheck, subCheck] = await Promise.all([
         pool.query(
-          `SELECT status FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-          [quizId, effectiveStudentId, altStdId]
+          `SELECT id, status, draft_answers FROM quiz_attempts
+           WHERE quiz_id = $1
+             AND (
+               ($2::text IS NOT NULL AND student_db_id = $2)
+               OR (
+                 ($2::text IS NULL OR student_db_id IS NULL)
+                 AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+                 AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+               )
+             )
+           LIMIT 1`,
+          [quizId, resolvedStudentDbId, resolvedClassId, effectiveStudentId, altStdId]
         ),
         pool.query(
-          `SELECT s.*, COALESCE(q.title, s.quiz_title, 'Assessment') as resolved_quiz_title FROM quiz_submissions s LEFT JOIN quizzes q ON s.quiz_id = q.id WHERE s.quiz_id = $1 AND LOWER(s.student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-          [quizId, effectiveStudentId, altStdId]
+          `SELECT s.*, COALESCE(q.title, s.quiz_title, 'Assessment') as resolved_quiz_title
+           FROM quiz_submissions s LEFT JOIN quizzes q ON s.quiz_id = q.id
+           WHERE s.quiz_id = $1
+             AND (
+               ($2::text IS NOT NULL AND s.student_db_id = $2)
+               OR (
+                 ($2::text IS NULL OR s.student_db_id IS NULL)
+                 AND ($3 = '' OR COALESCE(NULLIF(s.class_id, 'all'), '') IN ($3, ''))
+                 AND LOWER(s.student_id) IN (LOWER($4), LOWER($5))
+               )
+             )
+           LIMIT 1`,
+          [quizId, resolvedStudentDbId, resolvedClassId, effectiveStudentId, altStdId]
         )
       ]);
       if ((attemptCheck.rows.length > 0 && attemptCheck.rows[0].status === 'submitted') || subCheck.rows.length > 0) {
@@ -2358,17 +2978,7 @@ app.post('/api/quizzes/evaluate', async (req, res) => {
       }
     }
 
-    // 1. Fetch Quiz, Class & Questions
-    const { rows: quizRows } = await pool.query(`SELECT * FROM quizzes WHERE id = $1`, [quizId]);
-    if (quizRows.length === 0) {
-      return res.status(404).json({ error: 'Quiz not found' });
-    }
-    const quiz = quizRows[0];
-    if (!isAdminUser && !quiz.is_published) {
-      return res.status(403).json({ error: 'This assessment is not currently published for students.' });
-    }
-
-    const targetClassId = classId || quiz.class_id;
+    const targetClassId = resolvedClassId || classId || quiz.class_id;
     const [classRes, questionsRes] = await Promise.all([
       (targetClassId && targetClassId !== 'all')
         ? pool.query(`SELECT * FROM classes WHERE id = $1`, [targetClassId])
@@ -2384,85 +2994,35 @@ app.post('/api/quizzes/evaluate', async (req, res) => {
     }
 
     // Collect permanent option IDs from request body, inline helpers, or saved attempt draft as resilient fallback
-    const resolvedOptionSelections: Record<string, string> = {
-      ...(studentAnswers?.__optionSelections && typeof studentAnswers.__optionSelections === 'object' ? studentAnswers.__optionSelections : {}),
-      ...(rawOptionSelections && typeof rawOptionSelections === 'object' ? rawOptionSelections : {}),
-    };
-    const resolvedSubOptionSelections: Record<string, Record<string, string>> = {
-      ...(studentAnswers?.__subOptionSelections && typeof studentAnswers.__subOptionSelections === 'object' ? studentAnswers.__subOptionSelections : {}),
-      ...(rawSubOptionSelections && typeof rawSubOptionSelections === 'object' ? rawSubOptionSelections : {}),
-    };
-
-    if (!isAdminUser && (Object.keys(resolvedOptionSelections).length === 0 || Object.keys(resolvedSubOptionSelections).length === 0)) {
+    let draftFallbackAnswers: Record<string, any> | null = null;
+    if (!isAdminUser && (!rawOptionSelections || Object.keys(rawOptionSelections).length === 0)) {
       try {
         const { rows: draftRows } = await pool.query(
-          `SELECT draft_answers FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-          [quizId, effectiveStudentId, altStdId]
+          `SELECT draft_answers FROM quiz_attempts
+           WHERE quiz_id = $1
+             AND (
+               ($2::text IS NOT NULL AND student_db_id = $2)
+               OR (
+                 ($2::text IS NULL OR student_db_id IS NULL)
+                 AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+                 AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+               )
+             )
+           LIMIT 1`,
+          [quizId, resolvedStudentDbId, resolvedClassId, effectiveStudentId, altStdId]
         );
         const draftRaw = draftRows[0]?.draft_answers;
-        const parsedDraft = typeof draftRaw === 'string' ? JSON.parse(draftRaw) : draftRaw;
-        if (parsedDraft && typeof parsedDraft === 'object') {
-          if (parsedDraft.__optionSelections && typeof parsedDraft.__optionSelections === 'object') {
-            for (const [k, v] of Object.entries(parsedDraft.__optionSelections)) {
-              if (!resolvedOptionSelections[k] && typeof v === 'string') {
-                resolvedOptionSelections[k] = v;
-              }
-            }
-          }
-          if (parsedDraft.__subOptionSelections && typeof parsedDraft.__subOptionSelections === 'object') {
-            for (const [k, v] of Object.entries(parsedDraft.__subOptionSelections)) {
-              if (!resolvedSubOptionSelections[k] && v && typeof v === 'object') {
-                resolvedSubOptionSelections[k] = v as Record<string, string>;
-              }
-            }
-          }
-        }
-      } catch {
-        // non-fatal draft recovery fallback
-      }
-    }
-
-    // Build clean canonical studentAnswers stripped of internal tracking keys and mapped cleanly by questionId & optionId
-    const cleanStudentAnswers: Record<string, any> = {};
-    for (const [k, v] of Object.entries(studentAnswers || {})) {
-      if (k === '__optionSelections' || k === '__subOptionSelections') continue;
-      cleanStudentAnswers[k] = v;
-    }
-    for (const q of questions) {
-      let opts: any[] = [];
-      let subQs: any[] = [];
-      try {
-        if (q.options) opts = typeof q.options === 'string' ? JSON.parse(q.options) : q.options;
-        if (q.sub_questions) subQs = typeof q.sub_questions === 'string' ? JSON.parse(q.sub_questions) : q.sub_questions;
+        draftFallbackAnswers = typeof draftRaw === 'string' ? JSON.parse(draftRaw) : draftRaw;
       } catch {}
-
-      const optId = resolvedOptionSelections[q.id];
-      if (optId && Array.isArray(opts) && opts.length > 0 && (q.type === 'mcq' || (q.type === 'picture_question' && subQs.length === 0))) {
-        const origIdx = parseOptionIndex(optId);
-        if (origIdx !== null && origIdx >= 0 && origIdx < opts.length) {
-          cleanStudentAnswers[q.id] = opts[origIdx];
-        }
-      }
-
-      if (Array.isArray(subQs) && subQs.length > 0 && resolvedSubOptionSelections[q.id]) {
-        const subAnswerObj = (typeof cleanStudentAnswers[q.id] === 'object' && cleanStudentAnswers[q.id] !== null)
-          ? { ...cleanStudentAnswers[q.id] }
-          : {};
-        for (let sqIdx = 0; sqIdx < subQs.length; sqIdx++) {
-          const sq = subQs[sqIdx];
-          const sqKey = String(sq.id || `sq_${sqIdx}`);
-          const subOptId = resolvedSubOptionSelections[q.id]?.[sq.id] || resolvedSubOptionSelections[q.id]?.[sqKey];
-          if (subOptId && sq.type === 'mcq' && Array.isArray(sq.options)) {
-            const origIdx = parseOptionIndex(subOptId);
-            if (origIdx !== null && origIdx >= 0 && origIdx < sq.options.length) {
-              subAnswerObj[sqKey] = sq.options[origIdx];
-              if (sq.id && sq.id !== sqKey) subAnswerObj[sq.id] = sq.options[origIdx];
-            }
-          }
-        }
-        cleanStudentAnswers[q.id] = subAnswerObj;
-      }
     }
+
+    const mergedRawAnswers = {
+      ...(draftFallbackAnswers?.__optionSelections ? { __optionSelections: draftFallbackAnswers.__optionSelections } : {}),
+      ...(draftFallbackAnswers?.__subOptionSelections ? { __subOptionSelections: draftFallbackAnswers.__subOptionSelections } : {}),
+      ...studentAnswers,
+    };
+    const { cleanStudentAnswers, resolvedOptionSelections, resolvedSubOptionSelections } =
+      extractCanonicalStudentAnswersAndSelections(questions, mergedRawAnswers, rawOptionSelections, rawSubOptionSelections);
 
     const educationalProfile = getClassEducationalProfile(
       classRow?.name || targetClassId || '',
@@ -2669,48 +3229,16 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
     evaluationResult.percentage = finalScoreStats.percentage;
     evaluationResult.gradeLetter = finalScoreStats.gradeLetter;
 
-    evaluationResult.studentName = studentName;
-    evaluationResult.studentRoll = studentRoll || '';
+    evaluationResult.studentName = cleanName;
+    evaluationResult.studentRoll = finalStudentRoll || '-';
     evaluationResult.studentId = effectiveStudentId;
-    evaluationResult.classId = classId || quiz.class_id || '';
+    evaluationResult.classId = resolvedClassId || classId || quiz.class_id || '';
     evaluationResult.educationalProfile = {
       gradeLevel: educationalProfile.gradeLevel,
       schoolStage: educationalProfile.schoolStage,
       ageRange: educationalProfile.ageRange,
       personaSummary: educationalProfile.personaSummary
     };
-
-    // Resolve real student roll number cleanly
-    let finalStudentRoll = (studentRoll || '').trim();
-    const isBadInitialRoll = !finalStudentRoll ||
-      !/^[0-9]+[a-zA-Z]?$/.test(finalStudentRoll) ||
-      finalStudentRoll.toLowerCase() === effectiveStudentId.toLowerCase() ||
-      finalStudentRoll.toLowerCase().startsWith('student-') ||
-      finalStudentRoll.toLowerCase().startsWith('admin_') ||
-      finalStudentRoll.toLowerCase().startsWith('sub-') ||
-      finalStudentRoll === 'Student';
-
-    if (isBadInitialRoll && !isAdminUser) {
-      try {
-        const { rows: stuRows } = await pool.query(
-          `SELECT roll_no FROM students
-           WHERE LOWER(student_id) = LOWER($1)
-              OR LOWER(id) = LOWER($1)
-           ORDER BY (roll_no IS NOT NULL AND roll_no != '') DESC
-           LIMIT 1`,
-          [effectiveStudentId]
-        );
-        if (stuRows.length > 0 && stuRows[0].roll_no && /^[0-9]+[a-zA-Z]?$/.test(String(stuRows[0].roll_no).trim())) {
-          finalStudentRoll = String(stuRows[0].roll_no).trim();
-        } else {
-          finalStudentRoll = '-';
-        }
-      } catch {
-        finalStudentRoll = '-';
-      }
-    }
-    evaluationResult.studentName = cleanName;
-    evaluationResult.studentRoll = finalStudentRoll;
     evaluationResult.quizTitle = quiz.title;
     evaluationResult.subject = quiz.subject;
 
@@ -2719,8 +3247,10 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
 
     // 5. Atomic DB Write Transaction + Immediate Backup Snapshot
     const submissionId = `sub-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const attemptId = rawAttemptId ? String(rawAttemptId) : `att-${quizId}-${effectiveStudentId}-${Date.now()}`;
-    const resolvedClassId = classId || quiz.class_id;
+    const attemptId = rawAttemptId
+      ? String(rawAttemptId)
+      : `att-${quizId}-${resolvedClassId || 'global'}-${effectiveStudentId}`;
+    const finalClassId = resolvedClassId || classId || quiz.class_id || '';
     const nowIso = new Date().toISOString();
 
     const client = await pool.connect();
@@ -2730,8 +3260,21 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
       // Re-check idempotency / duplicate inside transaction
       if (!isAdminUser) {
         const { rows: dupSubs } = await client.query(
-          `SELECT id, ai_evaluation, student_name, quiz_title FROM quiz_submissions WHERE attempt_id = $1 OR (quiz_id = $2 AND LOWER(student_id) IN (LOWER($3), LOWER($4))) LIMIT 1`,
-          [attemptId, quizId, effectiveStudentId, altStdId]
+          `SELECT id, ai_evaluation, student_name, quiz_title FROM quiz_submissions
+           WHERE attempt_id = $1
+              OR (
+                quiz_id = $2
+                AND (
+                  ($3::text IS NOT NULL AND student_db_id = $3)
+                  OR (
+                    ($3::text IS NULL OR student_db_id IS NULL)
+                    AND ($4 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))
+                    AND LOWER(student_id) IN (LOWER($5), LOWER($6))
+                  )
+                )
+              )
+           LIMIT 1`,
+          [attemptId, quizId, resolvedStudentDbId, finalClassId, effectiveStudentId, altStdId]
         );
         if (dupSubs.length > 0) {
           await client.query('ROLLBACK');
@@ -2751,10 +3294,11 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
         submissionId,
         quizId,
         effectiveStudentId,
+        resolvedStudentDbId,
         attemptId,
         cleanName,
-        finalStudentRoll || '',
-        resolvedClassId,
+        finalStudentRoll === '-' ? '' : (finalStudentRoll || ''),
+        finalClassId,
         nowIso,
         JSON.stringify(cleanStudentAnswers || {}),
         JSON.stringify(evaluationResult),
@@ -2769,10 +3313,10 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
 
       await client.query(
         `INSERT INTO quiz_submissions (
-           id, quiz_id, student_id, attempt_id, student_name, student_roll, class_id, submitted_at,
+           id, quiz_id, student_id, student_db_id, attempt_id, student_name, student_roll, class_id, submitted_at,
            student_answers, ai_evaluation, total_score, max_score, status, quiz_title, quiz_subject, grade_letter, questions_snapshot
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
         insertValues
       );
 
@@ -2781,10 +3325,11 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
         id: submissionId,
         quiz_id: quizId,
         student_id: effectiveStudentId,
+        student_db_id: resolvedStudentDbId,
         attempt_id: attemptId,
         student_name: cleanName,
-        student_roll: finalStudentRoll || '',
-        class_id: resolvedClassId,
+        student_roll: finalStudentRoll === '-' ? '' : (finalStudentRoll || ''),
+        class_id: finalClassId,
         submitted_at: nowIso,
         student_answers: cleanStudentAnswers || {},
         ai_evaluation: evaluationResult,
@@ -2800,16 +3345,27 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
       const submittedAnsweredCount = countAnsweredQuestions(questions, cleanStudentAnswers);
       const submittedTotalQuestions = questions.length;
 
-      // Mark attempt completed safely with final score & question counts
+      // Mark attempt completed safely with final score, class_id, student_db_id, and linked submission_id
       const { rowCount: updatedAttempts } = await client.query(
         `UPDATE quiz_attempts
          SET status = 'submitted',
+             submission_id = $8,
+             class_id = COALESCE(NULLIF(class_id, ''), $9),
+             student_db_id = COALESCE(student_db_id, $10),
              live_score = $4,
              max_score = $5,
              answered_count = $6,
              total_questions = $7,
              updated_at = NOW()
-         WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3))`,
+         WHERE quiz_id = $1
+           AND (
+             ($10::text IS NOT NULL AND student_db_id = $10)
+             OR (
+               ($10::text IS NULL OR student_db_id IS NULL)
+               AND ($9 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($9, ''))
+               AND LOWER(student_id) IN (LOWER($2), LOWER($3))
+             )
+           )`,
         [
           quizId,
           effectiveStudentId,
@@ -2817,25 +3373,33 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
           Number(evaluationResult.totalScore || 0),
           Number(evaluationResult.maxScore || 0),
           submittedAnsweredCount,
-          submittedTotalQuestions
+          submittedTotalQuestions,
+          submissionId,
+          finalClassId,
+          resolvedStudentDbId,
         ]
       );
       if (!updatedAttempts) {
         await client.query(
-          `INSERT INTO quiz_attempts (id, quiz_id, student_id, student_name, started_at, status, live_score, max_score, answered_count, total_questions, updated_at)
-           VALUES ($1, $2, $3, $4, NOW(), 'submitted', $5, $6, $7, $8, NOW())
-           ON CONFLICT (quiz_id, student_id) DO UPDATE SET
+          `INSERT INTO quiz_attempts (id, quiz_id, student_id, student_db_id, class_id, student_name, started_at, status, submission_id, live_score, max_score, answered_count, total_questions, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW(), 'submitted', $7, $8, $9, $10, $11, NOW())
+           ON CONFLICT (quiz_id, COALESCE(class_id, ''), LOWER(student_id)) DO UPDATE SET
              status = 'submitted',
+             submission_id = COALESCE(quiz_attempts.submission_id, EXCLUDED.submission_id),
+             student_db_id = COALESCE(quiz_attempts.student_db_id, EXCLUDED.student_db_id),
              live_score = EXCLUDED.live_score,
              max_score = EXCLUDED.max_score,
              answered_count = EXCLUDED.answered_count,
              total_questions = EXCLUDED.total_questions,
              updated_at = NOW()`,
           [
-            `att-${quizId}-${effectiveStudentId}`,
+            attemptId,
             quizId,
             effectiveStudentId,
+            resolvedStudentDbId,
+            finalClassId || null,
             cleanName,
+            submissionId,
             Number(evaluationResult.totalScore || 0),
             Number(evaluationResult.maxScore || 0),
             submittedAnsweredCount,
@@ -2849,7 +3413,7 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
         quizId,
         quizTitle: quiz.title,
         quizSubject: quiz.subject,
-        classId: resolvedClassId,
+        classId: finalClassId,
         studentId: effectiveStudentId,
         studentName: cleanName,
         studentRoll: finalStudentRoll || resolveGuestRollFallback(effectiveStudentId),
@@ -2867,11 +3431,20 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
       });
     } catch (txErr: any) {
       try { await client.query('ROLLBACK'); } catch {}
-      // Handle rare concurrent race on unique attempt_id or (quiz_id, student_id) cleanly as idempotent success
+      // Handle rare concurrent race cleanly as idempotent success
       if (txErr?.code === '23505') {
         const { rows: raceSubs } = await pool.query(
-          `SELECT id, ai_evaluation, student_name FROM quiz_submissions WHERE attempt_id = $1 OR (quiz_id = $2 AND LOWER(student_id) IN (LOWER($3), LOWER($4))) LIMIT 1`,
-          [attemptId, quizId, effectiveStudentId, altStdId]
+          `SELECT id, ai_evaluation, student_name FROM quiz_submissions
+           WHERE attempt_id = $1
+              OR (
+                quiz_id = $2
+                AND (
+                  ($3::text IS NOT NULL AND student_db_id = $3)
+                  OR (COALESCE(NULLIF(class_id, 'all'), '') = COALESCE(NULLIF($4, 'all'), '') AND LOWER(student_id) IN (LOWER($5), LOWER($6)))
+                )
+              )
+           LIMIT 1`,
+          [attemptId, quizId, resolvedStudentDbId, finalClassId, effectiveStudentId, altStdId]
         );
         if (raceSubs.length > 0) {
           const raceEval = typeof raceSubs[0].ai_evaluation === 'string'
@@ -3177,6 +3750,7 @@ async function ensureSubmissionEvaluation(r: any, prefetchedQuizQuestions?: any[
 // 7. Get Submissions (Authenticated — Strictly Scoped per Student OR Full Teacher View, Zero TOAST overhead on list load)
 app.get('/api/submissions', requireAuth, async (req, res) => {
   try {
+    await sweepExpiredAttempts().catch(() => {});
     const authUser: AuthTokenPayload = (req as any).authUser;
     const { quizId, classId, studentName, studentId } = req.query;
     const isFull = req.query.full === 'true';
@@ -3187,10 +3761,19 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
       SELECT 
         ${isFull
           ? 's.*'
-          : 's.id, s.quiz_id, s.student_name, s.student_roll, s.student_id, s.class_id, s.submitted_at, s.total_score, s.max_score, s.status, s.grade_letter'},
+          : 's.id, s.quiz_id, s.student_name, s.student_roll, s.student_id, s.student_db_id, s.class_id, s.submitted_at, s.total_score, s.max_score, s.status, s.grade_letter'},
         COALESCE(q.title, s.quiz_title, 'Assessment') as quiz_title, 
         COALESCE(q.subject, s.quiz_subject, 'General') as quiz_subject,
-        (SELECT st.section FROM students st WHERE LOWER(st.student_id) = LOWER(s.student_id) LIMIT 1) as student_section
+        COALESCE(
+          NULLIF(TRIM((
+            SELECT st.section FROM students st
+            WHERE (s.student_db_id IS NOT NULL AND st.id = s.student_db_id)
+               OR (LOWER(st.student_id) = LOWER(s.student_id) AND (s.class_id IS NULL OR s.class_id = '' OR s.class_id = 'all' OR st.class_id = s.class_id))
+            ORDER BY (st.id = s.student_db_id) DESC NULLS LAST, (st.class_id = s.class_id) DESC NULLS LAST
+            LIMIT 1
+          )), ''),
+          UPPER(NULLIF(SUBSTRING(TRIM(COALESCE(s.student_roll, '')) FROM '^[0-9]+([A-Za-z]+)$'), ''))
+        ) as student_section
       FROM quiz_submissions s
       LEFT JOIN quizzes q ON s.quiz_id = q.id
       WHERE 1=1
@@ -3206,13 +3789,21 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
       query += ` AND s.class_id = $${params.length}`;
     }
 
-    // Strict Isolation: Students can ONLY ever list their own submissions regardless of query params
+    // Strict Isolation: Students can ONLY ever list their own class-scoped submissions regardless of query params
     if (authUser.role === 'student') {
       const ownId = String(authUser.studentId || authUser.id || '').trim();
       const altOwnId = ownId.toUpperCase().startsWith('STD-') ? ownId.slice(4).trim() : `STD-${ownId}`;
       const ownDbId = String(authUser.id || '').trim();
-      params.push(ownId, altOwnId, ownDbId);
-      query += ` AND (LOWER(TRIM(COALESCE(s.student_id, ''))) IN (LOWER($${params.length - 2}), LOWER($${params.length - 1}), LOWER($${params.length})))`;
+      const ownClassId = String(authUser.classId || '').trim();
+      params.push(ownId, altOwnId, ownDbId, ownClassId);
+      query += ` AND (
+        s.student_db_id = $${params.length - 1}
+        OR (
+          s.student_db_id IS NULL
+          AND LOWER(TRIM(COALESCE(s.student_id, ''))) IN (LOWER($${params.length - 3}), LOWER($${params.length - 2}), LOWER($${params.length - 1}))
+          AND ($${params.length} = '' OR COALESCE(NULLIF(s.class_id, 'all'), '') IN ($${params.length}, ''))
+        )
+      )`;
     } else if (studentId) {
       params.push(studentId);
       query += ` AND (LOWER(TRIM(s.student_id)) = LOWER(TRIM($${params.length})) OR LOWER(TRIM(s.id)) = LOWER(TRIM($${params.length})))`;
@@ -3226,10 +3817,12 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
     params.push(limitParam, offsetParam);
     query += ` ORDER BY s.submitted_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`;
 
-    const { rows } = await pool.query(query, params);
+    const [{ rows }, stuMetaMap] = await Promise.all([
+      pool.query(query, params),
+      getStudentMetaMapCached().catch(() => null),
+    ]);
 
     if (isFull) {
-      // Batch pre-fetch all questions for all referenced quizzes once (eliminates N+1 query storm)
       const uniqueQuizIds = Array.from(new Set(rows.map((r: any) => r.quiz_id).filter(Boolean)));
       const questionsByQuiz = new Map<string, any[]>();
       if (uniqueQuizIds.length > 0) {
@@ -3246,14 +3839,20 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
 
       const fullSubmissions = await Promise.all(rows.map(async r => {
         const parsedEval = await ensureSubmissionEvaluation(r, questionsByQuiz.get(r.quiz_id) || []);
-        const cleanRoll = (/^[0-9]+[a-zA-Z]?$/.test(String(r.student_roll || '').trim()) && String(r.student_roll || '').trim().toLowerCase() !== String(r.student_id || '').toLowerCase().trim())
+        const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+        let cleanRoll = (/^[0-9]+[a-zA-Z]?$/.test(String(r.student_roll || '').trim()) && String(r.student_roll || '').trim().toLowerCase() !== String(r.student_id || '').toLowerCase().trim())
           ? String(r.student_roll).trim()
-          : '-';
+          : (meta?.rollNo || '-');
+        if (!cleanRoll) cleanRoll = '-';
 
         if (parsedEval) {
           parsedEval.studentRoll = cleanRoll;
           parsedEval.studentId = r.student_id;
         }
+
+        const resolvedSection = r.student_section
+          ? String(r.student_section).trim().toUpperCase()
+          : (meta?.section || deriveSectionFromRoll(cleanRoll));
 
         return {
           id: r.id,
@@ -3262,9 +3861,9 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
           quizSubject: r.quiz_subject,
           studentName: r.student_name,
           studentRoll: cleanRoll,
-          studentSection: r.student_section ? String(r.student_section).trim().toUpperCase() : '',
+          studentSection: resolvedSection,
           studentId: r.student_id,
-          classId: r.class_id,
+          classId: r.class_id || meta?.classId || '',
           submittedAt: r.submitted_at,
           studentAnswers: typeof r.student_answers === 'string' ? JSON.parse(r.student_answers) : (r.student_answers || {}),
           evaluation: parsedEval,
@@ -3282,15 +3881,20 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
       const maxScore = Number(r.max_score ?? 0);
       const pct = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
       const gradeLetter = r.grade_letter || calcGradeLetter(pct);
+      const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+      const resolvedRoll = (r.student_roll && r.student_roll !== '-' ? r.student_roll : meta?.rollNo) || '-';
+      const resolvedSection = r.student_section
+        ? String(r.student_section).trim().toUpperCase()
+        : (meta?.section || deriveSectionFromRoll(resolvedRoll));
 
       const parsedEval = {
         submissionId: r.id,
         quizId: r.quiz_id,
         quizTitle: r.quiz_title,
         studentName: r.student_name,
-        studentRoll: r.student_roll || '-',
+        studentRoll: resolvedRoll,
         studentId: r.student_id,
-        classId: r.class_id,
+        classId: r.class_id || meta?.classId || '',
         subject: r.quiz_subject,
         submittedAt: r.submitted_at,
         totalScore,
@@ -3307,10 +3911,10 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
         quizTitle: r.quiz_title,
         quizSubject: r.quiz_subject,
         studentName: r.student_name,
-        studentRoll: r.student_roll || '-',
-        studentSection: r.student_section ? String(r.student_section).trim().toUpperCase() : '',
+        studentRoll: resolvedRoll,
+        studentSection: resolvedSection,
         studentId: r.student_id,
-        classId: r.class_id,
+        classId: r.class_id || meta?.classId || '',
         submittedAt: r.submitted_at,
         studentAnswers: {},
         evaluation: parsedEval,
@@ -3348,18 +3952,34 @@ app.get('/api/submissions/:id', requireAuth, async (req, res) => {
 
     const r = rows[0];
     if (authUser.role === 'student') {
+      const ownDbId = String(authUser.id || '').trim();
       const ownId = String(authUser.studentId || authUser.id || '').trim().toLowerCase();
       const altOwnId = ownId.startsWith('std-') ? ownId.slice(4).trim() : `std-${ownId}`;
+      const ownClassId = String(authUser.classId || '').trim();
       const subStudentId = String(r.student_id || '').trim().toLowerCase();
-      if (!subStudentId || (subStudentId !== ownId && subStudentId !== altOwnId)) {
+      const subClassId = String(r.class_id || '').trim();
+
+      const matchesByDbId = Boolean(r.student_db_id && ownDbId && String(r.student_db_id) === ownDbId);
+      const matchesByIdAndClass =
+        !r.student_db_id &&
+        Boolean(subStudentId) &&
+        (subStudentId === ownId || subStudentId === altOwnId) &&
+        (!ownClassId || !subClassId || subClassId === 'all' || subClassId === ownClassId);
+
+      if (!matchesByDbId && !matchesByIdAndClass) {
         return res.status(403).json({ error: 'Access denied: you may only view your own submission.' });
       }
     }
 
-    const parsedEval = await ensureSubmissionEvaluation(r);
-    const cleanRoll = (/^[0-9]+[a-zA-Z]?$/.test(String(r.student_roll || '').trim()) && String(r.student_roll || '').trim().toLowerCase() !== String(r.student_id || '').toLowerCase().trim())
+    const [parsedEval, stuMetaMap] = await Promise.all([
+      ensureSubmissionEvaluation(r),
+      getStudentMetaMapCached().catch(() => null),
+    ]);
+    const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+    let cleanRoll = (/^[0-9]+[a-zA-Z]?$/.test(String(r.student_roll || '').trim()) && String(r.student_roll || '').trim().toLowerCase() !== String(r.student_id || '').toLowerCase().trim())
       ? String(r.student_roll).trim()
-      : '-';
+      : (meta?.rollNo || '-');
+    if (!cleanRoll) cleanRoll = '-';
 
     if (parsedEval) {
       parsedEval.studentRoll = cleanRoll;
@@ -3478,12 +4098,24 @@ app.delete('/api/submissions/:id', requireAdmin, async (req, res) => {
     let deletedStudentId: string | null = null;
     if (rows.length > 0) {
       await backupSubmissionRow(client, rows[0], 'pre_delete');
-      const { quiz_id, student_id } = rows[0];
+      const { quiz_id, student_id, attempt_id, class_id, student_db_id } = rows[0];
       deletedQuizId = quiz_id;
       deletedStudentId = student_id;
       await client.query(
-        `DELETE FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) = LOWER($2)`,
-        [quiz_id, student_id]
+        `DELETE FROM quiz_attempts
+         WHERE ($1::text IS NOT NULL AND id = $1)
+            OR (
+              quiz_id = $2
+              AND (
+                ($3::text IS NOT NULL AND student_db_id = $3)
+                OR (
+                  ($3::text IS NULL OR student_db_id IS NULL)
+                  AND LOWER(student_id) = LOWER($4)
+                  AND ($5 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))
+                )
+              )
+            )`,
+        [attempt_id || null, quiz_id, student_db_id || null, student_id, class_id || '']
       );
     }
     await client.query(`DELETE FROM quiz_submissions WHERE id = $1`, [id]);
@@ -3657,16 +4289,34 @@ app.get('/api/print/submission/:id', requireAuth, async (req, res) => {
 
     const r = rows[0];
     if (authUser.role === 'student') {
+      const ownDbId = String(authUser.id || '').trim();
       const ownId = String(authUser.studentId || authUser.id || '').trim().toLowerCase();
       const altOwnId = ownId.startsWith('std-') ? ownId.slice(4).trim() : `std-${ownId}`;
+      const ownClassId = String(authUser.classId || '').trim();
       const subStudentId = String(r.student_id || '').trim().toLowerCase();
-      if (!subStudentId || (subStudentId !== ownId && subStudentId !== altOwnId)) {
+      const subClassId = String(r.class_id || '').trim();
+
+      const matchesByDbId = Boolean(r.student_db_id && ownDbId && String(r.student_db_id) === ownDbId);
+      const matchesByIdAndClass =
+        !r.student_db_id &&
+        Boolean(subStudentId) &&
+        (subStudentId === ownId || subStudentId === altOwnId) &&
+        (!ownClassId || !subClassId || subClassId === 'all' || subClassId === ownClassId);
+
+      if (!matchesByDbId && !matchesByIdAndClass) {
         return res.status(403).send('<!DOCTYPE html><html><body style="font-family:sans-serif;padding:40px"><h2>403 Access Denied</h2><p>Students can only print their own exam paper.</p></body></html>');
       }
     }
 
-    const parsedEval = await ensureSubmissionEvaluation(r);
-    const cleanRoll = resolveStudentRollNo(r.student_roll, r.student_id);
+    const [parsedEval, stuMetaMap] = await Promise.all([
+      ensureSubmissionEvaluation(r),
+      getStudentMetaMapCached().catch(() => null),
+    ]);
+    const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+    let cleanRoll = resolveStudentRollNo(r.student_roll, r.student_id);
+    if ((!cleanRoll || cleanRoll === '-') && meta?.rollNo) {
+      cleanRoll = resolveStudentRollNo(meta.rollNo, r.student_id);
+    }
 
     if (parsedEval) {
       parsedEval.studentRoll = cleanRoll;
@@ -3720,12 +4370,24 @@ app.get('/api/print/submission/:id', requireAuth, async (req, res) => {
 // Batch Printable Exam Papers for all Students (Teacher Admin Only)
 app.get('/api/print/batch', requireAdmin, async (req, res) => {
   try {
+    // Auto-submit any 24h-expired in-progress attempts first so batch printing is always complete
+    await sweepExpiredAttempts(true).catch(() => {});
+
     const { classId, quizId, section, search } = req.query;
     let query = `
       SELECT s.*, 
              COALESCE(q.title, s.quiz_title, s.ai_evaluation->>'quizTitle', 'Assessment') as quiz_title, 
              COALESCE(q.subject, s.quiz_subject, s.ai_evaluation->>'subject', 'General') as quiz_subject,
-             (SELECT st.section FROM students st WHERE LOWER(st.student_id) = LOWER(s.student_id) LIMIT 1) as student_section
+             COALESCE(
+               NULLIF(TRIM((
+                 SELECT st.section FROM students st
+                 WHERE (s.student_db_id IS NOT NULL AND st.id = s.student_db_id)
+                    OR (LOWER(st.student_id) = LOWER(s.student_id) AND (s.class_id IS NULL OR s.class_id = '' OR s.class_id = 'all' OR st.class_id = s.class_id))
+                 ORDER BY (st.id = s.student_db_id) DESC NULLS LAST, (st.class_id = s.class_id) DESC NULLS LAST
+                 LIMIT 1
+               )), ''),
+               UPPER(NULLIF(SUBSTRING(TRIM(COALESCE(s.student_roll, '')) FROM '^[0-9]+([A-Za-z]+)$'), ''))
+             ) as student_section
       FROM quiz_submissions s
       LEFT JOIN quizzes q ON s.quiz_id = q.id
       WHERE 1=1
@@ -3741,16 +4403,20 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
     }
 
     query += ` ORDER BY s.submitted_at DESC`;
-    const { rows } = await pool.query(query, params);
+    const [{ rows }, stuMetaMap] = await Promise.all([
+      pool.query(query, params),
+      getStudentMetaMapCached().catch(() => null),
+    ]);
 
     // Section & Search filters (match SubmissionsListView client filtering)
     let filteredRows = rows;
     if (section && section !== 'all') {
       const targetSec = String(section).toUpperCase().trim();
       filteredRows = filteredRows.filter(r => {
-        const stuSec = String(r.student_section || '').toUpperCase().trim();
+        const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+        const stuSec = String(r.student_section || meta?.section || '').toUpperCase().trim();
         if (stuSec) return stuSec === targetSec;
-        const roll = (r.student_roll && r.student_roll !== '-' ? r.student_roll : r.student_id || '').toUpperCase().trim();
+        const roll = (r.student_roll && r.student_roll !== '-' ? r.student_roll : meta?.rollNo || r.student_id || '').toUpperCase().trim();
         return roll.endsWith(targetSec);
       });
     }
@@ -3764,10 +4430,16 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
       });
     }
 
-    // Deduplicate: latest submission per student for each quiz
+    // Deduplicate: latest submission per unique student+class for each quiz (never collides across classes or distinct guests)
     const map = new Map<string, any>();
     for (const r of filteredRows) {
-      const key = `${r.quiz_id}::${(r.student_id || r.student_name || '').toLowerCase().trim()}`;
+      const normSid = String(r.student_id || '').trim().toLowerCase().replace(/^std-/, '');
+      const identityKey = r.student_db_id
+        ? `db:${r.student_db_id}`
+        : (normSid && !normSid.startsWith('guest_') && !normSid.startsWith('admin')
+          ? `cls:${String(r.class_id || '').trim()}:${normSid}`
+          : `sub:${r.id}`);
+      const key = `${r.quiz_id}::${identityKey}`;
       if (!map.has(key)) {
         map.set(key, r);
       } else {
@@ -3808,13 +4480,18 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
     const submissionsWithEval = await Promise.all(
       deduplicated.map(async (r) => {
         const parsedEval = await ensureSubmissionEvaluation(r, batchQMap.get(r.quiz_id) || []);
-        const cleanRoll = resolveStudentRollNo(r.student_roll, r.student_id);
+        const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+        let cleanRoll = resolveStudentRollNo(r.student_roll, r.student_id);
+        if ((!cleanRoll || cleanRoll === '-') && meta?.rollNo) {
+          cleanRoll = resolveStudentRollNo(meta.rollNo, r.student_id);
+        }
         if (parsedEval) {
           parsedEval.studentRoll = cleanRoll;
           parsedEval.studentId = r.student_id;
         }
 
-        const classNameStr = classMap.get(r.class_id) || r.class_id || 'Class';
+        const resolvedClassId = r.class_id || meta?.classId || '';
+        const classNameStr = classMap.get(resolvedClassId) || resolvedClassId || 'Class';
         const subData = {
           id: r.id,
           quizId: r.quiz_id,
@@ -3823,7 +4500,7 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
           studentName: r.student_name,
           studentRoll: cleanRoll,
           studentId: r.student_id,
-          classId: r.class_id,
+          classId: resolvedClassId,
           submittedAt: r.submitted_at,
           totalScore: Number(parsedEval?.totalScore ?? r.total_score ?? 0),
           maxScore: Number(parsedEval?.maxScore ?? r.max_score ?? 0),
@@ -4032,19 +4709,21 @@ app.post('/api/students/register', async (req, res) => {
       return res.status(400).json({ error: 'Student ID / Roll No and Student Name must be different' });
     }
 
-    // Check if Student ID or Roll No in this class already exists (case-insensitive)
-    let checkQuery = `SELECT * FROM students WHERE LOWER(student_id) = LOWER($1)`;
-    const checkParams: any[] = [cleanStudentId];
-    if (cleanRollNo) {
-      checkParams.push(cleanRollNo, classId);
-      checkQuery += ` OR (roll_no IS NOT NULL AND roll_no != '' AND LOWER(roll_no) = LOWER($2) AND class_id = $3)`;
-    }
-
-    const { rows: existing } = await pool.query(checkQuery, checkParams);
+    // Check if Student ID or Roll No in THIS class already exists (case-insensitive; other classes may reuse 4B / STD-4B)
+    const { rows: existing } = await pool.query(
+      `SELECT id, name, student_id, roll_no FROM students
+       WHERE class_id = $1
+         AND (
+           LOWER(student_id) = LOWER($2)
+           OR ($3 != '' AND roll_no IS NOT NULL AND roll_no != '' AND LOWER(roll_no) = LOWER($3))
+         )
+       LIMIT 1`,
+      [classId, cleanStudentId, cleanRollNo]
+    );
 
     if (existing.length > 0) {
       return res.status(400).json({
-        error: `Student ID "${cleanStudentId}" or Roll No "${cleanRollNo}" is already registered. Please sign in or contact your teacher.`
+        error: `Student ID "${cleanStudentId}"${cleanRollNo ? ` or Roll No "${cleanRollNo}"` : ''} is already registered in this class ("${existing[0].name}"). Please sign in or use a different ID/Roll No.`
       });
     }
 
@@ -4084,6 +4763,11 @@ app.post('/api/students/register', async (req, res) => {
       }
     });
   } catch (err: any) {
+    if (err?.code === '23505') {
+      return res.status(400).json({
+        error: 'A student with this Student ID or Roll No is already registered in this class.'
+      });
+    }
     console.error('Registration error:', err);
     res.status(500).json({ error: err.message });
   }
@@ -4155,14 +4839,9 @@ app.post('/api/students/login', async (req, res) => {
       });
     }
 
-    const exactIdMatch = rows.find(
-      (r) => String(r.student_id || '').toLowerCase() === cleanInput.toLowerCase()
-    );
-    const student = exactIdMatch
-      ? (verifyPassword(cleanPassword, String(exactIdMatch.password || '')) ? exactIdMatch : null)
-      : rows.find((r) => verifyPassword(cleanPassword, String(r.password || '')));
+    const verifiedMatches = rows.filter((r) => verifyPassword(cleanPassword, String(r.password || '')));
 
-    if (!student) {
+    if (verifiedMatches.length === 0) {
       const failState = await recordLoginFailure(keys, 'student');
       if (failState.locked) {
         return res.status(429).json({
@@ -4175,6 +4854,32 @@ app.post('/api/students/login', async (req, res) => {
         error: 'Incorrect password.',
       });
     }
+
+    // If classId was omitted / 'all' and verified matches span multiple distinct classes, ask student to choose their classroom
+    if ((!classId || classId === 'all') && verifiedMatches.length > 1) {
+      const distinctClasses = Array.from(new Set(verifiedMatches.map((m) => String(m.class_id || '')).filter(Boolean)));
+      if (distinctClasses.length > 1) {
+        const { rows: clsRows } = await pool.query(
+          `SELECT id, name, section FROM classes WHERE id = ANY($1::varchar[]) ORDER BY name ASC`,
+          [distinctClasses]
+        );
+        const clsNameMap = new Map<string, string>(
+          clsRows.map((c: any) => [String(c.id), `${c.name}${c.section ? ` (${c.section})` : ''}`])
+        );
+        return res.status(409).json({
+          error: 'Multiple classrooms have a student matching these credentials. Please select your classroom to sign in.',
+          requiresClassSelection: true,
+          matchingClasses: distinctClasses.map((cid) => ({
+            id: cid,
+            name: clsNameMap.get(cid) || cid,
+          })),
+        });
+      }
+    }
+
+    const student =
+      verifiedMatches.find((r) => String(r.student_id || '').toLowerCase() === cleanInput.toLowerCase()) ||
+      verifiedMatches[0];
 
     await clearLoginFailures(keys);
 
@@ -4212,6 +4917,8 @@ app.get('/api/students/me', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'Student authentication required.' });
     }
 
+    await sweepExpiredAttempts().catch(() => {});
+
     const { rows } = await pool.query(`SELECT * FROM students WHERE id = $1`, [authUser.id]);
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Student profile not found.' });
@@ -4223,17 +4930,18 @@ app.get('/api/students/me', requireAuth, async (req, res) => {
     const altOwnId = ownId
       ? (ownId.startsWith('std-') ? ownId.slice(4).trim() : `std-${ownId}`)
       : '';
-    const ownDbId = String(stuRow.id || '').trim().toLowerCase();
+    const ownDbId = String(stuRow.id || '').trim();
     const ownRoll = String(stuRow.roll_no || '').trim().toLowerCase();
     const ownName = String(stuRow.name || '').trim().toLowerCase();
+    const ownClassId = String(stuRow.class_id || '').trim();
     const altRollId = ownRoll
       ? (ownRoll.startsWith('std-') ? ownRoll : `std-${ownRoll}`)
       : '';
 
-    const exactStudentIdMatches = Array.from(new Set([ownId, altOwnId, ownDbId].filter(Boolean)));
-    const classRollMatches = Array.from(new Set([ownId, altOwnId, ownDbId, ownRoll, altRollId].filter(Boolean)));
+    const exactStudentIdMatches = Array.from(new Set([ownId, altOwnId, ownDbId.toLowerCase()].filter(Boolean)));
+    const classRollMatches = Array.from(new Set([ownId, altOwnId, ownDbId.toLowerCase(), ownRoll, altRollId].filter(Boolean)));
 
-    // Fetch all of this student's test submissions accurately using actual schema columns
+    // Fetch strictly THIS student's submissions (scoped by student_db_id or class_id)
     const { rows: subRows } = await pool.query(
       `SELECT s.id,
               s.quiz_id,
@@ -4246,24 +4954,33 @@ app.get('/api/students/me', requireAuth, async (req, res) => {
               s.submitted_at
        FROM quiz_submissions s
        LEFT JOIN quizzes q ON s.quiz_id = q.id
-       WHERE LOWER(TRIM(COALESCE(s.student_id, ''))) = ANY($1::text[])
+       WHERE s.student_db_id = $6
           OR (
-            s.class_id = $2
-            AND $3 != ''
-            AND $5 != ''
-            AND LOWER(TRIM(COALESCE(s.student_name, ''))) = $5
+            s.student_db_id IS NULL
             AND (
-              LOWER(TRIM(COALESCE(s.student_roll, ''))) = $3
-              OR LOWER(TRIM(COALESCE(s.student_id, ''))) = ANY($4::text[])
-            )
-            AND (
-              COALESCE(TRIM(s.student_id), '') = ''
-              OR LOWER(TRIM(s.student_id)) LIKE 'guest_%'
-              OR LOWER(TRIM(s.student_id)) = ANY($4::text[])
+              (
+                LOWER(TRIM(COALESCE(s.student_id, ''))) = ANY($1::text[])
+                AND ($2 = '' OR COALESCE(NULLIF(s.class_id, 'all'), '') IN ($2, ''))
+              )
+              OR (
+                s.class_id = $2
+                AND $3 != ''
+                AND $5 != ''
+                AND LOWER(TRIM(COALESCE(s.student_name, ''))) = $5
+                AND (
+                  LOWER(TRIM(COALESCE(s.student_roll, ''))) = $3
+                  OR LOWER(TRIM(COALESCE(s.student_id, ''))) = ANY($4::text[])
+                )
+                AND (
+                  COALESCE(TRIM(s.student_id), '') = ''
+                  OR LOWER(TRIM(s.student_id)) LIKE 'guest_%'
+                  OR LOWER(TRIM(s.student_id)) = ANY($4::text[])
+                )
+              )
             )
           )
        ORDER BY s.submitted_at DESC`,
-      [exactStudentIdMatches, stuRow.class_id, ownRoll, classRollMatches, ownName]
+      [exactStudentIdMatches, ownClassId, ownRoll, classRollMatches, ownName, ownDbId]
     );
 
     const mappedSubmissions = subRows.map((sr: any) => {
@@ -4395,15 +5112,15 @@ app.put('/api/students/me/profile', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Roll No and Full Name must be different.' });
     }
 
-    // Check username / student_id uniqueness across other students
+    // Check username / student_id uniqueness within THIS student's class
     const { rows: dupIdRows } = await client.query(
-      `SELECT id FROM students WHERE LOWER(student_id) = LOWER($1) AND id != $2 LIMIT 1`,
-      [cleanStudentId, cur.id]
+      `SELECT id FROM students WHERE class_id = $1 AND LOWER(student_id) = LOWER($2) AND id != $3 LIMIT 1`,
+      [cur.class_id, cleanStudentId, cur.id]
     );
     if (dupIdRows.length > 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Username / Student ID "${cleanStudentId}" is already taken. Please choose another one.`
+        error: `Username / Student ID "${cleanStudentId}" is already taken in this class. Please choose another one.`
       });
     }
 
@@ -4472,31 +5189,42 @@ app.put('/api/students/me/profile', requireAuth, async (req, res) => {
       ]
     );
 
-    // Keep submissions and attempts synchronized if username / studentId or name changed
+    // Keep ONLY this student's submissions and attempts synchronized (never touch other classes sharing an ID)
     const oldStudentId = String(cur.student_id || '');
+    const curClassId = String(cur.class_id || '');
     if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() || cleanName !== cur.name) {
       await client.query(
         `UPDATE quiz_submissions
-         SET student_id = $1, student_name = $2
-         WHERE LOWER(student_id) = LOWER($3)`,
-        [cleanStudentId, cleanName, oldStudentId]
+         SET student_id = $1, student_name = $2, student_db_id = COALESCE(student_db_id, $3)
+         WHERE student_db_id = $3
+            OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($4) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))`,
+        [cleanStudentId, cleanName, cur.id, oldStudentId, curClassId]
       );
 
       if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase()) {
         await client.query(
           `UPDATE quiz_attempts qa
-           SET student_id = $1, student_name = $2
-           WHERE LOWER(qa.student_id) = LOWER($3)
+           SET student_id = $1, student_name = $2, student_db_id = COALESCE(student_db_id, $3)
+           WHERE (
+               qa.student_db_id = $3
+               OR (qa.student_db_id IS NULL AND LOWER(qa.student_id) = LOWER($4) AND COALESCE(NULLIF(qa.class_id, 'all'), '') IN ($5, ''))
+             )
              AND NOT EXISTS (
                SELECT 1 FROM quiz_attempts qa2
-               WHERE qa2.quiz_id = qa.quiz_id AND LOWER(qa2.student_id) = LOWER($1)
+               WHERE qa2.quiz_id = qa.quiz_id
+                 AND COALESCE(qa2.class_id, '') = COALESCE(qa.class_id, '')
+                 AND LOWER(qa2.student_id) = LOWER($1)
+                 AND qa2.id != qa.id
              )`,
-          [cleanStudentId, cleanName, oldStudentId]
+          [cleanStudentId, cleanName, cur.id, oldStudentId, curClassId]
         );
       } else {
         await client.query(
-          `UPDATE quiz_attempts SET student_name = $1 WHERE LOWER(student_id) = LOWER($2)`,
-          [cleanName, oldStudentId]
+          `UPDATE quiz_attempts
+           SET student_name = $1, student_db_id = COALESCE(student_db_id, $2)
+           WHERE student_db_id = $2
+              OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($3) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))`,
+          [cleanName, cur.id, oldStudentId, curClassId]
         );
       }
     }
@@ -4619,15 +5347,15 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Roll No and Student Name must be different' });
     }
 
-    // Check duplicate Student ID across other students
+    // Check duplicate Student ID strictly within the target class
     const { rows: dupIdRows } = await client.query(
-      `SELECT id, name FROM students WHERE LOWER(student_id) = LOWER($1) AND id != $2 LIMIT 1`,
-      [cleanStudentId, id]
+      `SELECT id, name FROM students WHERE class_id = $1 AND LOWER(student_id) = LOWER($2) AND id != $3 LIMIT 1`,
+      [cleanClassId, cleanStudentId, id]
     );
     if (dupIdRows.length > 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Student ID "${cleanStudentId}" is already assigned to "${dupIdRows[0].name}". Please use a unique Student ID.`
+        error: `Student ID "${cleanStudentId}" is already assigned to "${dupIdRows[0].name}" in this class. Please use a unique Student ID within the class.`
       });
     }
 
@@ -4671,37 +5399,54 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
       );
     }
 
-    // Keep submissions and attempts synchronized if studentId, name, or rollNo changed
+    // Keep ONLY this student's submissions and attempts synchronized (scoped by student_db_id & class_id)
     const oldStudentId = String(cur.student_id || '');
+    const oldClassId = String(cur.class_id || '');
     if (
       cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() ||
       cleanName !== cur.name ||
-      cleanRollNo !== String(cur.roll_no || '')
+      cleanRollNo !== String(cur.roll_no || '') ||
+      cleanClassId !== oldClassId
     ) {
       await client.query(
         `UPDATE quiz_submissions
          SET student_id = $1,
              student_name = $2,
-             student_roll = COALESCE(NULLIF($3, ''), student_roll)
-         WHERE LOWER(student_id) = LOWER($4)`,
-        [cleanStudentId, cleanName, cleanRollNo, oldStudentId]
+             student_roll = COALESCE(NULLIF($3, ''), student_roll),
+             class_id = CASE WHEN class_id IS NULL OR class_id = '' OR class_id = $6 THEN $4 ELSE class_id END,
+             student_db_id = COALESCE(student_db_id, $5)
+         WHERE student_db_id = $5
+            OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($7) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($6, ''))`,
+        [cleanStudentId, cleanName, cleanRollNo, cleanClassId, id, oldClassId, oldStudentId]
       );
 
-      if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase()) {
+      if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() || cleanClassId !== oldClassId) {
         await client.query(
           `UPDATE quiz_attempts qa
-           SET student_id = $1, student_name = $2
-           WHERE LOWER(qa.student_id) = LOWER($3)
+           SET student_id = $1,
+               student_name = $2,
+               class_id = COALESCE(NULLIF($3, ''), qa.class_id),
+               student_db_id = COALESCE(qa.student_db_id, $4)
+           WHERE (
+               qa.student_db_id = $4
+               OR (qa.student_db_id IS NULL AND LOWER(qa.student_id) = LOWER($5) AND COALESCE(NULLIF(qa.class_id, 'all'), '') IN ($6, ''))
+             )
              AND NOT EXISTS (
                SELECT 1 FROM quiz_attempts qa2
-               WHERE qa2.quiz_id = qa.quiz_id AND LOWER(qa2.student_id) = LOWER($1)
+               WHERE qa2.quiz_id = qa.quiz_id
+                 AND COALESCE(qa2.class_id, '') = COALESCE(NULLIF($3, ''), qa.class_id, '')
+                 AND LOWER(qa2.student_id) = LOWER($1)
+                 AND qa2.id != qa.id
              )`,
-          [cleanStudentId, cleanName, oldStudentId]
+          [cleanStudentId, cleanName, cleanClassId, id, oldStudentId, oldClassId]
         );
       } else {
         await client.query(
-          `UPDATE quiz_attempts SET student_name = $1 WHERE LOWER(student_id) = LOWER($2)`,
-          [cleanName, oldStudentId]
+          `UPDATE quiz_attempts
+           SET student_name = $1, student_db_id = COALESCE(student_db_id, $2)
+           WHERE student_db_id = $2
+              OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($3) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))`,
+          [cleanName, id, oldStudentId, oldClassId]
         );
       }
     }
@@ -4745,30 +5490,50 @@ app.post('/api/students/:id/reset-password', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin: Delete Student (Teacher Admin Only — backs up student's submissions before removing account)
+// Admin: Delete Student (Teacher Admin Only — backs up strictly this student's submissions before removing account)
 app.delete('/api/students/:id', requireAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
     await client.query('BEGIN');
-    const { rows } = await client.query(`SELECT student_id, name FROM students WHERE id = $1`, [id]);
+    const { rows } = await client.query(`SELECT id, student_id, roll_no, name, class_id FROM students WHERE id = $1`, [id]);
     if (rows.length > 0) {
-      const studentId = rows[0].student_id;
-      const studentName = rows[0].name;
+      const stu = rows[0];
+      const studentId = String(stu.student_id || '');
+      const studentRoll = String(stu.roll_no || '');
+      const classId = String(stu.class_id || '');
       const { rows: subsToBackup } = await client.query(
-        `SELECT * FROM quiz_submissions WHERE LOWER(student_id) = LOWER($1) OR LOWER(student_roll) = LOWER($1) OR LOWER(student_name) = LOWER($2)`,
-        [studentId, studentName]
+        `SELECT * FROM quiz_submissions
+         WHERE student_db_id = $1
+            OR (
+              student_db_id IS NULL
+              AND class_id = $2
+              AND (LOWER(student_id) = LOWER($3) OR ($4 != '' AND LOWER(student_roll) = LOWER($4)))
+            )`,
+        [id, classId, studentId, studentRoll]
       );
       for (const sRow of subsToBackup) {
         await backupSubmissionRow(client, sRow, 'pre_student_delete');
       }
       await client.query(
-        `DELETE FROM quiz_attempts WHERE LOWER(student_id) = LOWER($1) OR LOWER(student_name) = LOWER($2)`,
-        [studentId, studentName]
+        `DELETE FROM quiz_attempts
+         WHERE student_db_id = $1
+            OR (
+              student_db_id IS NULL
+              AND COALESCE(NULLIF(class_id, 'all'), '') IN ($2, '')
+              AND LOWER(student_id) = LOWER($3)
+            )`,
+        [id, classId, studentId]
       );
       await client.query(
-        `DELETE FROM quiz_submissions WHERE LOWER(student_id) = LOWER($1) OR LOWER(student_roll) = LOWER($1) OR LOWER(student_name) = LOWER($2)`,
-        [studentId, studentName]
+        `DELETE FROM quiz_submissions
+         WHERE student_db_id = $1
+            OR (
+              student_db_id IS NULL
+              AND class_id = $2
+              AND (LOWER(student_id) = LOWER($3) OR ($4 != '' AND LOWER(student_roll) = LOWER($4)))
+            )`,
+        [id, classId, studentId, studentRoll]
       );
     }
     await client.query(`DELETE FROM students WHERE id = $1`, [id]);
@@ -4790,8 +5555,10 @@ app.delete('/api/students/:id', requireAdmin, async (req, res) => {
 // Start Test Attempt (records test start immediately; never trusts client-forged isAdmin)
 app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
   try {
+    await sweepExpiredAttempts().catch(() => {});
+
     const { id: quizId } = req.params;
-    const { studentId, studentName } = req.body || {};
+    const { studentId, studentName, classId } = req.body || {};
 
     if (!studentId || !studentName) {
       return res.status(400).json({ error: 'studentId and studentName are required' });
@@ -4820,23 +5587,54 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
       return res.status(404).json({ allowed: false, error: 'This assessment is not available.' });
     }
 
-    const cleanStudentId = authUser?.role === 'student'
+    const rawSid = authUser?.role === 'student'
       ? String(authUser.studentId || authUser.id || studentId).trim()
       : (String(studentId).trim().toLowerCase().startsWith('admin') ? `guest_${Date.now()}` : String(studentId).trim());
 
+    const resolvedStu = await resolveClassStudentRecord({
+      studentDbId: authUser?.role === 'student' ? authUser.id : null,
+      studentId: rawSid,
+      studentName: String(studentName).trim(),
+      classId: authUser?.role === 'student' ? authUser.classId : classId,
+      quizClassId: quizMeta.class_id,
+    });
+
+    const cleanStudentId = resolvedStu.studentId || rawSid;
+    const resolvedClassId = resolvedStu.classId || '';
+    const resolvedStudentDbId = resolvedStu.studentDbId;
     const altStdId = cleanStudentId.toUpperCase().startsWith('STD-')
       ? cleanStudentId.slice(4).trim()
       : `STD-${cleanStudentId}`;
 
-    // Run submission + attempt checks in parallel using expression indexes
+    // Run class-scoped submission + attempt checks in parallel
     const [subsRes, attemptRes, qList] = await Promise.all([
       pool.query(
-        `SELECT id FROM quiz_submissions WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-        [quizId, cleanStudentId, altStdId]
+        `SELECT id FROM quiz_submissions
+         WHERE quiz_id = $1
+           AND (
+             ($2::text IS NOT NULL AND student_db_id = $2)
+             OR (
+               ($2::text IS NULL OR student_db_id IS NULL)
+               AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+               AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+             )
+           )
+         LIMIT 1`,
+        [quizId, resolvedStudentDbId, resolvedClassId, cleanStudentId, altStdId]
       ),
       pool.query(
-        `SELECT id, started_at, status, draft_answers, randomization_map, updated_at FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-        [quizId, cleanStudentId, altStdId]
+        `SELECT id, started_at, status, draft_answers, randomization_map, updated_at FROM quiz_attempts
+         WHERE quiz_id = $1
+           AND (
+             ($2::text IS NOT NULL AND student_db_id = $2)
+             OR (
+               ($2::text IS NULL OR student_db_id IS NULL)
+               AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+               AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+             )
+           )
+         LIMIT 1`,
+        [quizId, resolvedStudentDbId, resolvedClassId, cleanStudentId, altStdId]
       ),
       getCanonicalQuestionsCached(quizId)
     ]);
@@ -4861,10 +5659,12 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
           const fallbackMap = buildQuizRandomizationMap(qList, (max) => crypto.randomInt(max));
           const { rows: updatedMapRows } = await pool.query(
             `UPDATE quiz_attempts
-             SET randomization_map = COALESCE(randomization_map, $1::jsonb)
+             SET randomization_map = COALESCE(randomization_map, $1::jsonb),
+                 class_id = COALESCE(NULLIF(class_id, ''), $3),
+                 student_db_id = COALESCE(student_db_id, $4)
              WHERE id = $2
              RETURNING randomization_map`,
-            [JSON.stringify(fallbackMap), existing.id]
+            [JSON.stringify(fallbackMap), existing.id, resolvedClassId || null, resolvedStudentDbId]
           );
           randomizationMap = parseRandomizationMap(updatedMapRows[0]?.randomization_map) || fallbackMap;
         }
@@ -4880,6 +5680,7 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
 
         return res.json({
           allowed: true,
+          attemptId: existing.id,
           startedAt: existing.started_at,
           updatedAt: existing.updated_at,
           isResume: true,
@@ -4901,19 +5702,21 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
     );
     const initialTotalQuestions = qList.length;
 
-    // Atomic idempotent insert
-    const attemptId = `att-${quizId}-${cleanStudentId}`;
-    const cleanStuName = String(studentName).trim().slice(0, 200);
+    // Atomic class-scoped idempotent insert
+    const attemptId = `att-${quizId}-${resolvedClassId || 'global'}-${cleanStudentId}`;
+    const cleanStuName = resolvedStu.studentName || String(studentName).trim().slice(0, 200);
     const nowIso = new Date().toISOString();
     const { rows: inserted } = await pool.query(
-      `INSERT INTO quiz_attempts (id, quiz_id, student_id, student_name, started_at, status, randomization_map, live_score, max_score, answered_count, total_questions, draft_updated_ms, updated_at)
-       VALUES ($1, $2, $3, $4, NOW(), 'in_progress', $5::jsonb, 0, $6, 0, $7, 0, NOW())
-       ON CONFLICT (quiz_id, student_id) DO NOTHING
-       RETURNING started_at, updated_at, randomization_map`,
+      `INSERT INTO quiz_attempts (id, quiz_id, student_id, student_db_id, class_id, student_name, started_at, status, randomization_map, live_score, max_score, answered_count, total_questions, draft_updated_ms, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), 'in_progress', $7::jsonb, 0, $8, 0, $9, 0, NOW())
+       ON CONFLICT (quiz_id, COALESCE(class_id, ''), LOWER(student_id)) DO NOTHING
+       RETURNING id, started_at, updated_at, randomization_map`,
       [
         attemptId,
         quizId,
         cleanStudentId,
+        resolvedStudentDbId,
+        resolvedClassId || null,
         cleanStuName,
         JSON.stringify(freshRandomizationMap),
         initialMaxScore,
@@ -4922,19 +5725,15 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
     );
 
     if (inserted.length > 0) {
-      const stuMetaMap = await getStudentMetaMapCached().catch(() => new Map());
-      const stuMeta = stuMetaMap.get(cleanStudentId.toLowerCase());
-      const resolvedRoll = stuMeta?.rollNo || resolveGuestRollFallback(cleanStudentId);
-      const resolvedClass = stuMeta?.classId || quizMeta.class_id || '';
       broadcastLiveMonitorEvent('attempt:updated', {
-        attemptId,
+        attemptId: inserted[0].id || attemptId,
         quizId,
         quizTitle: quizMeta.title || 'Assessment',
         quizSubject: quizMeta.subject || 'General',
-        classId: resolvedClass,
+        classId: resolvedClassId || quizMeta.class_id || '',
         studentId: cleanStudentId,
         studentName: cleanStuName,
-        studentRoll: resolvedRoll,
+        studentRoll: resolvedStu.studentRoll || resolveGuestRollFallback(cleanStudentId),
         status: 'in_progress',
         liveScore: 0,
         maxScore: initialMaxScore,
@@ -4947,6 +5746,7 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
       const savedMap = parseRandomizationMap(inserted[0].randomization_map) || freshRandomizationMap;
       return res.json({
         allowed: true,
+        attemptId: inserted[0].id || attemptId,
         startedAt: inserted[0].started_at || nowIso,
         randomizationMap: savedMap
       });
@@ -4954,8 +5754,18 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
 
     // Concurrent race recovery: return the row that won the INSERT
     const { rows: raced } = await pool.query(
-      `SELECT started_at, updated_at, draft_answers, randomization_map FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-      [quizId, cleanStudentId, altStdId]
+      `SELECT id, started_at, updated_at, draft_answers, randomization_map FROM quiz_attempts
+       WHERE quiz_id = $1
+         AND (
+           ($2::text IS NOT NULL AND student_db_id = $2)
+           OR (
+             ($2::text IS NULL OR student_db_id IS NULL)
+             AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+             AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+           )
+         )
+       LIMIT 1`,
+      [quizId, resolvedStudentDbId, resolvedClassId, cleanStudentId, altStdId]
     );
     const racedRow = raced[0];
     const racedMap = parseRandomizationMap(racedRow?.randomization_map) || freshRandomizationMap;
@@ -4969,6 +5779,7 @@ app.post('/api/quizzes/:id/start-attempt', async (req, res) => {
     }
     return res.json({
       allowed: true,
+      attemptId: racedRow?.id,
       startedAt: racedRow?.started_at || nowIso,
       updatedAt: racedRow?.updated_at,
       isResume: Boolean(racedRow),
@@ -5046,6 +5857,9 @@ app.get('/api/admin/live-monitoring/stream', requireAdmin, (req, res) => {
 
 app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
   try {
+    // Auto-submit any 24-hour expired attempts before loading live monitoring
+    await sweepExpiredAttempts(true).catch(() => {});
+
     const { quizId, classId } = req.query;
     const filterQuiz = quizId && quizId !== 'all' ? String(quizId) : null;
     const filterClass = classId && classId !== 'all' ? String(classId) : null;
@@ -5070,7 +5884,7 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
 
     const [attemptsRes, subsRes, studentMetaMap] = await Promise.all([
       pool.query(
-        `SELECT a.id, a.quiz_id, a.student_id, a.student_name, a.started_at, a.status,
+        `SELECT a.id, a.quiz_id, a.student_id, a.student_db_id, a.class_id, a.student_name, a.started_at, a.status,
                 a.draft_answers, a.live_score, a.max_score, a.answered_count, a.total_questions, a.updated_at,
                 q.title AS quiz_title, q.subject AS quiz_subject, q.class_id AS quiz_class_id
          FROM quiz_attempts a
@@ -5080,7 +5894,7 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
         attemptsParams
       ),
       pool.query(
-        `SELECT s.id, s.quiz_id, s.student_id, s.student_name, s.student_roll, s.class_id,
+        `SELECT s.id, s.quiz_id, s.student_id, s.student_db_id, s.student_name, s.student_roll, s.class_id,
                 s.submitted_at, s.total_score, s.max_score, s.grade_letter, s.student_answers,
                 COALESCE(q.title, s.quiz_title, 'Assessment') AS quiz_title,
                 COALESCE(q.subject, s.quiz_subject, 'General') AS quiz_subject
@@ -5093,23 +5907,29 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
       getStudentMetaMapCached()
     ]);
 
-    // Track already-submitted (quiz_id, student_id) pairs to guarantee zero duplicates
+    // Track already-submitted keys scoped by DB ID + class + studentId so cross-class same-ID students stay isolated
     const submittedKeySet = new Set<string>();
     for (const sub of subsRes.rows) {
       const qId = String(sub.quiz_id || '');
-      const sId = String(sub.student_id || '').trim().toLowerCase();
-      if (!qId || !sId) continue;
-      submittedKeySet.add(`${qId}::${sId}`);
-      if (sId.startsWith('std-')) {
-        submittedKeySet.add(`${qId}::${sId.slice(4)}`);
-      } else {
-        submittedKeySet.add(`${qId}::std-${sId}`);
+      if (!qId) continue;
+      if (sub.student_db_id) {
+        submittedKeySet.add(`${qId}::db::${sub.student_db_id}`);
       }
+      const sId = String(sub.student_id || '').trim().toLowerCase();
+      if (!sId) continue;
+      const clsKey = String(sub.class_id || '').trim();
+      const normId = sId.startsWith('std-') ? sId.slice(4) : sId;
+      submittedKeySet.add(`${qId}::cls::${clsKey}::${normId}`);
     }
 
     const activeAttempts = attemptsRes.rows.filter((a) => {
+      if (a.student_db_id && submittedKeySet.has(`${a.quiz_id}::db::${a.student_db_id}`)) {
+        return false;
+      }
       const sId = String(a.student_id || '').trim().toLowerCase();
-      return !submittedKeySet.has(`${a.quiz_id}::${sId}`);
+      const normId = sId.startsWith('std-') ? sId.slice(4) : sId;
+      const clsKey = String(a.class_id || (a.quiz_class_id !== 'all' ? a.quiz_class_id : '') || '').trim();
+      return !submittedKeySet.has(`${a.quiz_id}::cls::${clsKey}::${normId}`);
     });
 
     const quizIdsNeeded = new Set<string>();
@@ -5118,7 +5938,6 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
       if (s.quiz_id) quizIdsNeeded.add(String(s.quiz_id));
     }
 
-    // Load canonical questions using shared per-quiz cache (eliminates repeated DB reads)
     const questionsByQuiz = new Map<string, any[]>();
     await Promise.all(
       Array.from(quizIdsNeeded).map(async (qId) => {
@@ -5130,8 +5949,9 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
     const liveAttempts: any[] = [];
 
     for (const a of activeAttempts) {
-      const stuLookup = studentMetaMap.get(String(a.student_id || '').trim().toLowerCase());
-      const resolvedClassId = stuLookup?.classId || String(a.quiz_class_id || '');
+      const attemptClassHint = a.class_id || (a.quiz_class_id !== 'all' ? a.quiz_class_id : '');
+      const stuLookup = studentMetaMap.get(String(a.student_id || '').trim(), attemptClassHint, a.student_db_id);
+      const resolvedClassId = String(a.class_id || stuLookup?.classId || (a.quiz_class_id !== 'all' ? a.quiz_class_id : '') || '');
       if (filterClass && resolvedClassId !== filterClass) continue;
 
       const qList = questionsByQuiz.get(String(a.quiz_id)) || [];
@@ -5155,6 +5975,8 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
           };
 
       const cleanRoll = stuLookup?.rollNo || resolveGuestRollFallback(String(a.student_id || ''));
+      const startedMs = a.started_at ? new Date(a.started_at).getTime() : Date.now();
+      const autoSubmitAt = new Date(startedMs + 24 * 60 * 60 * 1000).toISOString();
 
       liveAttempts.push({
         attemptId: a.id,
@@ -5173,11 +5995,12 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
         progressPercentage: liveEval.progressPercentage,
         startedAt: a.started_at,
         updatedAt: a.updated_at || a.started_at,
+        autoSubmitAt,
       });
     }
 
     for (const s of subsRes.rows) {
-      const stuLookup = studentMetaMap.get(String(s.student_id || '').trim().toLowerCase());
+      const stuLookup = studentMetaMap.get(String(s.student_id || '').trim(), s.class_id, s.student_db_id);
       const resolvedClassId = String(s.class_id || stuLookup?.classId || '');
       if (filterClass && resolvedClassId !== filterClass) continue;
 
@@ -5226,6 +6049,34 @@ app.get('/api/admin/live-monitoring', requireAdmin, async (req, res) => {
   }
 });
 
+// Teacher / Admin: Force-finish and evaluate an in-progress student attempt cleanly
+app.post('/api/admin/attempts/:attemptId/finish', requireAdmin, async (req, res) => {
+  try {
+    const { attemptId } = req.params;
+    if (!attemptId) {
+      return res.status(400).json({ error: 'attemptId is required' });
+    }
+    const result = await finalizeAttemptToSubmission(String(attemptId), {
+      autoSubmitted: false,
+      forcedByAdmin: true,
+    });
+    if (result.status === 'not_found') {
+      return res.status(404).json({ error: 'In-progress attempt could not be found.' });
+    }
+    res.json({
+      success: true,
+      submissionId: result.submissionId,
+      totalScore: Number(result.evaluation?.totalScore ?? 0),
+      maxScore: Number(result.evaluation?.maxScore ?? 0),
+      deduplicated: result.status === 'already_submitted',
+      evaluation: result.evaluation,
+    });
+  } catch (err: any) {
+    console.error('Error finishing in-progress attempt:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Save in-progress student draft answers safely to PostgreSQL + recalculate live score (supports PUT and POST / sendBeacon)
 async function handleSaveQuizDraft(req: express.Request, res: express.Response) {
   try {
@@ -5238,35 +6089,43 @@ async function handleSaveQuizDraft(req: express.Request, res: express.Response) 
         bodyPayload = null;
       }
     }
-    const { studentId, answers, clientUpdatedAt } = bodyPayload || {};
+    const { studentId, classId, answers, clientUpdatedAt } = bodyPayload || {};
     if (!studentId || !answers || typeof answers !== 'object' || Array.isArray(answers)) {
       return res.json({ saved: false });
     }
     const authUser = getAuthUser(req);
-    const cleanStudentId = authUser?.role === 'student'
+    const rawStudentId = authUser?.role === 'student'
       ? String(authUser.studentId || authUser.id || studentId).trim()
       : String(studentId).trim();
 
-    if (cleanStudentId === 'admin' || cleanStudentId.startsWith('admin_')) {
+    if (rawStudentId === 'admin' || rawStudentId.startsWith('admin_')) {
       return res.json({ saved: false });
     }
-    const altStdId = cleanStudentId.toUpperCase().startsWith('STD-')
-      ? cleanStudentId.slice(4).trim()
-      : `STD-${cleanStudentId}`;
 
     const clientTsMs = Number.isFinite(Number(clientUpdatedAt)) && Number(clientUpdatedAt) > 0
       ? Math.floor(Number(clientUpdatedAt))
       : Date.now();
 
-    // Use cached canonical questions & metadata to keep concurrent writes lightweight
     const [qList, quizMeta, stuMetaMap] = await Promise.all([
       getCanonicalQuestionsCached(quizId),
       getQuizMetaCached(quizId).catch(() => null),
-      getStudentMetaMapCached().catch(() => new Map())
+      getStudentMetaMapCached().catch(() => null)
     ]);
+    const classHint = authUser?.role === 'student'
+      ? (authUser.classId || '')
+      : (classId && classId !== 'all' ? String(classId).trim() : (quizMeta?.class_id && quizMeta.class_id !== 'all' ? quizMeta.class_id : ''));
+    const dbIdHint = authUser?.role === 'student' ? (authUser.id || null) : null;
+    const stuLookup = stuMetaMap ? stuMetaMap.get(rawStudentId, classHint, dbIdHint) : undefined;
+    const cleanStudentId = stuLookup?.studentId || rawStudentId;
+    const resolvedClassId = stuLookup?.classId || classHint || '';
+    const resolvedStudentDbId = stuLookup?.dbId || dbIdHint;
+    const altStdId = cleanStudentId.toUpperCase().startsWith('STD-')
+      ? cleanStudentId.slice(4).trim()
+      : `STD-${cleanStudentId}`;
+
     const liveProgress = evaluateLiveAttemptProgress(qList, answers);
 
-    // Atomic monotonic LWW update: out-of-order delayed network packets cannot overwrite newer saved answers
+    // Atomic monotonic LWW update scoped by student_db_id / class_id
     const { rows } = await pool.query(
       `UPDATE quiz_attempts
        SET draft_answers = $1::jsonb,
@@ -5274,13 +6133,22 @@ async function handleSaveQuizDraft(req: express.Request, res: express.Response) 
            max_score = $3,
            answered_count = $4,
            total_questions = $5,
-           draft_updated_ms = $9,
+           draft_updated_ms = $11,
+           class_id = COALESCE(NULLIF(class_id, ''), $10),
+           student_db_id = COALESCE(student_db_id, $9),
            updated_at = NOW()
        WHERE quiz_id = $6
          AND status = 'in_progress'
-         AND LOWER(student_id) IN (LOWER($7), LOWER($8))
-         AND COALESCE(draft_updated_ms, 0) <= $9
-       RETURNING id, student_id, student_name, started_at, updated_at`,
+         AND (
+           ($9::text IS NOT NULL AND student_db_id = $9)
+           OR (
+             ($9::text IS NULL OR student_db_id IS NULL)
+             AND ($10 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($10, ''))
+             AND LOWER(student_id) IN (LOWER($7), LOWER($8))
+           )
+         )
+         AND COALESCE(draft_updated_ms, 0) <= $11
+       RETURNING id, student_id, student_db_id, class_id, student_name, started_at, updated_at`,
       [
         JSON.stringify(answers),
         liveProgress.liveScore,
@@ -5290,22 +6158,26 @@ async function handleSaveQuizDraft(req: express.Request, res: express.Response) 
         quizId,
         cleanStudentId,
         altStdId,
+        resolvedStudentDbId,
+        resolvedClassId,
         clientTsMs
       ]
     );
 
     if (rows.length > 0) {
       const updatedRow = rows[0];
-      const stuMeta = stuMetaMap.get(String(updatedRow.student_id || cleanStudentId).toLowerCase());
+      const stuMeta = stuMetaMap
+        ? stuMetaMap.get(String(updatedRow.student_id || cleanStudentId), updatedRow.class_id || resolvedClassId, updatedRow.student_db_id || resolvedStudentDbId)
+        : undefined;
       const resolvedRoll = stuMeta?.rollNo || resolveGuestRollFallback(String(updatedRow.student_id || cleanStudentId));
-      const resolvedClass = stuMeta?.classId || quizMeta?.class_id || '';
+      const finalClass = updatedRow.class_id || stuMeta?.classId || resolvedClassId || quizMeta?.class_id || '';
 
       broadcastLiveMonitorEvent('attempt:updated', {
         attemptId: updatedRow.id,
         quizId,
         quizTitle: quizMeta?.title || 'Assessment',
         quizSubject: quizMeta?.subject || 'General',
-        classId: resolvedClass,
+        classId: finalClass,
         studentId: updatedRow.student_id || cleanStudentId,
         studentName: updatedRow.student_name || stuMeta?.name || 'Student',
         studentRoll: resolvedRoll,
@@ -5318,14 +6190,22 @@ async function handleSaveQuizDraft(req: express.Request, res: express.Response) 
         startedAt: updatedRow.started_at,
         updatedAt: updatedRow.updated_at
       });
-      // Do NOT expose liveScore/correctness to the active student client to preserve exam answer security
       return res.json({ saved: true, updatedAt: updatedRow.updated_at });
     }
 
-    // Check if update was skipped strictly because a newer write already won (not because attempt is missing)
     const { rows: checkRows } = await pool.query(
-      `SELECT status, updated_at, draft_updated_ms FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-      [quizId, cleanStudentId, altStdId]
+      `SELECT status, updated_at, draft_updated_ms FROM quiz_attempts
+       WHERE quiz_id = $1
+         AND (
+           ($4::text IS NOT NULL AND student_db_id = $4)
+           OR (
+             ($4::text IS NULL OR student_db_id IS NULL)
+             AND ($5 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))
+             AND LOWER(student_id) IN (LOWER($2), LOWER($3))
+           )
+         )
+       LIMIT 1`,
+      [quizId, cleanStudentId, altStdId, resolvedStudentDbId, resolvedClassId]
     );
     if (checkRows.length > 0 && checkRows[0].status === 'in_progress' && Number(checkRows[0].draft_updated_ms || 0) > clientTsMs) {
       return res.json({ saved: true, staleSkipped: true, updatedAt: checkRows[0].updated_at });
@@ -5343,8 +6223,10 @@ app.post('/api/quizzes/:id/draft', handleSaveQuizDraft);
 // Check Attempt Status for a Student
 app.get('/api/quizzes/:id/attempt-status', async (req, res) => {
   try {
+    await sweepExpiredAttempts().catch(() => {});
+
     const { id: quizId } = req.params;
-    const { studentId } = req.query;
+    const { studentId, classId } = req.query;
 
     const authUser = getAuthUser(req);
     const isAdminUser = authUser?.role === 'admin';
@@ -5357,23 +6239,57 @@ app.get('/api/quizzes/:id/attempt-status', async (req, res) => {
       return res.json({ hasAttempted: false, status: 'none' });
     }
 
-    const cleanStudentId = authUser?.role === 'student'
+    const rawSid = authUser?.role === 'student'
       ? String(authUser.studentId || authUser.id || studentId).trim()
       : String(studentId).trim();
 
+    const quizMeta = await getQuizMetaCached(quizId).catch(() => null);
+    const resolvedStu = await resolveClassStudentRecord({
+      studentDbId: authUser?.role === 'student' ? authUser.id : null,
+      studentId: rawSid,
+      classId: authUser?.role === 'student' ? authUser.classId : (classId ? String(classId) : ''),
+      quizClassId: quizMeta?.class_id || '',
+    });
+
+    const cleanStudentId = resolvedStu.studentId || rawSid;
+    const resolvedClassId = resolvedStu.classId || '';
+    const resolvedStudentDbId = resolvedStu.studentDbId;
     const altStdId = cleanStudentId.toUpperCase().startsWith('STD-')
       ? cleanStudentId.slice(4).trim()
       : `STD-${cleanStudentId}`;
 
-    // Run both indexed lookups in parallel
+    // Run both class-scoped indexed lookups in parallel
     const [attemptsRes, submissionsRes] = await Promise.all([
       pool.query(
-        `SELECT id, status, started_at, draft_answers, randomization_map, updated_at FROM quiz_attempts WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) LIMIT 1`,
-        [quizId, cleanStudentId, altStdId]
+        `SELECT id, status, started_at, draft_answers, randomization_map, updated_at, auto_submitted
+         FROM quiz_attempts
+         WHERE quiz_id = $1
+           AND (
+             ($2::text IS NOT NULL AND student_db_id = $2)
+             OR (
+               ($2::text IS NULL OR student_db_id IS NULL)
+               AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+               AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+             )
+           )
+         LIMIT 1`,
+        [quizId, resolvedStudentDbId, resolvedClassId, cleanStudentId, altStdId]
       ),
       pool.query(
-        `SELECT id, total_score, max_score, submitted_at, status, ai_evaluation FROM quiz_submissions WHERE quiz_id = $1 AND LOWER(student_id) IN (LOWER($2), LOWER($3)) ORDER BY submitted_at DESC LIMIT 1`,
-        [quizId, cleanStudentId, altStdId]
+        `SELECT id, total_score, max_score, submitted_at, status, ai_evaluation
+         FROM quiz_submissions
+         WHERE quiz_id = $1
+           AND (
+             ($2::text IS NOT NULL AND student_db_id = $2)
+             OR (
+               ($2::text IS NULL OR student_db_id IS NULL)
+               AND ($3 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($3, ''))
+               AND LOWER(student_id) IN (LOWER($4), LOWER($5))
+             )
+           )
+         ORDER BY submitted_at DESC
+         LIMIT 1`,
+        [quizId, resolvedStudentDbId, resolvedClassId, cleanStudentId, altStdId]
       )
     ]);
 
@@ -5386,6 +6302,7 @@ app.get('/api/quizzes/:id/attempt-status', async (req, res) => {
 
     // Only expose evaluation details inside attempt-status if caller has a valid student token matching the owner
     const canViewDetails = authUser?.role === 'student' && (
+      (resolvedStudentDbId && authUser.id === resolvedStudentDbId) ||
       String(authUser.studentId || authUser.id || '').toLowerCase() === cleanStudentId.toLowerCase() ||
       `std-${String(authUser.studentId || authUser.id || '').toLowerCase()}` === cleanStudentId.toLowerCase()
     );
@@ -5430,7 +6347,9 @@ app.get('/api/quizzes/:id/attempt-status', async (req, res) => {
 
     res.json({
       hasAttempted: true,
+      attemptId: attempts[0]?.id,
       status: resolvedStatus,
+      autoSubmitted: Boolean(attempts[0]?.auto_submitted),
       startedAt: attempts[0]?.started_at,
       updatedAt: attempts[0]?.updated_at,
       draftAnswers,
@@ -5443,30 +6362,39 @@ app.get('/api/quizzes/:id/attempt-status', async (req, res) => {
   }
 });
 
-// Admin: Reset Attempt (Teacher Admin Only — backs up previous submission before granting retest)
+// Admin: Reset Attempt (Teacher Admin Only — backs up previous submission before granting retest, scoped by classId/attemptId when given)
 app.post('/api/quizzes/:id/reset-attempt', requireAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
     const { id: quizId } = req.params;
-    const { studentId } = req.body;
+    const { studentId, classId, attemptId, studentDbId } = req.body || {};
 
-    if (!studentId) {
-      return res.status(400).json({ error: 'studentId is required' });
+    if (!studentId && !attemptId) {
+      return res.status(400).json({ error: 'studentId or attemptId is required' });
     }
 
-    const cleanStudentId = String(studentId).trim();
+    const cleanStudentId = String(studentId || '').trim();
     const altStdId = cleanStudentId.toUpperCase().startsWith('STD-')
       ? cleanStudentId.slice(4).trim()
       : `STD-${cleanStudentId}`;
+    const cleanClassId = classId && classId !== 'all' ? String(classId).trim() : '';
+    const cleanDbId = studentDbId ? String(studentDbId).trim() : null;
+    const cleanAttemptId = attemptId ? String(attemptId).trim() : null;
 
     await client.query('BEGIN');
     const { rows: subsToBackup } = await client.query(
       `SELECT * FROM quiz_submissions 
        WHERE quiz_id = $1 
-         AND (LOWER(student_id) IN (LOWER($2), LOWER($3)) 
-              OR LOWER(student_roll) IN (LOWER($2), LOWER($3)) 
-              OR LOWER(student_name) = LOWER($2))`,
-      [quizId, cleanStudentId, altStdId]
+         AND ($6::text IS NULL OR attempt_id = $6)
+         AND ($4::text IS NULL OR student_db_id = $4)
+         AND ($5 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))
+         AND (
+           $2 = ''
+           OR LOWER(student_id) IN (LOWER($2), LOWER($3))
+           OR LOWER(student_roll) IN (LOWER($2), LOWER($3))
+           OR LOWER(student_name) = LOWER($2)
+         )`,
+      [quizId, cleanStudentId, altStdId, cleanDbId, cleanClassId, cleanAttemptId]
     );
     for (const sRow of subsToBackup) {
       await backupSubmissionRow(client, sRow, 'pre_retest_reset');
@@ -5475,23 +6403,35 @@ app.post('/api/quizzes/:id/reset-attempt', requireAdmin, async (req, res) => {
     await client.query(
       `DELETE FROM quiz_attempts 
        WHERE quiz_id = $1 
-         AND (LOWER(student_id) IN (LOWER($2), LOWER($3)) 
-              OR LOWER(student_name) = LOWER($2))`,
-      [quizId, cleanStudentId, altStdId]
+         AND ($6::text IS NULL OR id = $6)
+         AND ($4::text IS NULL OR student_db_id = $4)
+         AND ($5 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))
+         AND (
+           $2 = ''
+           OR LOWER(student_id) IN (LOWER($2), LOWER($3))
+           OR LOWER(student_name) = LOWER($2)
+         )`,
+      [quizId, cleanStudentId, altStdId, cleanDbId, cleanClassId, cleanAttemptId]
     );
 
     await client.query(
       `DELETE FROM quiz_submissions 
        WHERE quiz_id = $1 
-         AND (LOWER(student_id) IN (LOWER($2), LOWER($3)) 
-              OR LOWER(student_roll) IN (LOWER($2), LOWER($3)) 
-              OR LOWER(student_name) = LOWER($2))`,
-      [quizId, cleanStudentId, altStdId]
+         AND ($6::text IS NULL OR attempt_id = $6)
+         AND ($4::text IS NULL OR student_db_id = $4)
+         AND ($5 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))
+         AND (
+           $2 = ''
+           OR LOWER(student_id) IN (LOWER($2), LOWER($3))
+           OR LOWER(student_roll) IN (LOWER($2), LOWER($3))
+           OR LOWER(student_name) = LOWER($2)
+         )`,
+      [quizId, cleanStudentId, altStdId, cleanDbId, cleanClassId, cleanAttemptId]
     );
 
     await client.query('COMMIT');
-    broadcastLiveMonitorEvent('attempt:reset', { quizId, studentId: cleanStudentId });
-    res.json({ success: true, message: `Attempt reset for student ${cleanStudentId}. Retest is now enabled.` });
+    broadcastLiveMonitorEvent('attempt:reset', { quizId, studentId: cleanStudentId, classId: cleanClassId });
+    res.json({ success: true, message: `Attempt reset for student ${cleanStudentId || cleanAttemptId}. Retest is now enabled.` });
   } catch (err: any) {
     try { await client.query('ROLLBACK'); } catch {}
     res.status(500).json({ error: err.message });
@@ -5520,6 +6460,21 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 School Board server running on http://0.0.0.0:${PORT}`);
+    // Run an immediate startup auto-submit sweep for any 24h-expired attempts, then check every 60 seconds
+    setTimeout(() => {
+      sweepExpiredAttempts(true)
+        .then((count) => {
+          if (count > 0) console.log(`⏱️ Auto-submitted ${count} expired (24h+) assessment attempt(s).`);
+        })
+        .catch((err) => console.error('Startup 24h auto-submit sweep error:', err));
+    }, 3000);
+    setInterval(() => {
+      sweepExpiredAttempts(true)
+        .then((count) => {
+          if (count > 0) console.log(`⏱️ Auto-submitted ${count} expired (24h+) assessment attempt(s).`);
+        })
+        .catch((err) => console.error('Scheduled 24h auto-submit sweep error:', err));
+    }, 60_000);
   });
 }
 

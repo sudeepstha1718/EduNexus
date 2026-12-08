@@ -76,11 +76,17 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
     const until = getCachedLockoutUntil('student');
     return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
   });
+  const [matchingClasses, setMatchingClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [loginClassId, setLoginClassId] = useState<string>('');
 
   React.useEffect(() => {
     if (defaultClassId && classes.some(c => c.id === defaultClassId)) {
       setClassId(defaultClassId);
+      setLoginClassId(defaultClassId);
+    } else {
+      setLoginClassId('');
     }
+    setMatchingClasses([]);
     if (initialMode) {
       setMode(initialMode);
     }
@@ -148,19 +154,25 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
       return;
     }
 
+    const targetClassId =
+      defaultClassId && defaultClassId !== 'all'
+        ? defaultClassId
+        : loginClassId || undefined;
+
     setIsLoading(true);
     setError(null);
     try {
       const res = await loginStudent({
         studentId: studentId.trim(),
         password: password.trim(),
-        classId: defaultClassId && defaultClassId !== 'all' ? defaultClassId : undefined,
+        classId: targetClassId,
       });
       if (res.success && res.student) {
         if (defaultClassId && defaultClassId !== 'all' && res.student.classId && res.student.classId !== defaultClassId) {
           setError('The account does not exist in this class.');
           return;
         }
+        setMatchingClasses([]);
         setLockedUntilMs(0);
         setLockoutSeconds(0);
         onLoginSuccess(res.student);
@@ -171,6 +183,15 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
         const until = Number(err.lockedUntil) || Date.now() + Number(err.retryAfterSeconds) * 1000;
         setLockedUntilMs(until);
         setLockoutSeconds(Math.max(1, Math.ceil((until - Date.now()) / 1000)));
+      }
+      if (err?.requiresClassSelection) {
+        const options = Array.isArray(err.matchingClasses) && err.matchingClasses.length > 0
+          ? err.matchingClasses
+          : classes.map((c) => ({ id: c.id, name: c.name }));
+        setMatchingClasses(options);
+        if (!loginClassId && options[0]?.id) {
+          setLoginClassId(options[0].id);
+        }
       }
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
@@ -402,6 +423,28 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                   </div>
                 )}
 
+                {(!defaultClassId || defaultClassId === 'all') && matchingClasses.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
+                      Select Your Class <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={loginClassId}
+                      onChange={(e) => {
+                        setLoginClassId(e.target.value);
+                        setError(null);
+                      }}
+                      className="w-full !rounded-full !border-[var(--accent)] px-4 py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer"
+                    >
+                      {matchingClasses.map((cls) => (
+                        <option key={cls.id} value={cls.id}>
+                          {cls.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
                     Roll No or Student ID
@@ -413,7 +456,13 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       required
                       disabled={isLoginLocked || isLoading}
                       value={studentId}
-                      onChange={(e) => setStudentId(e.target.value)}
+                      onChange={(e) => {
+                        setStudentId(e.target.value);
+                        if (matchingClasses.length > 0) {
+                          setMatchingClasses([]);
+                          setLoginClassId('');
+                        }
+                      }}
                       placeholder={isLoginLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'e.g. 1A, 1B, or STD-1A'}
                       className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
                     />

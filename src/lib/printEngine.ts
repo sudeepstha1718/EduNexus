@@ -986,7 +986,7 @@ export function buildFullPrintHtmlDocument(
 
               var mastheadH = masthead ? Math.ceil(masthead.getBoundingClientRect().height + 9) : 0;
 
-              var maxMainH = Math.max(250, Math.floor(safePageH - padV - 4));
+              var maxMainH = Math.max(250, Math.floor(safePageH - padV - 12));
               var availH1 = Math.max(200, Math.floor(maxMainH - mastheadH));
               var availHNext = maxMainH;
 

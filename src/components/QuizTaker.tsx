@@ -224,12 +224,20 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
     return fallbackGuestTokenRef.current;
   }, [isAdmin, currentStudent, studentRoll, studentName, quiz.classId]);
 
-  // Namespaced storage keys for complete student isolation
-  const draftStorageKey = useMemo(() => `quiz_draft_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
-  const startedStorageKey = useMemo(() => `quiz_started_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
-  const startTimeStorageKey = useMemo(() => `quiz_start_time_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
-  const attemptIdStorageKey = useMemo(() => `quiz_attempt_id_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
-  const randStorageKey = useMemo(() => `quiz_rand_${quiz.id}_${effectiveStudentId}`, [quiz.id, effectiveStudentId]);
+  const effectiveClassId = useMemo(() => {
+    if (isAdmin) return quiz.classId;
+    if (currentStudent?.classId && currentStudent.classId !== 'all') return currentStudent.classId;
+    return quiz.classId && quiz.classId !== 'all' ? quiz.classId : undefined;
+  }, [isAdmin, currentStudent?.classId, quiz.classId]);
+
+  const storageClassScope = effectiveClassId || 'all';
+
+  // Namespaced storage keys for complete class + student isolation
+  const draftStorageKey = useMemo(() => `quiz_draft_${quiz.id}_${storageClassScope}_${effectiveStudentId}`, [quiz.id, storageClassScope, effectiveStudentId]);
+  const startedStorageKey = useMemo(() => `quiz_started_${quiz.id}_${storageClassScope}_${effectiveStudentId}`, [quiz.id, storageClassScope, effectiveStudentId]);
+  const startTimeStorageKey = useMemo(() => `quiz_start_time_${quiz.id}_${storageClassScope}_${effectiveStudentId}`, [quiz.id, storageClassScope, effectiveStudentId]);
+  const attemptIdStorageKey = useMemo(() => `quiz_attempt_id_${quiz.id}_${storageClassScope}_${effectiveStudentId}`, [quiz.id, storageClassScope, effectiveStudentId]);
+  const randStorageKey = useMemo(() => `quiz_rand_${quiz.id}_${storageClassScope}_${effectiveStudentId}`, [quiz.id, storageClassScope, effectiveStudentId]);
 
   // Test Start State (Pre-test lobby vs active test - strictly namespaced to current student; admins always start at lobby to view rules/timer)
   const [isTestStarted, setIsTestStarted] = useState<boolean>(() => {
@@ -247,7 +255,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
   // Persistent randomization map (locked per student attempt, restored on refresh/resume, never mutating teacher original quiz)
   const [randomizationMap, setRandomizationMap] = useState<QuizRandomizationMap | null>(() => {
-    const localMap = readLocalRandMap(`quiz_rand_${quiz.id}_${effectiveStudentId}`);
+    const localMap = readLocalRandMap(randStorageKey);
     if (!localMap) return null;
     return validateQuizRandomizationMap(quiz.questions, localMap).valid ? localMap : null;
   });
@@ -304,11 +312,13 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
   const latestDraftKeyRef = useRef<string>(draftStorageKey);
   const latestStudentIdRef = useRef<string>(effectiveStudentId);
+  const latestClassIdRef = useRef<string | undefined>(effectiveClassId);
   const latestIsTestStartedRef = useRef<boolean>(isTestStarted);
   const latestIsAdminRef = useRef<boolean>(isAdmin);
 
   latestDraftKeyRef.current = draftStorageKey;
   latestStudentIdRef.current = effectiveStudentId;
+  latestClassIdRef.current = effectiveClassId;
   latestIsTestStartedRef.current = isTestStarted;
   latestIsAdminRef.current = isAdmin;
 
@@ -400,6 +410,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
         const res = await saveQuizDraft(quiz.id, {
           studentId: activeStuId,
+          classId: latestClassIdRef.current,
           answers: snapshot,
           clientUpdatedAt: snapshotTs,
         });
@@ -571,6 +582,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
       ) {
         flushQuizDraftBeacon(quiz.id, {
           studentId: stuId,
+          classId: latestClassIdRef.current,
           answers: buildCombinedDraftPayload(
             latestAnswersRef.current,
             latestOptionSelectionsRef.current,
@@ -665,7 +677,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
       if (cancelled) return;
       setCheckingAttempt(true);
       try {
-        const res = await fetchQuizAttemptStatus(quiz.id, studentIdToCheck);
+        const res = await fetchQuizAttemptStatus(quiz.id, studentIdToCheck, effectiveClassId);
         if (cancelled) return;
 
         // Transient server/network error must NEVER wipe an active student exam or kick them out
@@ -966,12 +978,13 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
       const startRes = await startQuizAttempt(quiz.id, {
         studentId: effectiveStudentId,
         studentName: studentName.trim(),
+        classId: effectiveClassId,
       });
 
       if (!startRes.allowed) {
         if (startRes.status === 'submitted') {
           clearLocalQuizState();
-          const refreshed = await fetchQuizAttemptStatus(quiz.id, effectiveStudentId).catch(() => null);
+          const refreshed = await fetchQuizAttemptStatus(quiz.id, effectiveStudentId, effectiveClassId).catch(() => null);
           if (refreshed) setAttemptStatus(refreshed);
         }
         setErrorMessage(startRes.error || 'You have already started or submitted this assessment. Retests are restricted.');
@@ -1172,7 +1185,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
           studentRoll: (currentStudent?.rollNo || studentRoll.trim() || (isAdmin ? 'ADMIN' : '1')),
           studentId: targetStudentId,
           attemptId: stableAttemptId,
-          classId: quiz.classId,
+          classId: effectiveClassId || quiz.classId,
           isAdmin,
           studentAnswers: answerSnapshot,
           studentOptionSelections: optionSelectionsSnapshot,
@@ -1236,7 +1249,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 Assessment In Progress
               </h4>
               <p className="text-xs text-[var(--ink-muted)] leading-relaxed break-words">
-                You have an active examination in progress. Click <strong className="text-[var(--accent)]">"Resume Assessment"</strong> below to continue where you left off and submit your answers.
+                You have an active examination in progress. Even if your power or internet went out, your previously saved answers and question order are safely preserved. Click <strong className="text-[var(--accent)]">"Resume Assessment"</strong> below to continue and submit (unsubmitted tests auto-submit after 24 hours).
               </p>
             </div>
           </div>
@@ -1670,7 +1683,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 }
                 setCheckingAttempt(true);
                 try {
-                  const res = await fetchQuizAttemptStatus(quiz.id, effectiveStudentId);
+                  const res = await fetchQuizAttemptStatus(quiz.id, effectiveStudentId, effectiveClassId);
                   setAttemptStatus(res);
                   const serverMap = parseRandomizationMap(res.randomizationMap);
                   if (serverMap && validateQuizRandomizationMap(quiz.questions, serverMap).valid) {

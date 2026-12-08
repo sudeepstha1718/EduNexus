@@ -6,6 +6,7 @@ import {
   fetchAdminLiveMonitoring,
   getAdminLiveMonitoringStreamUrl,
   resetQuizAttempt,
+  finishLiveAttempt,
   deleteSubmission,
   bulkDeleteSubmissions,
   getAuthenticatedPrintUrl,
@@ -78,6 +79,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
   const [confirmRetestSub, setConfirmRetestSub] = useState<QuizSubmission | null>(null);
+  const [confirmFinishLiveAttempt, setConfirmFinishLiveAttempt] = useState<LiveExamAttempt | null>(null);
   const [confirmResetLiveAttempt, setConfirmResetLiveAttempt] = useState<LiveExamAttempt | null>(null);
   const [confirmDeleteSub, setConfirmDeleteSub] = useState<QuizSubmission | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState<boolean>(false);
@@ -248,6 +250,16 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
       return a === b || a === bAlt;
     };
 
+    const matchesAttemptIdentity = (
+      item: { studentId?: string; classId?: string },
+      pStu: string,
+      pClassId?: string
+    ): boolean => {
+      if (!matchesStudentId(item.studentId, pStu)) return false;
+      if (item.classId && pClassId && item.classId !== pClassId) return false;
+      return true;
+    };
+
     const matchesActiveFilters = (payloadQuizId?: string, payloadClassId?: string): boolean => {
       if (filterQuizId && payloadQuizId && payloadQuizId !== filterQuizId) return false;
       if (selectedClass !== 'all' && payloadClassId && payloadClassId !== selectedClass) return false;
@@ -285,7 +297,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
           setLiveAttempts((prev) => {
             let found = false;
             const updated = prev.map((item) => {
-              if (item.quizId !== pQuiz || !matchesStudentId(item.studentId, pStu)) return item;
+              if (item.quizId !== pQuiz || !matchesAttemptIdentity(item, pStu, payload.classId)) return item;
               found = true;
               // Never regress a submitted attempt back to in_progress from a delayed draft delta
               if (item.status === 'submitted') return item;
@@ -369,10 +381,10 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
             status: 'graded',
           };
 
-          // Idempotent submission upsert (deduplicate by submissionId or same student+quiz)
+          // Idempotent submission upsert (deduplicate by submissionId or same class+student+quiz)
           setSubmissions((prev) => {
             const existingIdx = prev.findIndex(
-              (s) => s.id === newSubmission.id || (s.quizId === pQuiz && matchesStudentId(s.studentId, pStu))
+              (s) => s.id === newSubmission.id || (s.quizId === pQuiz && matchesAttemptIdentity(s, pStu, newSubmission.classId))
             );
             if (existingIdx >= 0) {
               const next = [...prev];
@@ -386,7 +398,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
           setLiveAttempts((prev) => {
             let matched = false;
             const next = prev.map((att) => {
-              if (att.quizId === pQuiz && matchesStudentId(att.studentId, pStu)) {
+              if (att.quizId === pQuiz && matchesAttemptIdentity(att, pStu, payload.classId)) {
                 matched = true;
                 return {
                   ...att,
@@ -453,8 +465,8 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
           if (payload?.quizId && payload?.studentId) {
             const pQuiz = String(payload.quizId);
             const pStu = String(payload.studentId);
-            setSubmissions((prev) => prev.filter((s) => !(s.quizId === pQuiz && matchesStudentId(s.studentId, pStu))));
-            setLiveAttempts((prev) => prev.filter((a) => !(a.quizId === pQuiz && matchesStudentId(a.studentId, pStu))));
+            setSubmissions((prev) => prev.filter((s) => !(s.quizId === pQuiz && matchesAttemptIdentity(s, pStu, payload.classId))));
+            setLiveAttempts((prev) => prev.filter((a) => !(a.quizId === pQuiz && matchesAttemptIdentity(a, pStu, payload.classId))));
             return;
           }
           loadData(false);
@@ -510,12 +522,46 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
 
     try {
       const studentIdToReset = sub.studentId || sub.studentRoll || sub.studentName;
-      await resetQuizAttempt(sub.quizId, studentIdToReset);
+      await resetQuizAttempt(sub.quizId, studentIdToReset, { classId: sub.classId });
     } catch (err: any) {
       console.error('Error resetting attempt:', err);
       setActionSuccessMsg(`Failed to reset attempt: ${err.message || 'Error'}`);
       setTimeout(() => setActionSuccessMsg(null), 3500);
       loadData(false);
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleFinishLiveAttempt = async (attempt: LiveExamAttempt) => {
+    setIsProcessingAction(true);
+    try {
+      const result = await finishLiveAttempt(attempt.attemptId);
+      setConfirmFinishLiveAttempt(null);
+      setLiveAttempts((prev) =>
+        prev.map((a) =>
+          a.attemptId === attempt.attemptId
+            ? {
+                ...a,
+                status: 'submitted',
+                submissionId: result.submissionId,
+                liveScore: result.totalScore,
+                maxScore: result.maxScore,
+                progressPercentage: 100,
+                updatedAt: new Date().toISOString(),
+              }
+            : a
+        )
+      );
+      setActionSuccessMsg(
+        `Finished and submitted ${attempt.studentName}'s exam (${result.totalScore}/${result.maxScore}). Now included in Print All.`
+      );
+      setTimeout(() => setActionSuccessMsg(null), 4500);
+      await loadData(false);
+    } catch (err: any) {
+      console.error('Error finishing in-progress attempt:', err);
+      setActionSuccessMsg(`Failed to finish attempt: ${err.message || 'Error'}`);
+      setTimeout(() => setActionSuccessMsg(null), 4000);
     } finally {
       setIsProcessingAction(false);
     }
@@ -529,7 +575,10 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
     setTimeout(() => setActionSuccessMsg(null), 3500);
 
     try {
-      await resetQuizAttempt(attempt.quizId, attempt.studentId);
+      await resetQuizAttempt(attempt.quizId, attempt.studentId, {
+        classId: attempt.classId,
+        attemptId: attempt.attemptId,
+      });
     } catch (err: any) {
       console.error('Error resetting in-progress attempt:', err);
       setActionSuccessMsg(`Failed to reset attempt: ${err.message || 'Error'}`);
@@ -1224,7 +1273,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[var(--ink-muted)] font-mono">
-                      <span>Completed: {att.answeredCount}/{att.totalQuestions}</span>
+                      <span>Completed: {att.answeredCount}/{att.totalQuestions} · Auto-submits at 24h</span>
                       {att.updatedAt && (
                         <span>
                           Synced {new Date(att.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
@@ -1234,11 +1283,20 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                   </div>
 
                   {/* Action Row */}
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmFinishLiveAttempt(att)}
+                      className="min-h-[38px] flex-1 sm:flex-none px-4 rounded-full border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                      title="Evaluate saved answers and submit test on student's behalf"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Finish &amp; Submit</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setConfirmResetLiveAttempt(att)}
-                      className="min-h-[38px] w-full sm:w-auto px-4 rounded-full border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1.5 text-xs font-semibold transition cursor-pointer"
+                      className="min-h-[38px] flex-1 sm:flex-none px-4 rounded-full border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reset Attempt</span>
@@ -1468,15 +1526,15 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                           <Clock className="w-3 h-3" />
                           <span>In Progress</span>
                         </span>
-                        {att.updatedAt && (
-                          <div className="text-[10px] text-[var(--ink-muted)] mt-0.5 font-mono">
-                            {new Date(att.updatedAt).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                            })}
-                          </div>
-                        )}
+                        <div className="text-[10px] text-[var(--ink-muted)] mt-0.5 font-mono">
+                          {att.updatedAt
+                            ? `${new Date(att.updatedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                              })} · 24h auto-submit`
+                            : 'Auto-submits at 24h'}
+                        </div>
                       </td>
 
                       {/* Progress Column */}
@@ -1511,16 +1569,27 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                       </td>
 
                       {/* Actions Column */}
-                      <td className="py-2.5 px-3 lg:px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmResetLiveAttempt(att)}
-                          className="h-8 px-3.5 rounded-full border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                          title="Reset in-progress exam attempt"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Reset</span>
-                        </button>
+                      <td className="py-2.5 px-3 lg:px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmFinishLiveAttempt(att)}
+                            className="h-8 px-3.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                            title="Grade saved answers and finalize submission so it prints in Print All"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Finish &amp; Submit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmResetLiveAttempt(att)}
+                            className="h-8 px-3 rounded-full border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                            title="Reset in-progress exam attempt"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reset</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1718,6 +1787,61 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
               ? 'Live active attempts and completed student tests will appear here automatically.'
               : 'You have not submitted any tests yet. Return to the Tests tab to begin an assessment.'}
           </p>
+        </div>
+      )}
+
+      {/* CONFIRM FINISH & SUBMIT IN-PROGRESS ATTEMPT MODAL */}
+      {confirmFinishLiveAttempt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl text-[var(--ink)]">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-bold text-base text-[var(--ink)]">Finish &amp; Submit Student Exam?</h3>
+                <p className="text-xs text-[var(--ink-muted)]">Evaluates saved answers into a final submission</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[var(--ink-muted)] leading-relaxed bg-[var(--surface-higher)]/70 p-4 rounded-2xl border border-[var(--border)] break-words">
+              Finishing the exam for <strong className="text-[var(--ink)]">{confirmFinishLiveAttempt.studentName}</strong> on{' '}
+              <strong className="text-[var(--ink)]">{confirmFinishLiveAttempt.quizTitle}</strong> will grade their currently saved{' '}
+              <strong className="text-[var(--ink)]">
+                {confirmFinishLiveAttempt.answeredCount}/{confirmFinishLiveAttempt.totalQuestions}
+              </strong>{' '}
+              answer(s), save the paper to Submitted records, and include it in <strong>Print All</strong>.
+            </p>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 sm:gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmFinishLiveAttempt(null)}
+                disabled={isProcessingAction}
+                className="w-full sm:w-auto px-4 py-2 text-xs font-semibold rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] cursor-pointer transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFinishLiveAttempt(confirmFinishLiveAttempt)}
+                disabled={isProcessingAction}
+                className="w-full sm:w-auto px-5 py-2 text-xs font-bold rounded-full border border-emerald-500 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer flex items-center justify-center gap-1.5 transition"
+              >
+                {isProcessingAction ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Submitting...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Finish &amp; Submit Paper</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

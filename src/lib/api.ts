@@ -628,6 +628,8 @@ export async function loginStudent(payload: {
     err.retryAfterSeconds = data.retryAfterSeconds;
     err.lockedUntil = data.lockedUntil;
     err.remainingAttempts = data.remainingAttempts;
+    err.requiresClassSelection = Boolean(data.requiresClassSelection);
+    err.matchingClasses = Array.isArray(data.matchingClasses) ? data.matchingClasses : undefined;
     throw err;
   }
   setCachedLockoutUntil('student', 0);
@@ -722,7 +724,7 @@ export async function updateMyStudentProfile(payload: {
 
 export async function startQuizAttempt(
   quizId: string,
-  payload: { studentId: string; studentName: string; isAdmin?: boolean }
+  payload: { studentId: string; studentName: string; classId?: string; isAdmin?: boolean }
 ): Promise<{
   allowed: boolean;
   status?: string;
@@ -757,7 +759,7 @@ export async function startQuizAttempt(
 
 export async function saveQuizDraft(
   quizId: string,
-  payload: { studentId: string; answers: Record<string, any>; clientUpdatedAt?: number }
+  payload: { studentId: string; classId?: string; answers: Record<string, any>; clientUpdatedAt?: number }
 ): Promise<{ saved: boolean; updatedAt?: string; offline?: boolean }> {
   try {
     const res = await resilientFetch(
@@ -782,7 +784,7 @@ export async function saveQuizDraft(
 // Flush latest draft answers reliably on tab close / pagehide / visibilitychange
 export function flushQuizDraftBeacon(
   quizId: string,
-  payload: { studentId: string; answers: Record<string, any>; clientUpdatedAt?: number }
+  payload: { studentId: string; classId?: string; answers: Record<string, any>; clientUpdatedAt?: number }
 ): void {
   try {
     const url = getAuthenticatedPrintUrl(`/api/quizzes/${quizId}/draft`);
@@ -812,7 +814,8 @@ export function flushQuizDraftBeacon(
 
 export async function fetchQuizAttemptStatus(
   quizId: string,
-  studentId: string
+  studentId: string,
+  classId?: string
 ): Promise<{
   hasAttempted: boolean;
   status: 'none' | 'in_progress' | 'submitted' | 'error';
@@ -831,7 +834,9 @@ export async function fetchQuizAttemptStatus(
   } | null;
 }> {
   try {
-    const res = await resilientFetch(`/api/quizzes/${quizId}/attempt-status?studentId=${encodeURIComponent(studentId)}`);
+    const qs = new URLSearchParams({ studentId });
+    if (classId && classId !== 'all') qs.set('classId', classId);
+    const res = await resilientFetch(`/api/quizzes/${quizId}/attempt-status?${qs.toString()}`);
     if (!res.ok) return { hasAttempted: false, status: 'error' };
     return await res.json();
   } catch {
@@ -841,14 +846,39 @@ export async function fetchQuizAttemptStatus(
 
 export async function resetQuizAttempt(
   quizId: string,
-  studentId: string
+  studentId: string,
+  options?: { classId?: string; attemptId?: string; studentDbId?: number }
 ): Promise<{ success: boolean; message: string }> {
   const res = await resilientFetch(`/api/quizzes/${quizId}/reset-attempt`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ studentId }),
+    body: JSON.stringify({
+      studentId,
+      ...(options?.classId ? { classId: options.classId } : {}),
+      ...(options?.attemptId ? { attemptId: options.attemptId } : {}),
+      ...(options?.studentDbId ? { studentDbId: options.studentDbId } : {}),
+    }),
   });
   if (!res.ok) throw new Error('Failed to reset quiz attempt');
+  return res.json();
+}
+
+export async function finishLiveAttempt(attemptId: string): Promise<{
+  success: boolean;
+  submissionId: string;
+  totalScore: number;
+  maxScore: number;
+  deduplicated?: boolean;
+  submission?: any;
+  message?: string;
+}> {
+  const res = await resilientFetch(`/api/admin/attempts/${encodeURIComponent(attemptId)}/finish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to finish and submit attempt'));
+  }
   return res.json();
 }
 
