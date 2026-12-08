@@ -1630,10 +1630,10 @@ export default function App() {
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums text-[11px]">{sortedFiles.length} item{sortedFiles.length === 1 ? '' : 's'}</span>
                   </div>
-                  <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] break-words">
+                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] break-words">
                     Study Notes &amp; Materials
                   </h1>
-                  <p className="text-xs sm:text-sm text-[var(--ink-muted)] break-words leading-relaxed">
+                  <p className="text-xs text-[var(--ink-muted)] break-words leading-relaxed">
                     Browse, preview, and download verified notes, handouts, and lecture slides.
                   </p>
                 </div>

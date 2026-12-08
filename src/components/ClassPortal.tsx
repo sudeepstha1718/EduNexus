@@ -134,15 +134,15 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
     <div className="min-h-dvh w-full bg-transparent text-[var(--ink)] flex flex-col relative overflow-x-hidden font-sans transition-colors duration-200">
       {/* Clean Top Website Header */}
       <header className="w-full border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md shrink-0 relative z-30">
-        <div className="max-w-[1300px] mx-auto px-4 sm:px-10 lg:px-14 h-14 flex items-center justify-between gap-3 sm:gap-4">
+        <div className="w-full max-w-[1520px] mx-auto px-4 sm:px-8 md:px-10 lg:px-12 xl:px-16 h-16 sm:h-[68px] flex items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-2.5 shrink-0">
-            <AppLogo size={30} />
-            <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-[var(--ink)]">
+            <AppLogo size={34} />
+            <span className="font-display font-extrabold text-lg sm:text-xl tracking-tight text-[var(--ink)]">
               Edu<span className="text-[var(--accent)]">Nexus</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <BackgroundPicker theme={theme} compact />
 
             {onToggleTheme && (
@@ -150,7 +150,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                 type="button"
                 onClick={onToggleTheme}
                 id="portal-theme-toggle-btn"
-                className="w-9 h-9 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer"
                 title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
                 aria-label="Toggle Theme"
               >
@@ -168,7 +168,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
               id="portal-admin-btn"
               title="Admin Sign In"
               aria-label="Admin Sign In"
-              className="w-9 h-9 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--accent)] transition cursor-pointer"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--accent)] transition cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
             </button>
@@ -176,25 +176,25 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
         </div>
       </header>
 
-      {/* Spacious Website Split View */}
-      <main className="flex-1 flex items-center justify-center px-6 sm:px-10 lg:px-14 py-4 sm:py-6">
-        <div className="w-full max-w-[1300px] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Left Column: Clean Brand Wordmark + Transparent Illustration */}
+      {/* Balanced Responsive Split View */}
+      <main className="flex-1 flex items-center justify-center w-full py-5 sm:py-8">
+        <div className="w-full max-w-[1360px] 2xl:max-w-[1480px] mx-auto px-4 sm:px-8 md:px-10 lg:px-12 xl:px-16 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 xl:gap-14 items-center">
+          {/* Left Column: Clean Brand Wordmark + Compact Transparent Illustration */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 flex justify-center lg:justify-center"
+            className="lg:col-span-6 w-full flex justify-center"
           >
-            <div className="w-full max-w-[480px] flex flex-col items-center text-center space-y-4">
+            <div className="w-full max-w-[460px] lg:max-w-[480px] flex flex-col items-center text-center space-y-3 sm:space-y-4">
               <div className="flex flex-col items-center">
                 <div className="flex items-center gap-2.5">
-                  <AppLogo size={36} />
-                  <span className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
+                  <AppLogo size={32} />
+                  <span className="font-display font-extrabold text-2xl sm:text-[28px] tracking-tight text-[var(--ink)]">
                     Edu<span className="text-[var(--accent)]">Nexus</span>
                   </span>
                 </div>
-                <p className="text-sm sm:text-base font-semibold text-[var(--ink)] mt-1.5">
+                <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] mt-1">
                   &ldquo;Your Integrated Digital Learning Portal&rdquo;
                 </p>
               </div>
@@ -203,7 +203,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                 <img
                   src={portalIllustration}
                   alt="EduNexus Learning Illustration"
-                  className="w-auto max-w-full max-h-[32vh] sm:max-h-[38vh] lg:max-h-[42vh] object-contain select-none pointer-events-none block mx-auto"
+                  className="w-auto max-w-[230px] xs:max-w-[260px] sm:max-w-[330px] lg:max-w-[360px] max-h-[22vh] sm:max-h-[28vh] lg:max-h-[34vh] object-contain select-none pointer-events-none block mx-auto"
                 />
               </div>
             </div>
@@ -214,11 +214,11 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 w-full flex justify-center lg:justify-end"
+            className="lg:col-span-6 w-full flex justify-center"
           >
-            <div className="w-full max-w-[460px] bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] rounded-3xl p-5 sm:p-7 shadow-xl">
+            <div className="w-full max-w-[460px] lg:max-w-[480px] bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] rounded-3xl p-5 sm:p-7 shadow-xl">
               <div className="mb-4 px-1">
-                <h1 className="font-display font-bold text-xl sm:text-2xl text-[var(--ink)] tracking-tight leading-snug">
+                <h1 className="font-display font-bold text-lg sm:text-xl text-[var(--ink)] tracking-tight leading-snug">
                   Classroom Access
                 </h1>
                 <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-0.5">
