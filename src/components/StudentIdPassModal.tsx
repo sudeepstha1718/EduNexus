@@ -18,7 +18,9 @@ import {
   AlertCircle,
   GraduationCap,
   ChevronDown,
-  Sparkles
+  Sparkles,
+  CreditCard,
+  FileText
 } from 'lucide-react';
 import { ClassItem, StudentUser } from '../types';
 import {
@@ -26,7 +28,9 @@ import {
   registerStudent,
   updateStudent,
   resetStudentPassword,
-  deleteStudent
+  deleteStudent,
+  fetchInstitutionName,
+  getCachedInstitutionName,
 } from '../lib/api';
 import { printHtml } from '../lib/printService';
 
@@ -117,6 +121,7 @@ interface StudentIdPassModalProps {
   initialStudent?: StudentCredentialsItem | null;
   initialClassId?: string;
   onRefreshStudents?: () => void;
+  institutionName?: string;
 }
 
 export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
@@ -126,6 +131,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   initialStudent = null,
   initialClassId = 'all',
   onRefreshStudents,
+  institutionName,
 }) => {
   const [studentList, setStudentList] = useState<StudentUser[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -134,11 +140,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Editable School Name
-  const [schoolName, setSchoolName] = useState<string>(() => {
-    return localStorage.getItem('academic_institution_name') || 'ACADEMIC ASSESSMENT & EXAMINATION BOARD';
-  });
-  const [academicSession] = useState<string>('Academic Session 2026–2027');
+  // Synced School / Institution Name & Print Layout Format
+  const [schoolName, setSchoolName] = useState<string>(() => institutionName || getCachedInstitutionName());
+  const [academicSession] = useState<string>('Session 2026–2027');
+  const [printLayout, setPrintLayout] = useState<'cards' | 'table'>('cards');
 
   // Notices & Errors
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -195,26 +200,36 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   };
 
   useEffect(() => {
+    if (institutionName) {
+      setSchoolName(institutionName);
+    }
+  }, [institutionName]);
+
+  useEffect(() => {
     if (isOpen) {
       loadStudents();
+      fetchInstitutionName()
+        .then((name) => {
+          if (name) setSchoolName(name);
+        })
+        .catch(() => {});
       if (initialStudent) {
         setSearchQuery(initialStudent.studentId || initialStudent.name || '');
-        setSelectedClassId('all');
+        setSelectedClassId(initialStudent.classId || 'all');
       } else {
         setSearchQuery('');
         setSelectedClassId(initialClassId || 'all');
       }
     }
-  }, [isOpen, initialStudent?.id, initialClassId]);
+    const handleInstUpdated = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (next) setSchoolName(next);
+    };
+    window.addEventListener('institution-name-updated', handleInstUpdated);
+    return () => window.removeEventListener('institution-name-updated', handleInstUpdated);
+  }, [isOpen, initialStudent?.id, initialStudent?.classId, initialClassId]);
 
   if (!isOpen) return null;
-
-  const handleSchoolNameChange = (val: string) => {
-    setSchoolName(val);
-    try {
-      localStorage.setItem('academic_institution_name', val);
-    } catch {}
-  };
 
   const getClassName = (clsId: string) => {
     if (!clsId) return 'Grade 9';
@@ -514,162 +529,816 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     }
   };
 
-  // Clean Tabular Print Handler (No bloated design, proper information table)
-  const handlePrintTable = () => {
-    const classLabel = selectedClassId === 'all' ? 'All Classes' : getClassName(selectedClassId);
+  const escapeHtml = (val: unknown): string => {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
 
-    const rowsHtml = filteredStudents
-      .map(
-        (stu, idx) => {
-          const sec = resolveStudentSection(stu);
-          return `
-        <tr>
-          <td style="text-align: center; font-weight: bold; width: 55px;">${stu.rollNo || idx + 1}</td>
-          <td style="text-align: center; font-weight: bold; width: 65px;">${sec ? `Sec ${sec}` : '-'}</td>
-          <td style="font-weight: 600;">${stu.name}</td>
-          <td style="text-align: center;">${getClassName(stu.classId)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: bold;">${stu.studentId}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: bold; letter-spacing: 1px;">${stu.password || '-'}</td>
-        </tr>
-      `;
+  // High-Craft Print Handler (Supports Cut-Out Student ID & Password Admit Cards OR Official Class Register Table)
+  const handlePrintCredentials = (mode: 'cards' | 'table' = printLayout) => {
+    const classLabel = selectedClassId === 'all' ? 'All Classes' : getClassName(selectedClassId);
+    const sectionLabel =
+      selectedSectionFilter === 'all'
+        ? 'All Sections'
+        : selectedSectionFilter === 'none'
+          ? 'No Section'
+          : `Section ${selectedSectionFilter}`;
+    const safeSchool = escapeHtml(schoolName.trim() || getCachedInstitutionName());
+    const safeSession = escapeHtml(academicSession);
+    const safeClassLabel = escapeHtml(classLabel);
+    const safeSectionLabel = escapeHtml(sectionLabel);
+    const generatedDate = escapeHtml(
+      new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+    );
+
+    const studentsToPrint = [...filteredStudents].sort((a, b) => {
+      if (selectedClassId === 'all') {
+        const clsCmp = getClassName(a.classId).localeCompare(getClassName(b.classId), undefined, { numeric: true, sensitivity: 'base' });
+        if (clsCmp !== 0) return clsCmp;
+      }
+      return compareStudentsByRollNo(a, b);
+    });
+
+    const emblemSvg = `
+      <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#EEF2FF" stroke="#1E3A8A" stroke-width="1.5"/>
+        <path d="M18 8L7.5 13.5L18 19L28.5 13.5L18 8Z" fill="#1E3A8A"/>
+        <path d="M11.5 16.8V23.2C11.5 25.1 14.4 26.8 18 26.8C21.6 26.8 24.5 25.1 24.5 23.2V16.8L18 20.3L11.5 16.8Z" fill="#312E81" fill-opacity="0.88"/>
+        <path d="M27 14.3V22" stroke="#1E3A8A" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    `;
+
+    let bodyMarkup = '';
+    let customStyles = '';
+
+    if (mode === 'cards') {
+      const CARDS_PER_PAGE = 10;
+      const pages: StudentUser[][] = [];
+      for (let i = 0; i < studentsToPrint.length; i += CARDS_PER_PAGE) {
+        pages.push(studentsToPrint.slice(i, i + CARDS_PER_PAGE));
+      }
+
+      const pagesHtml =
+        pages.length > 0
+          ? pages
+              .map((pageGroup, pageIdx) => {
+                const cardsHtml = pageGroup
+                  .map((stu, localIdx) => {
+                    const globalIdx = pageIdx * CARDS_PER_PAGE + localIdx;
+                    const sec = resolveStudentSection(stu);
+                    const rollDisplay = escapeHtml(stu.rollNo || String(globalIdx + 1));
+                    const classDisplay = escapeHtml(getClassName(stu.classId));
+                    const secDisplay = sec ? `Sec ${escapeHtml(sec)}` : '';
+                    const nameDisplay = escapeHtml(stu.name);
+                    const idDisplay = escapeHtml(stu.studentId);
+                    const passDisplay = escapeHtml(stu.password || '-');
+
+                    return `
+                      <div class="id-card">
+                        <div class="card-top">
+                          <div class="card-brand">
+                            <div class="card-emblem">
+                              <svg width="20" height="20" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#EEF2FF" stroke="#1E3A8A" stroke-width="1.5"/>
+                                <path d="M18 8L7.5 13.5L18 19L28.5 13.5L18 8Z" fill="#1E3A8A"/>
+                                <path d="M11.5 16.8V23.2C11.5 25.1 14.4 26.8 18 26.8C21.6 26.8 24.5 25.1 24.5 23.2V16.8L18 20.3L11.5 16.8Z" fill="#312E81" fill-opacity="0.88"/>
+                              </svg>
+                            </div>
+                            <div class="card-brand-text">
+                              <div class="card-school">${safeSchool}</div>
+                              <div class="card-doc-type">Exam Login Pass · ${safeSession}</div>
+                            </div>
+                          </div>
+                          <div class="card-roll-box">
+                            <span class="roll-lbl">ROLL</span>
+                            <span class="roll-val">${rollDisplay}</span>
+                          </div>
+                        </div>
+
+                        <div class="card-student-row">
+                          <div class="card-student-name">${nameDisplay}</div>
+                          <div class="card-student-meta">${classDisplay}${secDisplay ? ` · ${secDisplay}` : ''}</div>
+                        </div>
+
+                        <div class="card-creds-grid">
+                          <div class="cred-field">
+                            <div class="cred-label">Student / Login ID</div>
+                            <div class="cred-value">${idDisplay}</div>
+                          </div>
+                          <div class="cred-field">
+                            <div class="cred-label">Password</div>
+                            <div class="cred-value">${passDisplay}</div>
+                          </div>
+                        </div>
+
+                        <div class="card-footer">
+                          <span class="card-note">Keep confidential for exam login.</span>
+                          <span class="card-sign">Authorized Signatory</span>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('');
+
+                return `
+                  <section class="cards-page">
+                    <div class="cards-page-bar">
+                      <span class="cards-page-title">${safeSchool} · Student Passes (${safeClassLabel})</span>
+                      <span class="cards-page-num">Page ${pageIdx + 1} of ${pages.length} · Cut along dashed lines</span>
+                    </div>
+                    <div class="cards-grid">
+                      ${cardsHtml}
+                    </div>
+                  </section>
+                `;
+              })
+              .join('')
+          : `<div class="empty-state">No students match the current class or search filter.</div>`;
+
+      bodyMarkup = pagesHtml;
+      customStyles = `
+        @page {
+          size: A4 portrait;
+          margin: 0 !important;
         }
-      )
-      .join('');
+        .cards-page {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 0;
+          margin-bottom: 14px;
+          break-after: page;
+          page-break-after: always;
+        }
+        .cards-page:last-of-type {
+          margin-bottom: 0;
+          break-after: auto;
+          page-break-after: auto;
+        }
+        .cards-page-bar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+          padding-bottom: 3px;
+          margin-bottom: 4.5px;
+          border-bottom: 1px solid #cbd5e1;
+          font-size: 8.5px;
+          color: #475569;
+          font-weight: 600;
+        }
+        .cards-page-title {
+          color: #0f172a;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .cards-page-num {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .cards-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 3mm 3.5mm;
+          align-items: stretch;
+        }
+        .id-card {
+          border: 1px dashed #64748b;
+          border-radius: 6px;
+          padding: 6px 8px;
+          background: #ffffff;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 4px;
+          min-height: 45.5mm;
+          box-sizing: border-box;
+          break-inside: avoid;
+          page-break-inside: avoid;
+          overflow: hidden;
+        }
+        .card-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          padding-bottom: 4px;
+          border-bottom: 1.5px solid #1e3a8a;
+          flex-shrink: 0;
+        }
+        .card-brand {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          flex: 1;
+        }
+        .card-emblem {
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+        }
+        .card-brand-text {
+          min-width: 0;
+          flex: 1;
+        }
+        .card-school {
+          font-size: 8.5px;
+          font-weight: 800;
+          color: #0f172a;
+          text-transform: uppercase;
+          letter-spacing: 0.025em;
+          line-height: 1.15;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .card-doc-type {
+          font-size: 7.5px;
+          font-weight: 600;
+          color: #475569;
+          margin-top: 1px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .card-roll-box {
+          flex-shrink: 0;
+          background: #eef2ff;
+          border: 1px solid #c7d2fe;
+          border-radius: 4px;
+          padding: 1.5px 6px;
+          text-align: center;
+          line-height: 1.1;
+        }
+        .roll-lbl {
+          display: block;
+          font-size: 6.5px;
+          font-weight: 700;
+          color: #4338ca;
+          letter-spacing: 0.05em;
+        }
+        .roll-val {
+          display: block;
+          font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+          font-variant-numeric: tabular-nums;
+          font-size: 10px;
+          font-weight: 800;
+          color: #1e1b4b;
+        }
+        .card-student-row {
+          min-width: 0;
+          flex-shrink: 0;
+        }
+        .card-student-name {
+          font-size: 12px;
+          font-weight: 800;
+          color: #0f172a;
+          line-height: 1.2;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .card-student-meta {
+          font-size: 9px;
+          font-weight: 600;
+          color: #334155;
+          margin-top: 1px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .card-creds-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+          gap: 4.5px;
+          min-width: 0;
+          flex-shrink: 0;
+        }
+        .cred-field {
+          min-width: 0;
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          border-radius: 5px;
+          padding: 3.5px 6px;
+        }
+        .cred-label {
+          font-size: 6.5px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: #64748b;
+          margin-bottom: 1px;
+          white-space: nowrap;
+        }
+        .cred-value {
+          font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+          font-variant-numeric: tabular-nums;
+          font-size: 10.5px;
+          font-weight: 800;
+          color: #0f172a;
+          line-height: 1.2;
+          letter-spacing: 0.02em;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+        }
+        .card-footer {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 6px;
+          padding-top: 2.5px;
+          border-top: 0.5px solid #e2e8f0;
+          flex-shrink: 0;
+        }
+        .card-note {
+          font-size: 7px;
+          color: #64748b;
+          line-height: 1.2;
+          min-width: 0;
+          flex: 1;
+        }
+        .card-sign {
+          flex-shrink: 0;
+          font-size: 7px;
+          font-weight: 700;
+          color: #334155;
+          border-top: 1px solid #475569;
+          padding-top: 1.5px;
+          min-width: 68px;
+          text-align: center;
+          white-space: nowrap;
+        }
+      `;
+    } else {
+      const FIRST_PAGE_ROWS = 26;
+      const NEXT_PAGE_ROWS = 32;
+      const rowPages: { startIdx: number; items: StudentUser[] }[] = [];
+      if (studentsToPrint.length === 0) {
+        rowPages.push({ startIdx: 0, items: [] });
+      } else {
+        rowPages.push({ startIdx: 0, items: studentsToPrint.slice(0, FIRST_PAGE_ROWS) });
+        for (let i = FIRST_PAGE_ROWS; i < studentsToPrint.length; i += NEXT_PAGE_ROWS) {
+          rowPages.push({ startIdx: i, items: studentsToPrint.slice(i, i + NEXT_PAGE_ROWS) });
+        }
+      }
+
+      const renderRowsForPage = (items: StudentUser[], startIdx: number) =>
+        items
+          .map((stu, offset) => {
+            const idx = startIdx + offset;
+            const sec = resolveStudentSection(stu);
+            const rollDisplay = escapeHtml(stu.rollNo || String(idx + 1));
+            const classDisplay = escapeHtml(getClassName(stu.classId));
+            const secDisplay = sec ? ` · Sec ${escapeHtml(sec)}` : '';
+            const nameDisplay = escapeHtml(stu.name);
+            const idDisplay = escapeHtml(stu.studentId);
+            const passDisplay = escapeHtml(stu.password || '-');
+
+            return `
+              <tr>
+                <td class="col-idx">${idx + 1}</td>
+                <td class="col-roll">${rollDisplay}</td>
+                <td class="col-name">${nameDisplay}</td>
+                <td class="col-class">${classDisplay}${secDisplay}</td>
+                <td class="col-cred"><span class="mono-chip">${idDisplay}</span></td>
+                <td class="col-cred"><span class="mono-chip pass">${passDisplay}</span></td>
+              </tr>
+            `;
+          })
+          .join('');
+
+      bodyMarkup = rowPages
+        .map((grp, pageIdx) => {
+          const isFirst = pageIdx === 0;
+          const isLast = pageIdx === rowPages.length - 1;
+          const headerMarkup = isFirst
+            ? `
+              <header class="register-masthead">
+                <div class="masthead-top">
+                  <div class="masthead-brand">
+                    ${emblemSvg}
+                    <div style="min-width: 0;">
+                      <h1 class="school-title">${safeSchool}</h1>
+                      <div class="sub-title">Student Credentials &amp; Examination Login Register</div>
+                    </div>
+                  </div>
+                  <div class="doc-date-box">
+                    <div class="meta-kicker">Issued On</div>
+                    <div class="meta-strong">${generatedDate}</div>
+                  </div>
+                </div>
+                <div class="meta-strip">
+                  <div><span class="meta-lbl">Class:</span> <strong>${safeClassLabel}</strong></div>
+                  <div><span class="meta-lbl">Section:</span> <strong>${safeSectionLabel}</strong></div>
+                  <div><span class="meta-lbl">Session:</span> <strong>${safeSession}</strong></div>
+                  <div><span class="meta-lbl">Total Records:</span> <strong class="tabular">${studentsToPrint.length}</strong></div>
+                </div>
+              </header>
+            `
+            : `
+              <div class="register-cont-bar">
+                <span>${safeSchool} · ${safeClassLabel} (${safeSectionLabel})</span>
+                <span>Page ${pageIdx + 1} of ${rowPages.length}</span>
+              </div>
+            `;
+
+          const footerMarkup = isLast
+            ? `
+              <footer class="signature-footer">
+                <div class="sign-block">
+                  <div class="sign-rule"></div>
+                  <div class="sign-label">Class Teacher</div>
+                </div>
+                <div class="sign-block">
+                  <div class="sign-rule"></div>
+                  <div class="sign-label">Examination Coordinator</div>
+                </div>
+                <div class="sign-block">
+                  <div class="sign-rule"></div>
+                  <div class="sign-label">Principal / Head of Institution</div>
+                </div>
+              </footer>
+            `
+            : '';
+
+          return `
+            <section class="register-page">
+              ${headerMarkup}
+              <table class="register-table">
+                <colgroup>
+                  <col style="width: 32px;" />
+                  <col style="width: 58px;" />
+                  <col />
+                  <col style="width: 108px;" />
+                  <col style="width: 132px;" />
+                  <col style="width: 118px;" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th style="text-align: center;">#</th>
+                    <th style="text-align: center;">Roll</th>
+                    <th style="text-align: left;">Student Full Name</th>
+                    <th style="text-align: left;">Class &amp; Sec</th>
+                    <th style="text-align: center;">Student / Login ID</th>
+                    <th style="text-align: center;">Password</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${renderRowsForPage(grp.items, grp.startIdx) || '<tr><td colspan="6" class="empty-row">No students found matching the selected class filter.</td></tr>'}
+                </tbody>
+              </table>
+              ${footerMarkup}
+            </section>
+          `;
+        })
+        .join('');
+
+      customStyles = `
+        @page {
+          size: A4 portrait;
+          margin: 0 !important;
+        }
+        .register-page {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 0;
+          margin-bottom: 16px;
+          break-after: page;
+          page-break-after: always;
+        }
+        .register-page:last-of-type {
+          margin-bottom: 0;
+          break-after: auto;
+          page-break-after: auto;
+        }
+        .register-cont-bar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding-bottom: 4px;
+          margin-bottom: 7px;
+          border-bottom: 1px solid #cbd5e1;
+          font-size: 9px;
+          font-weight: 700;
+          color: #475569;
+          text-transform: uppercase;
+        }
+        .register-masthead {
+          border-bottom: 1.5px solid #0f172a;
+          padding-bottom: 7px;
+          margin-bottom: 9px;
+        }
+        .masthead-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .masthead-brand {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          min-width: 0;
+          flex: 1;
+        }
+        .school-title {
+          font-size: 15px;
+          font-weight: 800;
+          color: #0f172a;
+          text-transform: uppercase;
+          letter-spacing: 0.025em;
+          margin: 0;
+          line-height: 1.2;
+          overflow-wrap: anywhere;
+        }
+        .sub-title {
+          font-size: 10px;
+          font-weight: 600;
+          color: #334155;
+          margin-top: 1px;
+        }
+        .doc-date-box {
+          text-align: right;
+          flex-shrink: 0;
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          border-radius: 5px;
+          padding: 3px 8px;
+        }
+        .meta-kicker {
+          font-size: 7.5px;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #64748b;
+          font-weight: 700;
+        }
+        .meta-strong {
+          font-size: 10px;
+          font-weight: 700;
+          color: #0f172a;
+        }
+        .meta-strip {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 6px 12px;
+          margin-top: 7px;
+          padding: 4.5px 8px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 5px;
+          font-size: 10px;
+          color: #0f172a;
+        }
+        .meta-lbl {
+          color: #64748b;
+          font-weight: 600;
+        }
+        .tabular {
+          font-variant-numeric: tabular-nums;
+        }
+        .register-table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+          font-size: 10.5px;
+          border: 1px solid #94a3b8;
+        }
+        .register-table thead {
+          display: table-header-group;
+        }
+        .register-table th {
+          background: #1e293b;
+          color: #ffffff;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+          font-size: 9px;
+          padding: 6px 6px;
+          border: 1px solid #334155;
+        }
+        .register-table tr {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        .register-table td {
+          border: 1px solid #cbd5e1;
+          padding: 4.5px 6px;
+          color: #0f172a;
+          vertical-align: middle;
+          overflow-wrap: anywhere;
+        }
+        .register-table tbody tr:nth-child(even) {
+          background: #f8fafc;
+        }
+        .col-idx {
+          text-align: center;
+          color: #64748b;
+          font-size: 9.5px;
+          font-variant-numeric: tabular-nums;
+        }
+        .col-roll {
+          text-align: center;
+          font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+          font-variant-numeric: tabular-nums;
+          font-weight: 700;
+          color: #1e3a8a;
+        }
+        .col-name {
+          font-weight: 600;
+          color: #0f172a;
+        }
+        .col-class {
+          font-size: 10px;
+          color: #334155;
+          font-weight: 500;
+        }
+        .col-cred {
+          text-align: center;
+        }
+        .mono-chip {
+          display: inline-block;
+          max-width: 100%;
+          font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+          font-variant-numeric: tabular-nums;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          color: #0f172a;
+          background: #f1f5f9;
+          border: 1px solid #cbd5e1;
+          border-radius: 4px;
+          padding: 1.5px 5px;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+        }
+        .mono-chip.pass {
+          background: #ffffff;
+          border-color: #94a3b8;
+        }
+        .empty-row {
+          text-align: center;
+          padding: 20px;
+          color: #64748b;
+        }
+        .signature-footer {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 20px;
+          margin-top: 22px;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        .sign-block {
+          text-align: center;
+        }
+        .sign-rule {
+          border-top: 1px solid #334155;
+          margin-bottom: 4px;
+          height: 14px;
+        }
+        .sign-label {
+          font-size: 9.5px;
+          font-weight: 700;
+          color: #334155;
+        }
+      `;
+    }
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="en">
       <head>
-        <title>Student ID & Passwords Sheet - ${schoolName}</title>
         <meta charset="utf-8" />
+        <title>${mode === 'cards' ? 'Student ID & Password Cards' : 'Student Credentials Register'} - ${safeSchool}</title>
         <style>
-          @page {
-            size: A4 portrait;
-            margin: 15mm 12mm 15mm 12mm;
-          }
+          * { box-sizing: border-box; }
           body {
-            font-family: Arial, Helvetica, sans-serif;
-            color: #000;
-            background: #fff;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+            color: #0f172a;
+            background: #e2e8f0;
             margin: 0;
-            padding: 10px;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
           }
-          .header-box {
-            text-align: center;
-            border-bottom: 2px solid #000;
-            padding-bottom: 12px;
-            margin-bottom: 15px;
-          }
-          .school-title {
-            font-size: 20px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 0 0 4px 0;
-          }
-          .sub-title {
-            font-size: 13px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin: 0 0 6px 0;
-            color: #333;
-          }
-          .meta-info {
+          .no-print-toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 10px 20px;
             display: flex;
+            align-items: center;
             justify-content: space-between;
-            font-size: 11px;
+            gap: 12px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+          }
+          .toolbar-info {
+            font-size: 12.5px;
             font-weight: 600;
-            margin-top: 8px;
           }
-          table {
-            width: 100%;
-            border-collapse: collapse;
+          .toolbar-sub {
             font-size: 11px;
-            margin-top: 10px;
+            color: #94a3b8;
+            font-weight: 500;
+            margin-left: 8px;
           }
-          th {
-            background-color: #f0f0f0;
-            color: #000;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border: 1px solid #000;
-            padding: 8px 6px;
-            font-size: 10px;
+          .toolbar-btn {
+            background: #4f46e5;
+            color: #ffffff;
+            border: none;
+            border-radius: 9999px;
+            padding: 7px 16px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
           }
-          td {
-            border: 1px solid #333;
-            padding: 6px 8px;
+          .toolbar-btn:hover {
+            background: #4338ca;
           }
-          tr:nth-child(even) {
-            background-color: #fafafa;
+          .sheet-wrap {
+            width: 210mm;
+            max-width: 100%;
+            margin: 14px auto 28px auto;
+            background: #ffffff;
+            padding: 12mm;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
           }
-          .footer-signs {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 40px;
-            font-size: 11px;
-            font-weight: bold;
-          }
-          .sign-line {
-            width: 160px;
-            border-top: 1px solid #000;
+          .empty-state {
             text-align: center;
-            padding-top: 4px;
+            padding: 40px 20px;
+            color: #64748b;
+            font-size: 13px;
           }
+          ${customStyles}
           @media print {
-            body { padding: 0; }
-            th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            @page {
+              size: A4 portrait;
+              margin: 0 !important;
+            }
+            html, body {
+              background: #ffffff !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              width: 210mm !important;
+            }
+            .no-print {
+              display: none !important;
+            }
+            .sheet-wrap {
+              width: 210mm !important;
+              max-width: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              box-shadow: none !important;
+            }
+            .cards-page {
+              padding: 7mm 8mm !important;
+              margin-bottom: 0 !important;
+            }
+            .register-page {
+              padding: 10mm 10mm !important;
+              margin-bottom: 0 !important;
+            }
           }
         </style>
       </head>
       <body>
-        <div class="header-box">
-          <div class="school-title">${schoolName}</div>
-          <div class="sub-title">Student Credentials & Examination Passes Register</div>
-          <div class="meta-info">
-            <div>Target Class: <strong>${classLabel}</strong></div>
-            <div>Academic Session: <strong>${academicSession}</strong></div>
-            <div>Total Students: <strong>${filteredStudents.length}</strong></div>
-            <div>Date: <strong>${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</strong></div>
+        <div class="no-print no-print-toolbar">
+          <div class="toolbar-info">
+            ${mode === 'cards' ? 'Cut-Out Student Login Cards' : 'Official Student Credentials Register'}
+            <span class="toolbar-sub">${safeClassLabel} · ${studentsToPrint.length} student${studentsToPrint.length === 1 ? '' : 's'}</span>
           </div>
+          <button type="button" class="toolbar-btn" onclick="window.print()">Print Now</button>
         </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 55px;">Roll No</th>
-              <th style="width: 65px;">Section</th>
-              <th style="text-align: left;">Student Full Name</th>
-              <th style="width: 110px;">Class Grade</th>
-              <th style="width: 130px;">Registration ID</th>
-              <th style="width: 120px;">Password</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml || '<tr><td colspan="6" style="text-align: center; padding: 20px;">No students found for this class.</td></tr>'}
-          </tbody>
-        </table>
-
-        <div class="footer-signs">
-          <div class="sign-line">Class Teacher Signature</div>
-          <div class="sign-line">Exam Coordinator</div>
-          <div class="sign-line">Principal / Headmaster</div>
-        </div>
-
+        <main class="sheet-wrap">
+          ${bodyMarkup}
+        </main>
         <script>
-          window.onload = function() {
-            window.print();
-          };
+          window.addEventListener('load', function() {
+            setTimeout(function() {
+              try { window.print(); } catch (e) {}
+            }, 180);
+          });
         </script>
       </body>
       </html>
     `;
 
     printHtml(htmlContent, {
-      title: `Student Credentials - ${schoolName}`,
-      fallbackFilename: `Student_Credentials_${(schoolName || 'School').replace(/[^a-zA-Z0-9]/g, '_')}.html`,
+      title: `${mode === 'cards' ? 'Student ID Cards' : 'Student Credentials Register'} - ${schoolName}`,
+      fallbackFilename: `Student_${mode === 'cards' ? 'ID_Cards' : 'Credentials_Register'}_${(schoolName || 'School').replace(/[^a-zA-Z0-9]/g, '_')}.html`,
     });
   };
 
@@ -680,100 +1349,139 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-3xl w-full max-w-5xl xl:max-w-6xl 2xl:max-w-7xl overflow-hidden flex flex-col max-h-[92vh] shadow-2xl transition-all"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="relative bg-[var(--surface-higher)]/70 text-[var(--ink)] px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between border-b border-[var(--border)] shrink-0 gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-12 md:pr-0">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shrink-0">
-              <Users className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-bold text-xs sm:text-base text-[var(--ink)] truncate">
-                  Student ID &amp; Credentials Directory
-                </h2>
-                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 font-bold shrink-0">
-                  {filteredStudents.length} Students
-                </span>
+        {/* Header: Left Identity & Active Institution Badge | Right Print Switcher, Print & Close */}
+        <div className="bg-[var(--surface-higher)]/75 text-[var(--ink)] px-4 sm:px-6 py-3.5 border-b border-[var(--border)] shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shrink-0">
+                <Users className="w-5 h-5" />
               </div>
-              <p className="text-[10px] sm:text-[11px] text-[var(--ink-muted)] truncate">
-                View Roll No, Name, Registration, Password, and manage student accounts
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-bold text-sm sm:text-base text-[var(--ink)] truncate">
+                    Student ID &amp; Credentials Directory
+                  </h2>
+                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 font-bold shrink-0">
+                    {filteredStudents.length} Students
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--ink-muted)] min-w-0">
+                  <School className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                  <span className="font-semibold text-[var(--ink)] truncate" title="Edit this institution name in My Administrator Profile">
+                    {schoolName}
+                  </span>
+                  <span className="hidden sm:inline text-[var(--ink-muted)] shrink-0">
+                    · Changeable in Profile
+                  </span>
+                </div>
+              </div>
             </div>
+
+            {/* Mobile/Tablet Close Button */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="lg:hidden p-2 h-9 w-9 flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
+              title="Close Dialog"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* School Name Editable Header & Actions */}
-          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus-within:border-[var(--accent)] flex-1 min-w-0 xs:min-w-[160px] sm:flex-none transition">
-              <School className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-              <input
-                type="text"
-                value={schoolName}
-                onChange={(e) => handleSchoolNameChange(e.target.value)}
-                placeholder="Institution / School Name"
-                className="bg-transparent text-xs font-semibold text-[var(--ink)] outline-none w-full sm:w-56 truncate focus:w-full sm:focus:w-72 transition-all"
-                title="Click to edit school name. Changes are saved automatically."
-              />
+          {/* Right Header Controls: Print Mode Toggle + Print Button + Desktop Close */}
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
+            <div className="inline-flex items-center p-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] shrink-0">
+              <button
+                type="button"
+                onClick={() => setPrintLayout('cards')}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  printLayout === 'cards'
+                    ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                }`}
+                title="10 compact cut-out Student ID & Password cards per page"
+              >
+                <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                <span>ID Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrintLayout('table')}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  printLayout === 'table'
+                    ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                }`}
+                title="Official tabular class credentials register sheet"
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>Register</span>
+              </button>
             </div>
 
             <button
               type="button"
-              onClick={handlePrintTable}
-              className="btn btn-primary px-4 py-2 min-h-[38px] text-xs font-bold rounded-full flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
-              title="Print clean table with School Name, Roll No, Name, Registration, and Password"
+              onClick={() => handlePrintCredentials(printLayout)}
+              disabled={filteredStudents.length === 0}
+              className="btn btn-primary px-4 h-9 text-xs font-bold rounded-full flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 disabled:opacity-45"
+              title={
+                printLayout === 'cards'
+                  ? 'Print compact Student ID & Password login cards (10 per page)'
+                  : 'Print official Student Credentials register table'
+              }
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print Table</span>
+              <Printer className="w-3.5 h-3.5 shrink-0" />
+              <span>{printLayout === 'cards' ? 'Print ID Cards' : 'Print Register'}</span>
             </button>
 
             <button
+              type="button"
               onClick={onClose}
-              className="absolute top-3 right-3.5 md:static p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
+              className="hidden lg:flex p-2 h-9 w-9 items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0"
               title="Close Dialog"
             >
-              <X className="w-4 h-4 sm:w-5 sm:h-5" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
         {/* Notices */}
         {actionNotice && (
-          <div className="mx-3.5 sm:mx-6 mt-3 sm:mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
+          <div className="mx-4 sm:mx-6 mt-3 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{actionNotice}</span>
           </div>
         )}
 
         {actionError && (
-          <div className="mx-3.5 sm:mx-6 mt-3 sm:mt-4 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
+          <div className="mx-4 sm:mx-6 mt-3 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{actionError}</span>
           </div>
         )}
 
-        {/* Search, Filter & Add Student Bar */}
-        <div className="p-3.5 sm:p-6 pb-2 space-y-3">
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
-            {/* Search */}
+        {/* Balanced Search, Filter & Directory Action Bar */}
+        <div className="px-4 sm:px-6 pt-3.5 pb-2 space-y-2.5 shrink-0">
+          {/* Row 1: Search & Class/Section Filters */}
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by Roll No, Student Name, Registration ID, or Password..."
-                className="w-full pl-10 pr-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-full transition"
+                className="w-full h-9 pl-10 pr-4 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-full transition"
               />
             </div>
 
-            {/* Filter & Action Controls - Responsive wrapping */}
-            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-              {/* Class Filter */}
-              <div className="relative flex items-center flex-1 sm:flex-none min-w-0 xs:min-w-[140px]">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="relative flex items-center flex-1 sm:flex-none sm:w-44">
                 <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)] absolute left-3.5 pointer-events-none" />
                 <select
                   value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
+                  className="w-full h-9 pl-9 pr-8 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
                   aria-label="Filter by Class Grade"
                 >
                   <option value="all">All Classes ({studentList.length})</option>
@@ -789,12 +1497,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 pointer-events-none" />
               </div>
 
-              {/* Section Filter Dropdown */}
-              <div className="relative flex items-center min-w-[125px]">
+              <div className="relative flex items-center flex-1 sm:flex-none sm:w-36">
                 <select
                   value={selectedSectionFilter}
                   onChange={(e) => setSelectedSectionFilter(e.target.value)}
-                  className="w-full pl-3.5 pr-8 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
+                  className="w-full h-9 pl-3.5 pr-8 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
                   aria-label="Filter by Section"
                 >
                   <option value="all">All Sections</option>
@@ -808,9 +1515,33 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
               <button
                 type="button"
+                onClick={loadStudents}
+                className="h-9 w-9 shrink-0 flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] rounded-full transition cursor-pointer"
+                title="Reload Directory"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Status Summary + Evenly Aligned Directory Action Buttons */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+            <div className="text-[11px] font-medium text-[var(--ink-muted)] flex items-center gap-2 flex-wrap">
+              <span>
+                Showing <strong className="text-[var(--ink)]">{filteredStudents.length}</strong> of {studentList.length} records
+              </span>
+              <span className="text-[var(--border)]">•</span>
+              <span>
+                {printLayout === 'cards' ? 'Compact ID Cards (10 per page)' : 'Class Register Table'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
+              <button
+                type="button"
                 onClick={handleToggleRevealAllPasswords}
                 disabled={filteredStudents.length === 0}
-                className={`flex-1 sm:flex-none px-3.5 py-2 min-h-[38px] border text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition disabled:opacity-40 ${
+                className={`h-9 px-3 border text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition disabled:opacity-40 ${
                   allPasswordsRevealed
                     ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
                     : 'border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] text-[var(--ink)]'
@@ -818,35 +1549,26 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 title={allPasswordsRevealed ? 'Hide all student passwords' : 'Reveal all student passwords at once'}
               >
                 {allPasswordsRevealed ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
-                <span>{allPasswordsRevealed ? 'Hide All Passwords' : 'Reveal All Passwords'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={loadStudents}
-                className="p-2.5 min-h-[38px] min-w-[38px] flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] rounded-full transition cursor-pointer"
-                title="Reload Directory"
-              >
-                <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <span className="truncate">{allPasswordsRevealed ? 'Hide Passwords' : 'Reveal Passwords'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsBatchOpen(true)}
-                className="flex-1 sm:flex-none px-4 py-2 min-h-[38px] border border-[var(--accent)]/25 bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition"
+                className="h-9 px-3.5 border border-[var(--accent)]/25 bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition"
                 title="Batch generate student accounts"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>Batch Generate</span>
+                <span className="truncate">Batch Generate</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsAddOpen(!isAddOpen)}
-                className="flex-1 sm:flex-none btn btn-primary px-4 py-2 min-h-[38px] text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="btn btn-primary h-9 px-4 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAddOpen ? 'Close' : 'Add Student'}</span>
+                <span className="truncate">{isAddOpen ? 'Close Form' : 'Add Student'}</span>
               </button>
             </div>
           </div>

@@ -23,7 +23,7 @@ export function generatePrintableQuestionPaperHtml(
   options: QuestionPaperOptions = {}
 ): string {
   return generatePrintableQuestionsOnlyHtml(quiz, {
-    schoolName: options.schoolName || 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+    schoolName: options.schoolName || 'ScholarBoard Academy',
     className,
     examDate: options.examDate,
     paperStyle: options.columnLayout === 'single' ? 'classic' : 'twocolumn',

@@ -25,7 +25,7 @@ export interface DynamicPaginationOptions {
 
 export function generateDynamicPaginationScript(options: DynamicPaginationOptions = {}): string {
   const {
-    schoolName = 'Academic Assessment Board',
+    schoolName = 'ScholarBoard Academy',
     examTitle = 'Examination Paper',
     studentName = '',
     studentRoll = '',

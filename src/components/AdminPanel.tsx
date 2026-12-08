@@ -10,7 +10,10 @@ import {
   deleteStudent,
   getAuthenticatedPrintUrl,
   fetchAdminCredentials,
-  updateAdminCredentials
+  updateAdminCredentials,
+  fetchInstitutionName,
+  updateInstitutionName,
+  getCachedInstitutionName,
 } from '../lib/api';
 import { validateAdminPasswordFormat } from '../lib/deviceFingerprint';
 import {
@@ -79,7 +82,9 @@ interface AdminPanelProps {
   defaultClassId?: string;
   defaultSubject?: string;
   adminName?: string;
+  institutionName?: string;
   onAdminProfileUpdated?: (name: string, username: string) => void;
+  onInstitutionNameUpdated?: (institutionName: string) => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -106,7 +111,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   defaultClassId,
   defaultSubject,
   adminName = 'Sudeep Shrestha',
+  institutionName,
   onAdminProfileUpdated,
+  onInstitutionNameUpdated,
 }) => {
   const [tab, setTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>(profileOnly ? 'settings' : (initialTab || 'upload'));
 
@@ -470,6 +477,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [credMessage, setCredMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [isUpdatingCreds, setIsUpdatingCreds] = useState(false);
 
+  // Global Institution / School Name state (synced across all printouts)
+  const [institutionNameState, setInstitutionNameState] = useState<string>(
+    () => institutionName || getCachedInstitutionName()
+  );
+  const [institutionInput, setInstitutionInput] = useState<string>(
+    () => institutionName || getCachedInstitutionName()
+  );
+  const [isEditingInstitution, setIsEditingInstitution] = useState(false);
+  const [isSavingInstitution, setIsSavingInstitution] = useState(false);
+  const [institutionMessage, setInstitutionMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  useEffect(() => {
+    if (institutionName) {
+      setInstitutionNameState(institutionName);
+      if (!isEditingInstitution) setInstitutionInput(institutionName);
+    }
+  }, [institutionName, isEditingInstitution]);
+
   useEffect(() => {
     if (isOpen && tab === 'settings') {
       fetchAdminCredentials()
@@ -479,9 +504,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           setNewAdminDisplayName(resolvedName);
           setAdminUsername(data.username || '');
           setNewAdminUsername(data.username || '');
+          if (data.institutionName) {
+            setInstitutionNameState(data.institutionName);
+            setInstitutionInput(data.institutionName);
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          fetchInstitutionName()
+            .then((inst) => {
+              setInstitutionNameState(inst);
+              setInstitutionInput(inst);
+            })
+            .catch(() => {});
+        });
       setCredMessage(null);
+      setInstitutionMessage(null);
+      setIsEditingInstitution(false);
     }
   }, [isOpen, tab]);
 
@@ -727,6 +765,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setCredMessage({ text: err?.message || 'Failed to update profile.', ok: false });
     } finally {
       setIsUpdatingCreds(false);
+    }
+  };
+
+  const handleSaveInstitution = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setInstitutionMessage(null);
+    const trimmed = institutionInput.trim();
+    if (trimmed.length < 2 || trimmed.length > 100) {
+      setInstitutionMessage({
+        text: 'School / Institution name must be between 2 and 100 characters.',
+        ok: false,
+      });
+      return;
+    }
+
+    setIsSavingInstitution(true);
+    try {
+      const saved = await updateInstitutionName(trimmed);
+      setInstitutionNameState(saved);
+      setInstitutionInput(saved);
+      setIsEditingInstitution(false);
+      onInstitutionNameUpdated?.(saved);
+      setInstitutionMessage({
+        text: 'Saved! All ID cards, question papers, answer sheets, and reports now use this name.',
+        ok: true,
+      });
+    } catch (err: any) {
+      setInstitutionMessage({
+        text: err?.message || 'Failed to update institution name.',
+        ok: false,
+      });
+    } finally {
+      setIsSavingInstitution(false);
     }
   };
 
@@ -2705,6 +2776,88 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {adminUsername || 'Loading...'}
                       </span>
                     </div>
+
+                    {/* Global Institution / School Name with dedicated Edit button */}
+                    <div className="sm:col-span-2 pt-3 border-t border-[var(--border)] space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold text-[var(--ink-muted)] uppercase tracking-wider flex items-center gap-1.5">
+                            <School className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                            <span>School / Institution Name</span>
+                          </span>
+                          <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                            Printed automatically on Student ID Cards, Question Papers, Answer Sheets &amp; Reports.
+                          </p>
+                        </div>
+                        {!isEditingInstitution && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInstitutionInput(institutionNameState);
+                              setInstitutionMessage(null);
+                              setIsEditingInstitution(true);
+                            }}
+                            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25 hover:opacity-90 transition cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {!isEditingInstitution ? (
+                        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--surface-higher)]/70 border border-[var(--border)] text-sm font-bold text-[var(--ink)] break-words">
+                          {institutionNameState}
+                        </div>
+                      ) : (
+                        <form onSubmit={handleSaveInstitution} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                          <input
+                            type="text"
+                            autoFocus
+                            maxLength={100}
+                            value={institutionInput}
+                            onChange={(e) => setInstitutionInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                setIsEditingInstitution(false);
+                                setInstitutionInput(institutionNameState);
+                                setInstitutionMessage(null);
+                              }
+                            }}
+                            placeholder="Enter your school or institution name..."
+                            className="input text-xs flex-1 py-2 px-3.5 rounded-full bg-[var(--input-bg)] font-semibold"
+                          />
+                          <div className="flex items-center gap-2 shrink-0 justify-end">
+                            <button
+                              type="submit"
+                              disabled={isSavingInstitution}
+                              className="btn btn-primary px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{isSavingInstitution ? 'Saving...' : 'Save'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingInstitution}
+                              onClick={() => {
+                                setIsEditingInstitution(false);
+                                setInstitutionInput(institutionNameState);
+                                setInstitutionMessage(null);
+                              }}
+                              className="px-3.5 py-2 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--surface-higher)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {institutionMessage && (
+                        <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border ${institutionMessage.ok ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/12 border-rose-500/30 text-rose-600 dark:text-rose-400'}`}>
+                          {institutionMessage.text}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -2929,6 +3082,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           initialStudent={idPassModalStudent}
           initialClassId={studentFilterClass}
           onRefreshStudents={loadStudents}
+          institutionName={institutionNameState}
         />
       )}
     </div>

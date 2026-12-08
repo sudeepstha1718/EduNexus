@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { QuizSubmission, QuizEvaluationReport, ClassItem } from '../types';
-import { updateSubmissionGrade, fetchQuizById, fetchSubmissionById, getAuthenticatedPrintUrl } from '../lib/api';
+import { updateSubmissionGrade, fetchQuizById, fetchSubmissionById, getAuthenticatedPrintUrl, fetchInstitutionName, getCachedInstitutionName } from '../lib/api';
 import { generateDynamicPaginationScript } from '../lib/dynamicPrintPaginator';
 import {
   X,
@@ -121,7 +121,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState<boolean>(false);
   const [showPrintPreview, setShowPrintPreview] = useState<boolean>(false);
-  const [schoolName, setSchoolName] = useState<string>('ACADEMIC EVALUATION & ASSESSMENT BOARD');
+  const [schoolName, setSchoolName] = useState<string>(() => getCachedInstitutionName());
   const [paperStyle, setPaperStyle] = useState<'classic' | 'twocolumn' | 'modern'>('twocolumn');
   const penColor = 'red';
   const [fontSize, setFontSize] = useState<'compact' | 'normal' | 'large'>('normal');
@@ -137,6 +137,21 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
   useEffect(() => {
     hasAutoPrintedRef.current = false;
   }, [submission.id, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchInstitutionName()
+      .then((name) => {
+        if (name) setSchoolName(name);
+      })
+      .catch(() => {});
+    const onUpdated = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (next) setSchoolName(next);
+    };
+    window.addEventListener('institution-name-updated', onUpdated);
+    return () => window.removeEventListener('institution-name-updated', onUpdated);
+  }, [isOpen]);
 
   // Load and populate questions if missing or incomplete, ensuring images/figures are preserved
   const loadQuestionsData = async (targetSubId: string) => {
@@ -662,7 +677,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                     {/* Title & Institution Hierarchy */}
                                     <div className="min-w-0">
                                       <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-700 leading-tight">
-                                        {schoolName || 'ACADEMIC EVALUATION & ASSESSMENT BOARD'}
+                                        {schoolName || getCachedInstitutionName()}
                                       </div>
                                       <div className="text-base sm:text-lg font-black text-[#0b2545] tracking-tight leading-tight truncate mt-0.5">
                                         {submission.quizTitle || 'ACADEMIC EXAMINATION & ASSESSMENT'}

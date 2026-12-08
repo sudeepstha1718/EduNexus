@@ -40,6 +40,8 @@ import {
   getAdminToken,
   setAdminToken,
   setStudentToken,
+  fetchInstitutionName,
+  getCachedInstitutionName,
 } from './lib/api';
 import { triggerFileDownload } from './lib/db';
 import { Header } from './components/Header';
@@ -153,6 +155,7 @@ export default function App() {
   // Admin & Modals
   const [isAdmin, setIsAdmin] = useState<boolean>(() => Boolean(getAdminToken()));
   const [adminName, setAdminName] = useState<string>('Sudeep Shrestha');
+  const [institutionName, setInstitutionName] = useState<string>(() => getCachedInstitutionName());
   const [isPinModalOpen, setIsPinModalOpen] = useState<boolean>(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState<boolean>(false);
   const [adminPanelInitialTab, setAdminPanelInitialTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>('upload');
@@ -404,8 +407,19 @@ export default function App() {
     }
 
     loadInitialData();
+    fetchInstitutionName().then((name) => {
+      if (!cancelled && name) setInstitutionName(name);
+    }).catch(() => {});
+
+    const handleInstUpdated = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (next) setInstitutionName(next);
+    };
+    window.addEventListener('institution-name-updated', handleInstUpdated);
+
     return () => {
       cancelled = true;
+      window.removeEventListener('institution-name-updated', handleInstUpdated);
     };
   }, []);
 
@@ -997,6 +1011,7 @@ export default function App() {
             report={activeEvaluationReport}
             isOpen={isReportModalOpen}
             isAdmin={isAdmin}
+            institutionName={institutionName}
             onClose={() => {
               setIsReportModalOpen(false);
               setActiveQuizTaking(null);
@@ -1017,6 +1032,7 @@ export default function App() {
             }}
             classes={classes}
             isAdmin={isAdmin}
+            institutionName={institutionName}
           />
 
           <StudentAuthModal
@@ -1099,7 +1115,9 @@ export default function App() {
         defaultClassId={effectiveClassId}
         defaultSubject={selectedSubject}
         adminName={adminName}
+        institutionName={institutionName}
         onAdminProfileUpdated={(updatedName) => setAdminName(updatedName)}
+        onInstitutionNameUpdated={(updatedInstitution) => setInstitutionName(updatedInstitution)}
       />
 
       {/* Direct Student ID & Password Examination Pass Printing Modal for Admins */}
@@ -1109,6 +1127,7 @@ export default function App() {
           onClose={() => setIsStudentIdPassModalOpen(false)}
           students={studentsForPasses}
           classes={classes}
+          institutionName={institutionName}
         />
       )}
 
@@ -1130,6 +1149,7 @@ export default function App() {
         report={activeEvaluationReport}
         isOpen={isReportModalOpen}
         isAdmin={isAdmin}
+        institutionName={institutionName}
         onClose={() => setIsReportModalOpen(false)}
       />
 
@@ -1148,6 +1168,7 @@ export default function App() {
         }}
         classes={classes}
         isAdmin={isAdmin}
+        institutionName={institutionName}
       />
 
       <StudentAuthModal

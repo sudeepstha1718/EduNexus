@@ -141,6 +141,20 @@ function invalidateCachePrefix(prefix: string) {
   }
 }
 
+const DEFAULT_INSTITUTION_NAME = 'ScholarBoard Academy';
+
+async function getInstitutionName(): Promise<string> {
+  return cachedRead('settings:institution_name', 15000, async () => {
+    try {
+      const { rows } = await pool.query(`SELECT value FROM settings WHERE key = 'institution_name' LIMIT 1`);
+      const val = String(rows[0]?.value || '').trim();
+      return val || DEFAULT_INSTITUTION_NAME;
+    } catch {
+      return DEFAULT_INSTITUTION_NAME;
+    }
+  });
+}
+
 async function getCanonicalQuestionsCached(quizId: string): Promise<any[]> {
   return cachedRead(`canonical_questions:${quizId}`, 30000, async () => {
     const { rows } = await pool.query(
@@ -1125,6 +1139,12 @@ async function initDatabase() {
     // Remove legacy weak plaintext admin_pin if present
     await client.query(`DELETE FROM settings WHERE key = 'admin_pin'`);
 
+    // Seed global institution/school display name if not yet set
+    await client.query(
+      `INSERT INTO settings (key, value) VALUES ('institution_name', $1) ON CONFLICT (key) DO NOTHING`,
+      [DEFAULT_INSTITUTION_NAME]
+    );
+
     // Check if classes exist, if not seed initial classes
     const classesRes = await client.query(`SELECT COUNT(*) FROM classes`);
     if (parseInt(classesRes.rows[0].count, 10) === 0) {
@@ -1607,16 +1627,44 @@ app.post('/api/admin/login', async (req, res) => {
   }
 });
 
+app.get('/api/settings/institution', async (_req, res) => {
+  try {
+    const institutionName = await getInstitutionName();
+    res.json({ institutionName });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/settings/institution', requireAdmin, async (req, res) => {
+  try {
+    const cleanInstitutionName = String(req.body?.institutionName ?? '').trim();
+    if (cleanInstitutionName.length < 2 || cleanInstitutionName.length > 100) {
+      return res.status(400).json({ error: 'Institution / School name must be between 2 and 100 characters.' });
+    }
+    await pool.query(
+      `INSERT INTO settings (key, value) VALUES ('institution_name', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [cleanInstitutionName]
+    );
+    invalidateCachePrefix('settings:');
+    res.json({ success: true, institutionName: cleanInstitutionName });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/admin/credentials', requireAdmin, async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT key, value FROM settings WHERE key IN ('admin_display_name', 'admin_username')`
+      `SELECT key, value FROM settings WHERE key IN ('admin_display_name', 'admin_username', 'institution_name')`
     );
     const settingsMap: Record<string, string> = {};
     for (const r of rows) settingsMap[r.key] = String(r.value || '');
     res.json({
       name: settingsMap.admin_display_name || 'Sudeep Shrestha',
       username: settingsMap.admin_username || '',
+      institutionName: settingsMap.institution_name || DEFAULT_INSTITUTION_NAME,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1625,13 +1673,13 @@ app.get('/api/admin/credentials', requireAdmin, async (_req, res) => {
 
 app.put('/api/admin/credentials', requireAdmin, async (req, res) => {
   try {
-    const { currentPassword, newName, newUsername, newPassword } = req.body || {};
+    const { currentPassword, newName, newUsername, newPassword, institutionName } = req.body || {};
     if (!currentPassword) {
       return res.status(400).json({ error: 'Current password is required to update your profile.' });
     }
 
     const { rows } = await pool.query(
-      `SELECT key, value FROM settings WHERE key IN ('admin_display_name', 'admin_username', 'admin_password_hash', 'admin_cred_version')`
+      `SELECT key, value FROM settings WHERE key IN ('admin_display_name', 'admin_username', 'admin_password_hash', 'admin_cred_version', 'institution_name')`
     );
     const settingsMap: Record<string, string> = {};
     for (const r of rows) settingsMap[r.key] = String(r.value || '');
@@ -1651,6 +1699,13 @@ app.put('/api/admin/credentials', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: userCheck.error });
     }
 
+    const cleanInstitutionName = institutionName !== undefined
+      ? String(institutionName).trim()
+      : (settingsMap.institution_name || DEFAULT_INSTITUTION_NAME);
+    if (cleanInstitutionName.length < 2 || cleanInstitutionName.length > 100) {
+      return res.status(400).json({ error: 'Institution / School name must be between 2 and 100 characters.' });
+    }
+
     let nextHash = settingsMap.admin_password_hash || '';
     const hasNewPassword = typeof newPassword === 'string' && newPassword.length > 0;
     if (hasNewPassword) {
@@ -1667,14 +1722,16 @@ app.put('/api/admin/credentials', requireAdmin, async (req, res) => {
          ('admin_display_name', $1),
          ('admin_username', $2),
          ('admin_password_hash', $3),
-         ('admin_cred_version', $4)
+         ('admin_cred_version', $4),
+         ('institution_name', $5)
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-      [cleanName, cleanUsername, nextHash, nextVersion]
+      [cleanName, cleanUsername, nextHash, nextVersion, cleanInstitutionName]
     );
     CURRENT_ADMIN_CRED_VERSION = nextVersion;
+    invalidateCachePrefix('settings:');
 
     const token = signAuthToken({ role: 'admin', name: cleanName, credVersion: nextVersion });
-    res.json({ success: true, name: cleanName, username: cleanUsername, token });
+    res.json({ success: true, name: cleanName, username: cleanUsername, institutionName: cleanInstitutionName, token });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -4352,8 +4409,9 @@ app.get('/api/print/submission/:id', requireAuth, async (req, res) => {
     const paperStyle = (req.query.style as any) || 'twocolumn';
     const fontSize = (req.query.fontSize as any) || 'normal';
 
+    const institutionName = await getInstitutionName();
     const html = generatePrintableStudentAnswerHtml(parsedEval, submissionData, classNameStr, {
-      schoolName: 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+      schoolName: institutionName,
       paperStyle,
       fontSize,
       showKeyForWrong: false,
@@ -4515,8 +4573,9 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
       })
     );
 
+    const institutionName = await getInstitutionName();
     const html = generateBatchPrintableStudentAnswersHtml(submissionsWithEval, {
-      schoolName: 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+      schoolName: institutionName,
       paperStyle: 'twocolumn',
       fontSize: 'normal',
       showKeyForWrong: false,
@@ -4567,8 +4626,9 @@ app.get('/api/print/quiz/:id', requireAdmin, async (req, res) => {
     const paperStyle = (req.query.style as any) || 'twocolumn';
     const fontSize = (req.query.fontSize as any) || 'normal';
 
+    const institutionName = await getInstitutionName();
     const html = generatePrintableQuestionsOnlyHtml(quizObj, {
-      schoolName: 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+      schoolName: institutionName,
       className: classNameStr,
       paperStyle,
       fontSize,

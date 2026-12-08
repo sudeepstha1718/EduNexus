@@ -346,13 +346,71 @@ export async function loginAdmin(
   return data;
 }
 
-// Fetch current admin display name & username ONLY (never exposes password)
-export async function fetchAdminCredentials(): Promise<{ name: string; username: string }> {
+export const DEFAULT_INSTITUTION_NAME = 'ScholarBoard Academy';
+const INSTITUTION_NAME_CACHE_KEY = 'academic_institution_name';
+const LEGACY_BOILERPLATE_NAMES = new Set([
+  'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+  'ACADEMIC ASSESSMENT & EXAMINATION BOARD',
+  'ACADEMIC ASSESSMENT BOARD',
+  'Academic Assessment Board',
+]);
+
+export function getCachedInstitutionName(): string {
+  try {
+    const val = (localStorage.getItem(INSTITUTION_NAME_CACHE_KEY) || '').trim();
+    if (!val || LEGACY_BOILERPLATE_NAMES.has(val)) return DEFAULT_INSTITUTION_NAME;
+    return val;
+  } catch {
+    return DEFAULT_INSTITUTION_NAME;
+  }
+}
+
+export function setCachedInstitutionName(name: string): string {
+  const clean = (name || '').trim() || DEFAULT_INSTITUTION_NAME;
+  try {
+    localStorage.setItem(INSTITUTION_NAME_CACHE_KEY, clean);
+  } catch {}
+  try {
+    window.dispatchEvent(new CustomEvent('institution-name-updated', { detail: clean }));
+  } catch {}
+  return clean;
+}
+
+export async function fetchInstitutionName(): Promise<string> {
+  const res = await resilientFetch('/api/settings/institution');
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to fetch institution name'));
+  }
+  const data = await res.json();
+  const resolved = String(data?.institutionName || DEFAULT_INSTITUTION_NAME).trim() || DEFAULT_INSTITUTION_NAME;
+  return setCachedInstitutionName(resolved);
+}
+
+export async function updateInstitutionName(institutionName: string): Promise<string> {
+  const res = await resilientFetch('/api/settings/institution', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ institutionName }),
+  }, { retries: 0 });
+  const data = await res.json().catch(() => ({ error: 'Failed to update institution name' }));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update institution name');
+  }
+  const resolved = String(data?.institutionName || institutionName).trim() || DEFAULT_INSTITUTION_NAME;
+  return setCachedInstitutionName(resolved);
+}
+
+// Fetch current admin display name, username & institutionName ONLY (never exposes password)
+export async function fetchAdminCredentials(): Promise<{ name: string; username: string; institutionName?: string }> {
   const res = await resilientFetch('/api/admin/credentials');
   if (!res.ok) {
     throw new Error(await parseErrorMessage(res, 'Failed to fetch admin account details'));
   }
-  return res.json();
+  const data = await res.json();
+  if (data?.institutionName) {
+    setCachedInstitutionName(data.institutionName);
+  }
+  return data;
 }
 
 // Update admin display name, username and/or password (requires current password verification server-side)
@@ -361,7 +419,8 @@ export async function updateAdminCredentials(payload: {
   newName?: string;
   newUsername: string;
   newPassword?: string;
-}): Promise<{ success: boolean; name: string; username: string; token?: string }> {
+  institutionName?: string;
+}): Promise<{ success: boolean; name: string; username: string; institutionName?: string; token?: string }> {
   const res = await resilientFetch('/api/admin/credentials', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -373,6 +432,9 @@ export async function updateAdminCredentials(payload: {
   }
   if (data?.token) {
     setAdminToken(data.token);
+  }
+  if (data?.institutionName) {
+    setCachedInstitutionName(data.institutionName);
   }
   return data;
 }

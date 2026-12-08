@@ -3,6 +3,7 @@ import { QuizItem, ClassItem, QuestionItem } from '../types';
 import { generatePrintableQuestionPaperHtml } from '../lib/questionPaperGenerator';
 import { generateDynamicPaginationScript } from '../lib/dynamicPrintPaginator';
 import { printHtml } from '../lib/printService';
+import { fetchInstitutionName, getCachedInstitutionName } from '../lib/api';
 import {
   Printer,
   X,
@@ -36,6 +37,7 @@ interface PrintAssessmentModalProps {
   onClose: () => void;
   classes?: ClassItem[];
   isAdmin?: boolean;
+  institutionName?: string;
 }
 
 export type PrintMode = 'question_paper' | 'answer_sheet' | 'teacher_key';
@@ -147,14 +149,30 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
   onClose,
   classes = [],
   isAdmin,
+  institutionName,
 }) => {
   if (!isOpen || !quiz) return null;
 
   // Print Mode State - Default to standard official Question Paper
   const [printMode, setPrintMode] = useState<PrintMode>('question_paper');
 
-  // Customization & Formatting Options
-  const [schoolName, setSchoolName] = useState<string>('ACADEMIC ASSESSMENT BOARD');
+  // Customization & Formatting Options (initialized & synced with global Profile institutionName)
+  const [schoolName, setSchoolName] = useState<string>(() => institutionName || getCachedInstitutionName());
+
+  useEffect(() => {
+    if (institutionName) {
+      setSchoolName(institutionName);
+    }
+  }, [institutionName]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchInstitutionName()
+      .then((name) => {
+        if (name) setSchoolName(name);
+      })
+      .catch(() => {});
+  }, [isOpen]);
   const [examSubtitle, setExamSubtitle] = useState<string>('Official Periodic Evaluation & Assessment');
   const [teacherName, setTeacherName] = useState<string>('Mr. S. Shrestha');
   const [examDate, setExamDate] = useState<string>(() =>
@@ -744,7 +762,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             {/* Title & Institution Hierarchy */}
             <div className="min-w-0">
               <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-700 block leading-tight">
-                {schoolName || 'Academic Assessment Board'}
+                {schoolName || getCachedInstitutionName()}
               </span>
               <h1 className="text-base sm:text-lg font-black tracking-tight text-[#0b2545] leading-tight truncate mt-0.5">
                 {quiz.title}
@@ -1270,7 +1288,7 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-[7.5px] font-black uppercase tracking-widest text-blue-200 truncate">
-                    {schoolName || 'ACADEMIC ASSESSMENT BOARD'}
+                    {schoolName || getCachedInstitutionName()}
                   </div>
                   <div className="text-sm sm:text-base font-black text-white tracking-tight leading-snug truncate">
                     {quiz.title || 'Official Question Paper'}

@@ -13,7 +13,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { printHtml } from '../lib/printService';
-import { fetchQuizById } from '../lib/api';
+import { fetchQuizById, fetchInstitutionName, getCachedInstitutionName } from '../lib/api';
 import {
   generatePrintableStudentAnswerHtml,
   isOptionSelected,
@@ -28,6 +28,7 @@ interface QuizReportModalProps {
   onClose: () => void;
   onRetake?: () => void;
   isAdmin?: boolean;
+  institutionName?: string;
 }
 
 export const QuizReportModal: React.FC<QuizReportModalProps> = ({
@@ -36,8 +37,21 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
   onClose,
   onRetake,
   isAdmin = false,
+  institutionName,
 }) => {
   const [quizQuestionsMap, setQuizQuestionsMap] = React.useState<Record<string, any>>({});
+  const [schoolName, setSchoolName] = React.useState<string>(() => institutionName || getCachedInstitutionName());
+
+  React.useEffect(() => {
+    if (institutionName) setSchoolName(institutionName);
+  }, [institutionName]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    fetchInstitutionName().then((name) => {
+      if (name) setSchoolName(name);
+    }).catch(() => {});
+  }, [isOpen]);
 
   React.useEffect(() => {
     if (!isOpen || !report?.quizId) return;
@@ -112,7 +126,7 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
         subObj,
         report.classId || 'Class',
         {
-          schoolName: 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+          schoolName: schoolName || getCachedInstitutionName(),
           paperStyle: 'twocolumn',
           fontSize: 'normal',
         }

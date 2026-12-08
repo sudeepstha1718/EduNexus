@@ -223,7 +223,7 @@ export function renderStudentAnswerPagesHtml(
   totalStudentsInBatch: number = 1
 ): string {
   const {
-    schoolName = 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+    schoolName = 'ScholarBoard Academy',
     paperStyle = 'twocolumn',
     penColor = 'red',
     showKeyForWrong = false,
@@ -506,7 +506,7 @@ export function renderStudentAnswerPagesHtml(
             <!-- Title & Institution Hierarchy -->
             <div style="min-width: 0;">
               <div style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #b45309; line-height: 1.2;">
-                ${escapeHtml(schoolName || 'ACADEMIC EVALUATION & ASSESSMENT BOARD')}
+                ${escapeHtml(schoolName || 'ScholarBoard Academy')}
               </div>
               <div style="font-size: 16px; font-weight: 900; color: #0b2545; letter-spacing: -0.3px; line-height: 1.2; margin-top: 2px; word-break: break-word;">
                 ${escapeHtml(submission.quizTitle || 'Continuous Assessment')}
@@ -601,7 +601,7 @@ export function buildFullPrintHtmlDocument(
 ): string {
   const {
     fontSize = 'normal',
-    schoolName = 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+    schoolName = 'ScholarBoard Academy',
   } = options;
 
   const baseFontSize = fontSize === 'compact' ? '9.5px' : fontSize === 'large' ? '11.5px' : '10.5px';
@@ -1228,7 +1228,7 @@ export function generatePrintableQuestionsOnlyHtml(
   options: QuestionOnlyPrintOptions = {}
 ): string {
   const {
-    schoolName = 'ACADEMIC EVALUATION & ASSESSMENT BOARD',
+    schoolName = 'ScholarBoard Academy',
     paperStyle = 'twocolumn',
     columnLayout,
     fontSize = 'normal',
@@ -1535,7 +1535,7 @@ export function generatePrintableQuestionsOnlyHtml(
 
             <div style="min-width: 0;">
               <div style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #b45309; line-height: 1.2;">
-                ${escapeHtml(schoolName || 'ACADEMIC EVALUATION & ASSESSMENT BOARD')}
+                ${escapeHtml(schoolName || 'ScholarBoard Academy')}
               </div>
               <div style="font-size: 16px; font-weight: 900; color: #0b2545; letter-spacing: -0.3px; line-height: 1.2; margin-top: 2px; word-break: break-word;">
                 ${escapeHtml(quiz?.title || 'Continuous Assessment')}
