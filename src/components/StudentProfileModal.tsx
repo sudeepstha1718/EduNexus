@@ -547,8 +547,8 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     required
                     value={usernameInput}
                     onChange={(e) => setUsernameInput(e.target.value)}
-                    placeholder="e.g. STD-1A or alex15"
-                    className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs sm:text-sm text-[var(--ink)] outline-none transition"
+                    placeholder="Enter your Student ID"
+                    className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-medium text-[var(--ink)] outline-none transition"
                   />
                 </div>
               </div>

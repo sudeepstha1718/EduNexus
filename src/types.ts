@@ -1,7 +1,9 @@
 export interface ClassItem {
   id: string;
   name: string; // e.g., "Grade 9", "Grade 10", "AP Physics"
-  section?: string; // e.g., "Section A", "Morning Batch"
+  section?: string; // legacy optional note
+  sectionCount?: number; // systematic count of sections (e.g. 2 => Sections A, B)
+  sections?: string[]; // derived section letters ['A', 'B', ...]
   description?: string;
   icon?: string;
   color?: string; // Tailwind color class or hex

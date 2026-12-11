@@ -188,6 +188,7 @@ interface QuizTakerProps {
   currentStudent?: StudentUser | null;
   onOpenAuth?: () => void;
   isAdmin?: boolean;
+  timerEnabled?: boolean;
 }
 
 export const QuizTaker: React.FC<QuizTakerProps> = ({
@@ -198,6 +199,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   currentStudent,
   onOpenAuth,
   isAdmin = false,
+  timerEnabled = true,
 }) => {
   // Student Identifiers (Admin defaults to Teacher Admin / ADMIN)
   const [studentName, setStudentName] = useState<string>(
@@ -614,7 +616,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   }, [quiz.id, flushDraftToServer]);
 
   // Timer state (deadline-based so background tab throttling or mobile sleep never drifts)
-  const hasTimeLimit = Boolean(quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0);
+  const hasTimeLimit = Boolean(timerEnabled && quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0);
   const initialSeconds = hasTimeLimit ? (quiz.timeLimitMinutes || 0) * 60 : 0;
 
   const endTimeMsRef = useRef<number | null>(null);
@@ -647,6 +649,24 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
   // Reference to prevent multiple auto-submits
   const autoSubmittedRef = useRef<boolean>(false);
+
+  // Ensure stale timer values are scrubbed whenever assessment is untimed or timer feature is OFF
+  useEffect(() => {
+    if (!hasTimeLimit) {
+      endTimeMsRef.current = null;
+      autoSubmittedRef.current = false;
+      setSecondsRemaining(0);
+      setTimeUpNotified(false);
+      try {
+        sessionStorage.removeItem(startTimeStorageKey);
+        localStorage.removeItem(startTimeStorageKey);
+        sessionStorage.removeItem(`quiz_start_time_${quiz.id}`);
+        localStorage.removeItem(`quiz_start_time_${quiz.id}`);
+      } catch {
+        // ignore
+      }
+    }
+  }, [hasTimeLimit, startTimeStorageKey, quiz.id]);
 
   // Keep state synced with currentStudent
   useEffect(() => {
@@ -1374,11 +1394,20 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
               <div className="text-center space-y-0.5 min-w-0 px-0.5">
                 <span className="font-mono text-[9.5px] sm:text-[10px] uppercase tracking-wider text-[var(--ink-muted)] block truncate">
-                  Time Limit
+                  {hasTimeLimit ? 'Time Limit' : 'Exam Mode'}
                 </span>
                 <div className="text-xs xs:text-sm sm:text-base font-bold text-[var(--ink)] flex items-center justify-center gap-1 sm:gap-1.5 min-w-0">
-                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
-                  <span className="truncate">{hasTimeLimit ? `${quiz.timeLimitMinutes}m` : 'Untimed'}</span>
+                  {hasTimeLimit ? (
+                    <>
+                      <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
+                      <span className="truncate">{quiz.timeLimitMinutes}m</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
+                      <span className="truncate">Self-Paced</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -1504,13 +1533,13 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 </div>
               )}
 
-              {/* Timer, Examination Rules & How to Use Guide */}
+              {/* Examination Rules & How to Use Guide */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
-                {/* Timer & Examination Rules */}
+                {/* Examination Rules */}
                 <div className="p-3 bg-amber-500/10 border border-amber-500/25 space-y-1.5 rounded-2xl">
                   <div className="text-[11px] font-bold flex items-center gap-1.5 text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-                    <Clock className="w-3.5 h-3.5 shrink-0" />
-                    <span>Timer &amp; Test Rules</span>
+                    {hasTimeLimit ? <Clock className="w-3.5 h-3.5 shrink-0" /> : <BookOpen className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{hasTimeLimit ? 'Timer & Test Rules' : 'Examination Rules'}</span>
                   </div>
                   <ul className="text-[11.5px] text-[var(--ink-muted)] space-y-1 leading-snug">
                     <li className="flex items-start gap-2">
@@ -1522,7 +1551,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                           </>
                         ) : (
                           <>
-                            <strong className="text-[var(--ink)]">Untimed Test:</strong> No countdown limit — review every question before submitting.
+                            <strong className="text-[var(--ink)]">No Countdown Limit:</strong> Take your time carefully reviewing all questions before submitting.
                           </>
                         )}
                       </span>
@@ -1600,7 +1629,9 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                       ? 'Resume Assessment & Continue Test'
                       : isAdmin
                       ? 'Start Test as Admin (Unlimited Retakes)'
-                      : 'Start Assessment & Begin Timer'}
+                      : hasTimeLimit
+                      ? 'Start Assessment & Begin Timer'
+                      : 'Start Assessment'}
                   </span>
                 </button>
               </div>
@@ -1807,7 +1838,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 type="button"
                 onClick={() => setShowGuideModal(true)}
                 className="btn min-h-[32px] py-1 px-2.5 text-xs rounded-full cursor-pointer"
-                title="Test Rules, Timer & How to Use Guide"
+                title={hasTimeLimit ? 'Test Rules, Timer & How to Use Guide' : 'Test Rules & How to Use Guide'}
                 aria-label="Test Rules & Guide"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
@@ -1816,7 +1847,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {hasTimeLimit ? (
+              {hasTimeLimit && (
                 <div
                   className={`flex items-center gap-1.5 px-3 py-1 min-h-[32px] font-mono tabular-nums font-bold text-xs sm:text-sm border shrink-0 rounded-full ${
                     isTimeCritical
@@ -1829,14 +1860,6 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                 >
                   <Timer className="w-3.5 h-3.5 shrink-0" />
                   <span>{formatTime(secondsRemaining)}</span>
-                </div>
-              ) : (
-                <div
-                  className="hidden sm:flex items-center gap-1 px-2.5 py-1 min-h-[32px] font-mono text-[11px] text-[var(--ink-muted)] bg-[var(--surface-higher)] border border-[var(--border)] shrink-0 rounded-full"
-                  title="No countdown limit for this assessment"
-                >
-                  <Clock className="w-3 h-3 shrink-0" />
-                  <span>Untimed</span>
                 </div>
               )}
 
@@ -2201,7 +2224,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
                   <p className="text-xs text-[var(--ink-muted)] mt-0.5">
                     {hasTimeLimit
                       ? `Timed Assessment • ${quiz.timeLimitMinutes} minutes total (${formatTime(secondsRemaining)} left)`
-                      : 'Untimed Assessment • No countdown limit'}
+                      : 'Self-Paced Assessment • No countdown limit'}
                   </p>
                 </div>
               </div>
@@ -2217,13 +2240,13 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
             <div className="space-y-3 text-xs">
               <div className="p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-2xl space-y-1.5">
                 <p className="font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider text-[11px]">
-                  Rules &amp; Timer
+                  {hasTimeLimit ? 'Rules & Timer' : 'Examination Rules'}
                 </p>
                 <ul className="text-[var(--ink-muted)] space-y-1 leading-relaxed list-disc list-inside">
                   <li>
                     {hasTimeLimit
                       ? `Your ${quiz.timeLimitMinutes}-minute timer auto-submits the assessment when it reaches 00:00.`
-                      : 'This test is untimed — take your time reviewing every answer before submitting.'}
+                      : 'Take your time carefully reviewing every answer before submitting.'}
                   </li>
                   <li>Your selected answers auto-save continuously as you navigate.</li>
                   <li>Only one official attempt is permitted per student unless reset by your teacher.</li>

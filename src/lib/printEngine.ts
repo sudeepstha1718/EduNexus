@@ -80,6 +80,85 @@ export function isOptionCorrectKey(correctAns: any, optionText: string, optIndex
   return false;
 }
 
+// Unified option display state reconciling answer key AND teacher-edited marks/isCorrect
+export function getOptionDisplayState(
+  q: any,
+  opt: any,
+  optIdx: number
+): {
+  isStudent: boolean;
+  isKey: boolean;
+  isStudentRight: boolean;
+  isStudentWrong: boolean;
+} {
+  const optText = typeof opt === 'string' ? opt : (opt?.text || String(opt || ''));
+  const isStudent = isOptionSelected(q?.studentAnswer, optText, optIdx, q?.selectedOptionId);
+  const rawKeyMatch = isOptionCorrectKey(q?.correctAnswer, optText, optIdx);
+
+  const maxPts = Number(q?.maxPoints || 1);
+  const awardedPts = Number(q?.pointsAwarded || 0);
+  const qMarkedFullRight =
+    q?.isCorrect === true ||
+    q?.isCorrect === 'true' ||
+    (maxPts > 0 && awardedPts >= maxPts);
+  const qMarkedPartial =
+    !qMarkedFullRight &&
+    (q?.isCorrect === 'partial' || (awardedPts > 0 && awardedPts < maxPts));
+  const qMarkedWrong = !qMarkedFullRight && !qMarkedPartial;
+
+  const optionsList = Array.isArray(q?.options) ? q.options : [];
+  const hasExplicitKeyMatch = optionsList.some((o: any, i: number) => {
+    const t = typeof o === 'string' ? o : (o?.text || String(o || ''));
+    return isOptionCorrectKey(q?.correctAnswer, t, i);
+  });
+  const studentOptIdx = optionsList.findIndex((o: any, i: number) => {
+    const t = typeof o === 'string' ? o : (o?.text || String(o || ''));
+    return isOptionSelected(q?.studentAnswer, t, i, q?.selectedOptionId);
+  });
+
+  if (qMarkedFullRight) {
+    if (isStudent) {
+      return {
+        isStudent: true,
+        isKey: true,
+        isStudentRight: true,
+        isStudentWrong: false,
+      };
+    }
+    const showOtherKey = rawKeyMatch && (studentOptIdx === -1 || studentOptIdx === optIdx);
+    return {
+      isStudent: false,
+      isKey: showOtherKey,
+      isStudentRight: false,
+      isStudentWrong: false,
+    };
+  }
+
+  if (qMarkedWrong) {
+    if (isStudent) {
+      return {
+        isStudent: true,
+        isKey: false,
+        isStudentRight: false,
+        isStudentWrong: true,
+      };
+    }
+    return {
+      isStudent: false,
+      isKey: hasExplicitKeyMatch ? rawKeyMatch : false,
+      isStudentRight: false,
+      isStudentWrong: false,
+    };
+  }
+
+  return {
+    isStudent,
+    isKey: rawKeyMatch,
+    isStudentRight: isStudent && rawKeyMatch,
+    isStudentWrong: isStudent && !rawKeyMatch,
+  };
+}
+
 // Bulletproof Roll Number resolution: strictly returns real numeric roll (e.g. "1", "2B", "15") and NEVER internal ID or username
 export function resolveStudentRollNo(roll?: string | null, id?: string | null): string {
   const r = (roll || '').trim();
@@ -304,12 +383,11 @@ export function renderStudentAnswerPagesHtml(
       const optionsItems = q.options.map((opt: any, optIdx: number) => {
         const optLetter = String.fromCharCode(65 + optIdx);
         const cleanOpt = cleanOptionText(opt);
-        const isStudent = isOptionSelected(q.studentAnswer, opt, optIdx, q.selectedOptionId);
-        const isKey = isOptionCorrectKey(q.correctAnswer, opt, optIdx);
+        const { isStudentRight, isStudentWrong } = getOptionDisplayState(q, opt, optIdx);
         const optImg = (q.optionImages && q.optionImages[optIdx]) || (typeof opt === 'string' && (opt.startsWith('http://') || opt.startsWith('https://') || opt.startsWith('data:image/')) ? opt : null);
         const optImgHtml = optImg ? `<img src="${escapeHtml(optImg)}" alt="Opt ${optLetter}" style="max-height: 22px; max-width: 45px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 3px; vertical-align: middle; margin-left: 3px; display: inline-block;" referrerpolicy="no-referrer" />` : '';
 
-        if (isStudent && isKey) {
+        if (isStudentRight) {
           return `
             <div style="border: 1.5px solid #86efac; background: #dcfce7; border-radius: 6px; padding: 4px 7px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0;">
               <div style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;">
@@ -322,7 +400,7 @@ export function renderStudentAnswerPagesHtml(
               <span style="color: #15803d; font-size: 13.5px; font-weight: 900; margin-left: 3px; flex-shrink: 0;">✓</span>
             </div>
           `;
-        } else if (isStudent && !isKey) {
+        } else if (isStudentWrong) {
           return `
             <div style="border: 1.5px solid #fca5a5; background: #fee2e2; border-radius: 6px; padding: 4px 7px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0;">
               <div style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;">

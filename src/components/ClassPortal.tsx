@@ -3,10 +3,13 @@ import { motion } from 'motion/react';
 import { ClassItem } from '../types';
 import { AppLogo } from './AppLogo';
 import { BackgroundPicker } from './BackgroundPicker';
-import { verifyClassPassword, fetchLockoutStatus } from '../lib/api';
+import {
+  verifyClassPassword,
+  fetchLockoutStatus,
+  subscribePasscodeLockoutSetting,
+} from '../lib/api';
 import {
   formatLockoutCountdown,
-  getCachedLockoutUntil,
   setCachedLockoutUntil,
 } from '../lib/deviceFingerprint';
 import portalIllustration from '../assets/images/portal_classroom_illustration.png';
@@ -45,22 +48,58 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
-  const [lockedUntilMs, setLockedUntilMs] = useState<number>(() => getCachedLockoutUntil('class'));
-  const [lockoutSeconds, setLockoutSeconds] = useState<number>(() => {
-    const until = getCachedLockoutUntil('class');
-    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
-  });
+  const [passcodeLockoutEnabled, setPasscodeLockoutEnabled] = useState<boolean>(true);
+  const [lockedUntilMs, setLockedUntilMs] = useState<number>(0);
+  const [lockoutSeconds, setLockoutSeconds] = useState<number>(0);
+
+  // Live real-time SSE listener for Admin ON/OFF toggle (no page refresh needed)
+  useEffect(() => {
+    const unsubscribe = subscribePasscodeLockoutSetting((enabled) => {
+      setPasscodeLockoutEnabled(enabled);
+      if (!enabled) {
+        setLockedUntilMs(0);
+        setLockoutSeconds(0);
+        setCachedLockoutUntil('class', 0);
+        setError((prev) =>
+          prev && /locked|too many failed/i.test(prev) ? '' : prev
+        );
+      } else {
+        fetchLockoutStatus('class', selectedClassId || undefined)
+          .then((status) => {
+            if (status.lockoutEnabled !== false && status.locked && status.retryAfterSeconds > 0) {
+              const until = status.lockedUntil || Date.now() + status.retryAfterSeconds * 1000;
+              setLockedUntilMs(until);
+              setLockoutSeconds(Math.max(1, Math.ceil((until - Date.now()) / 1000)));
+            } else {
+              setLockedUntilMs(0);
+              setLockoutSeconds(0);
+            }
+          })
+          .catch(() => {});
+      }
+    });
+    return unsubscribe;
+  }, [selectedClassId]);
 
   useEffect(() => {
     let cancelled = false;
+    if (!passcodeLockoutEnabled) {
+      setLockedUntilMs(0);
+      setLockoutSeconds(0);
+      setCachedLockoutUntil('class', 0);
+      return;
+    }
     fetchLockoutStatus('class', selectedClassId || undefined)
       .then((status) => {
         if (cancelled) return;
-        if (status.locked && status.retryAfterSeconds > 0) {
+        if (typeof status.lockoutEnabled === 'boolean') {
+          setPasscodeLockoutEnabled(status.lockoutEnabled);
+        }
+        if (status.lockoutEnabled !== false && status.locked && status.retryAfterSeconds > 0) {
           const until = status.lockedUntil || Date.now() + status.retryAfterSeconds * 1000;
           setLockedUntilMs(until);
           setLockoutSeconds(Math.max(1, Math.ceil((until - Date.now()) / 1000)));
-        } else if (!status.locked) {
+        } else {
           setLockedUntilMs(0);
           setLockoutSeconds(0);
         }
@@ -69,7 +108,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedClassId]);
+  }, [selectedClassId, passcodeLockoutEnabled]);
 
   useEffect(() => {
     if (!lockedUntilMs || lockedUntilMs <= Date.now()) {
@@ -250,7 +289,7 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                       </option>
                       {classes.map((cls) => (
                         <option key={cls.id} value={cls.id}>
-                          {cls.name} {cls.section ? `(Section ${cls.section})` : ''}
+                          {cls.name}
                         </option>
                       ))}
                     </select>

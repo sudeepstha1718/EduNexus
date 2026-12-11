@@ -17,6 +17,7 @@ import {
   compareSubmissionsForPrint,
   resolveStudentRollNo,
 } from './TeacherGradeModal';
+import { getAvailableSectionsForClass } from './StudentIdPassModal';
 import {
   ArrowLeft,
   Search,
@@ -70,7 +71,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [search, setSearch] = useState<string>(filterStudentQuery || '');
   const [selectedClass, setSelectedClass] = useState<string>('all');
-  const [selectedSection, setSelectedSection] = useState<'all' | 'A' | 'B'>('all');
+  const [selectedSection, setSelectedSection] = useState<string>('all');
   const [selectedQuizId, setSelectedQuizId] = useState<string>(filterQuizId || 'all');
   const [sortBy, setSortBy] = useState<SubmissionSortMode>('roll_asc');
   const [selectedSubmissionForGrade, setSelectedSubmissionForGrade] = useState<QuizSubmission | null>(null);
@@ -91,6 +92,21 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
   const isLiveConnectedRef = useRef<boolean>(false);
   const wasSseDisconnectedRef = useRef<boolean>(false);
   const liveRefreshSeqRef = useRef<number>(0);
+
+  const availableSections = useMemo(() => {
+    const mapped = submissions.map((s) => ({
+      classId: s.classId,
+      section: s.studentSection,
+      rollNo: s.studentRoll,
+    }));
+    return getAvailableSectionsForClass(selectedClass, classes, mapped);
+  }, [selectedClass, classes, submissions]);
+
+  useEffect(() => {
+    if (selectedSection !== 'all' && !availableSections.includes(selectedSection)) {
+      setSelectedSection('all');
+    }
+  }, [selectedSection, availableSections]);
 
   const availableQuizzes = useMemo(() => {
     const map = new Map<string, string>();
@@ -1108,7 +1124,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                 <option value="all">All Classes</option>
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} {c.section ? `(${c.section})` : ''}
+                    {c.name}
                   </option>
                 ))}
               </select>
@@ -1120,12 +1136,17 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
             <select
               aria-label="Filter by section"
               value={selectedSection}
-              onChange={(e) => setSelectedSection(e.target.value as 'all' | 'A' | 'B')}
+              onChange={(e) => setSelectedSection(e.target.value)}
               className="w-full min-h-[40px] bg-[var(--input-bg)] border border-transparent rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-[var(--ink)] outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] transition cursor-pointer"
             >
-              <option value="all">All Sections</option>
-              <option value="A">Section A</option>
-              <option value="B">Section B</option>
+              <option value="all">
+                {availableSections.length === 0 && selectedClass !== 'all' ? 'No Sections' : 'All Sections'}
+              </option>
+              {availableSections.map((sec) => (
+                <option key={sec} value={sec}>
+                  Section {sec}
+                </option>
+              ))}
             </select>
           </div>
         </div>

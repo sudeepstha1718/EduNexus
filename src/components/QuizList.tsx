@@ -22,7 +22,9 @@ import {
   UserCheck,
   Download,
   LayoutGrid,
-  List as ListIcon
+  List as ListIcon,
+  ToggleLeft,
+  ToggleRight
 } from 'lucide-react';
 
 interface QuizListProps {
@@ -41,6 +43,9 @@ interface QuizListProps {
   onDeleteQuiz: (quizId: string) => void;
   onViewSubmissions: (quiz?: QuizItem) => void;
   onPrintQuiz: (quiz: QuizItem) => void;
+  timerEnabled?: boolean;
+  onToggleTimerFeature?: () => void;
+  onToggleQuizTimer?: (quiz: QuizItem) => void;
 }
 
 export const QuizList: React.FC<QuizListProps> = ({
@@ -59,6 +64,9 @@ export const QuizList: React.FC<QuizListProps> = ({
   onDeleteQuiz,
   onViewSubmissions,
   onPrintQuiz,
+  timerEnabled = true,
+  onToggleTimerFeature,
+  onToggleQuizTimer,
 }) => {
   const [search, setSearch] = useState<string>('');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -134,6 +142,26 @@ export const QuizList: React.FC<QuizListProps> = ({
         <div className="flex flex-wrap items-center gap-2 w-full @xl:w-auto shrink-0">
           {isAdmin && (
             <>
+              {onToggleTimerFeature && (
+                <button
+                  type="button"
+                  onClick={onToggleTimerFeature}
+                  className={`btn py-2.5 px-4 rounded-full text-xs flex-1 @xl:flex-initial justify-center whitespace-nowrap cursor-pointer border transition ${
+                    timerEnabled
+                      ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400 font-bold'
+                      : 'bg-[var(--input-bg)] border-[var(--input-border)] text-[var(--ink-muted)] font-semibold'
+                  }`}
+                  title={timerEnabled ? 'Click to turn OFF test timers for all students' : 'Click to turn ON test timers'}
+                >
+                  {timerEnabled ? (
+                    <ToggleRight className="w-4 h-4 text-amber-500 shrink-0" />
+                  ) : (
+                    <ToggleLeft className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+                  )}
+                  <span>Timer: {timerEnabled ? 'ON' : 'OFF'}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onViewSubmissions()}
@@ -182,7 +210,7 @@ export const QuizList: React.FC<QuizListProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[var(--ink-muted)] max-w-xl leading-relaxed break-words">
-                Notes &amp; study materials are freely accessible. To take timed assessments, prevent duplicate retakes, and store evaluated marks, please create your student ID or log in.
+                Notes &amp; study materials are freely accessible. To take online assessments, prevent duplicate retakes, and store evaluated marks, please create your student ID or log in.
               </p>
             </div>
           </div>
@@ -215,7 +243,7 @@ export const QuizList: React.FC<QuizListProps> = ({
           <div className="flex items-start @2xl:items-center gap-2.5 min-w-0 flex-1">
             <UserCheck className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5 @2xl:mt-0" />
             <span className="leading-relaxed text-[var(--ink-muted)] break-words min-w-0">
-              Logged in as <strong className="text-[var(--ink)] font-semibold">{currentStudent.name}</strong> (Student ID: <span className="font-mono text-[var(--accent)] font-semibold break-all">{currentStudent.studentId}</span>). Test timers and evaluated marks are saved.
+              Logged in as <strong className="text-[var(--ink)] font-semibold">{currentStudent.name}</strong> (Student ID: <span className="font-mono text-[var(--accent)] font-semibold break-all">{currentStudent.studentId}</span>). Your progress and evaluated marks are saved automatically.
             </span>
           </div>
 
@@ -314,7 +342,7 @@ export const QuizList: React.FC<QuizListProps> = ({
                         <span className="font-mono text-[11px]">{questionCount} Qs</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono text-[11px] font-semibold text-amber-500">{quiz.totalPoints} Marks</span>
-                        {quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? (
+                        {(isAdmin || timerEnabled) && quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono text-[11px]">{quiz.timeLimitMinutes}m</span>
@@ -354,8 +382,24 @@ export const QuizList: React.FC<QuizListProps> = ({
                     </button>
 
                     {isAdmin && (
-                      <div className="flex items-center justify-between @lg:justify-end gap-1.5 w-full @lg:w-auto">
-                        <div className="flex items-center gap-1.5 flex-1 @lg:flex-none min-w-0">
+                      <div className="flex items-center justify-between @lg:justify-end gap-1.5 w-full @lg:w-auto flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-1 @lg:flex-none min-w-0 flex-wrap">
+                          {onToggleQuizTimer && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleQuizTimer(quiz)}
+                              className={`h-9 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 border transition cursor-pointer whitespace-nowrap ${
+                                quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0
+                                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                                  : 'bg-[var(--input-bg)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                              }`}
+                              title={quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? 'Turn OFF timer for this test' : 'Turn ON timer for this test'}
+                            >
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>{quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? `Timer: ${quiz.timeLimitMinutes}m` : 'Timer: OFF'}</span>
+                            </button>
+                          )}
+
                           <a
                             href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
                             target="_blank"
@@ -491,9 +535,9 @@ export const QuizList: React.FC<QuizListProps> = ({
                     </span>
                   </div>
 
-                  {quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? (
-                    <div className="font-mono text-[11px] text-[var(--ink)]/40 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-[var(--ink)]/40" />
+                  {(isAdmin || timerEnabled) && quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? (
+                    <div className="font-mono text-[11px] text-[var(--ink)]/55 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-amber-500" />
                       <span>Limit: {quiz.timeLimitMinutes} min</span>
                     </div>
                   ) : null}
@@ -510,31 +554,48 @@ export const QuizList: React.FC<QuizListProps> = ({
                       <span>{isAdmin ? 'Take Test (Admin)' : 'Take Test'}</span>
                     </button>
 
-                    {/* Teacher Secondary Actions: Paper & Submissions */}
+                    {/* Teacher Secondary Actions: Paper, Submissions & Timer Toggle */}
                     {isAdmin && (
-                      <div className="grid grid-cols-2 gap-2 w-full pt-0.5">
-                        <a
-                          href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          id={`print-quiz-btn-${quiz.id}`}
-                          className="w-full py-2 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer"
-                          title="Print Question Paper (Questions Only)"
-                        >
-                          <Printer className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                          <span className="font-semibold text-xs whitespace-nowrap">Print Paper</span>
-                        </a>
+                      <div className="space-y-1.5 pt-0.5">
+                        <div className="grid grid-cols-2 gap-2 w-full">
+                          <a
+                            href={getAuthenticatedPrintUrl(`/api/print/quiz/${quiz.id}`)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            id={`print-quiz-btn-${quiz.id}`}
+                            className="w-full py-2 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            title="Print Question Paper (Questions Only)"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                            <span className="font-semibold text-xs whitespace-nowrap">Print Paper</span>
+                          </a>
 
-                        <button
-                          type="button"
-                          onClick={() => onViewSubmissions(quiz)}
-                          id={`view-submissions-btn-${quiz.id}`}
-                          className="w-full py-2 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer"
-                          title="Inspect Student Submissions & Evaluated Sheets"
-                        >
-                          <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                          <span className="font-semibold text-xs whitespace-nowrap">Submissions</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => onViewSubmissions(quiz)}
+                            id={`view-submissions-btn-${quiz.id}`}
+                            className="w-full py-2 px-3 rounded-full text-xs font-semibold bg-[var(--input-bg)] hover:bg-[var(--surface-highest)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            title="Inspect Student Submissions & Evaluated Sheets"
+                          >
+                            <Users className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                            <span className="font-semibold text-xs whitespace-nowrap">Submissions</span>
+                          </button>
+                        </div>
+
+                        {onToggleQuizTimer && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleQuizTimer(quiz)}
+                            className={`w-full py-1.5 px-3 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                              quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0
+                                ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                                : 'bg-[var(--input-bg)] border-[var(--input-border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>{quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? `Timer: ON (${quiz.timeLimitMinutes}m)` : 'Timer: OFF'}</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

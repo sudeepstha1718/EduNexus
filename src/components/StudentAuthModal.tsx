@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { ClassItem, StudentUser } from '../types';
-import { loginStudent, registerStudent, fetchLockoutStatus } from '../lib/api';
+import {
+  loginStudent,
+  registerStudent,
+  fetchLockoutStatus,
+  subscribePasscodeLockoutSetting,
+} from '../lib/api';
 import {
   formatLockoutCountdown,
-  getCachedLockoutUntil,
   setCachedLockoutUntil,
 } from '../lib/deviceFingerprint';
-import { formatRollWithSection, STUDENT_SECTION_OPTIONS } from './StudentIdPassModal';
+import { formatRollWithSection, getClassSections } from './StudentIdPassModal';
 import {
   X,
   User,
@@ -71,13 +75,20 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [lockedUntilMs, setLockedUntilMs] = useState<number>(() => getCachedLockoutUntil('student'));
-  const [lockoutSeconds, setLockoutSeconds] = useState<number>(() => {
-    const until = getCachedLockoutUntil('student');
-    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
-  });
+  const [passcodeLockoutEnabled, setPasscodeLockoutEnabled] = useState<boolean>(true);
+  const [lockedUntilMs, setLockedUntilMs] = useState<number>(0);
+  const [lockoutSeconds, setLockoutSeconds] = useState<number>(0);
   const [matchingClasses, setMatchingClasses] = useState<Array<{ id: string; name: string }>>([]);
   const [loginClassId, setLoginClassId] = useState<string>('');
+
+  const selectedClassObj = React.useMemo(
+    () => classes.find((c) => c.id === classId),
+    [classes, classId]
+  );
+  const availableSections = React.useMemo(
+    () => getClassSections(selectedClassObj),
+    [selectedClassObj]
+  );
 
   React.useEffect(() => {
     if (defaultClassId && classes.some(c => c.id === defaultClassId)) {
@@ -94,30 +105,55 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
     setSuccessMsg(null);
   }, [isOpen, defaultClassId, initialMode, classes]);
 
-  // Restore & sync 2-minute lockout across page refreshes
+  React.useEffect(() => {
+    if (section && !availableSections.includes(section.toUpperCase())) {
+      setSection('');
+    }
+  }, [availableSections, section]);
+
+  // Live real-time SSE listener for Admin ON/OFF toggle (no page refresh needed)
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    const cached = getCachedLockoutUntil('student');
-    if (cached > Date.now()) {
-      setLockedUntilMs(cached);
-      setLockoutSeconds(Math.ceil((cached - Date.now()) / 1000));
-    }
-    fetchLockoutStatus('student')
-      .then((status) => {
-        if (cancelled) return;
-        if (status.locked && status.retryAfterSeconds > 0) {
-          const until = status.lockedUntil || Date.now() + status.retryAfterSeconds * 1000;
-          setLockedUntilMs(until);
-          setLockoutSeconds(Math.max(1, Math.ceil((until - Date.now()) / 1000)));
-        } else if (!status.locked) {
-          setLockedUntilMs(0);
-          setLockoutSeconds(0);
-        }
-      })
-      .catch(() => {});
+
+    const syncStatus = () => {
+      fetchLockoutStatus('student')
+        .then((status) => {
+          if (cancelled) return;
+          if (typeof status.lockoutEnabled === 'boolean') {
+            setPasscodeLockoutEnabled(status.lockoutEnabled);
+          }
+          if (status.lockoutEnabled !== false && status.locked && status.retryAfterSeconds > 0) {
+            const until = status.lockedUntil || Date.now() + status.retryAfterSeconds * 1000;
+            setLockedUntilMs(until);
+            setLockoutSeconds(Math.max(1, Math.ceil((until - Date.now()) / 1000)));
+          } else {
+            setLockedUntilMs(0);
+            setLockoutSeconds(0);
+          }
+        })
+        .catch(() => {});
+    };
+
+    const unsubscribe = subscribePasscodeLockoutSetting((enabled) => {
+      if (cancelled) return;
+      setPasscodeLockoutEnabled(enabled);
+      if (!enabled) {
+        setLockedUntilMs(0);
+        setLockoutSeconds(0);
+        setCachedLockoutUntil('student', 0);
+        setError((prev) =>
+          prev && /locked|too many failed/i.test(prev) ? null : prev
+        );
+      } else {
+        syncStatus();
+      }
+    });
+
+    syncStatus();
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [isOpen]);
 
@@ -150,7 +186,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
     e.preventDefault();
     if (isLoginLocked || isLoading) return;
     if (!studentId.trim() || !password.trim()) {
-      setError('Please enter your Roll No / Student ID and Password.');
+      setError('Please enter your Student ID or username and password.');
       return;
     }
 
@@ -201,19 +237,20 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    const effectiveRollNo = formatRollWithSection(rollNo.trim() || '1', section);
-    const effectiveStudentId = studentId.trim() || (effectiveRollNo ? `STD-${effectiveRollNo}` : '');
+    const cleanRollInput = rollNo.trim();
+    const effectiveRollNo = cleanRollInput ? formatRollWithSection(cleanRollInput, section) : '';
+    const cleanStudentId = studentId.trim();
 
-    if (!effectiveStudentId || !name.trim() || !password.trim()) {
-      setError('Please fill in your Full Name, Roll No, and Password.');
+    if (!cleanStudentId || !cleanRollInput || !name.trim() || !password.trim()) {
+      setError('Please fill in your Full Name, Roll No, Student ID / Username, and Password.');
       return;
     }
 
     if (
-      effectiveStudentId.toLowerCase() === name.trim().toLowerCase() ||
+      cleanStudentId.toLowerCase() === name.trim().toLowerCase() ||
       (effectiveRollNo && effectiveRollNo.toLowerCase() === name.trim().toLowerCase())
     ) {
-      setError('Roll No / Student ID and Full Name must be different.');
+      setError('Student ID / Username, Roll No, and Full Name must be different.');
       return;
     }
 
@@ -231,7 +268,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
     setError(null);
     try {
       const res = await registerStudent({
-        studentId: effectiveStudentId,
+        studentId: cleanStudentId,
         rollNo: effectiveRollNo,
         section,
         name: name.trim(),
@@ -447,10 +484,10 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
-                    Roll No or Student ID
+                    Student ID or Username
                   </label>
                   <div className="relative">
-                    <Hash className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <User className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       required
@@ -463,7 +500,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                           setLoginClassId('');
                         }
                       }}
-                      placeholder={isLoginLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'e.g. 1A, 1B, or STD-1A'}
+                      placeholder={isLoginLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter your Student ID or username'}
                       className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
                     />
                   </div>
@@ -479,7 +516,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       disabled={isLoginLocked || isLoading}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isLoginLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter your student password'}
+                      placeholder={isLoginLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter your password'}
                       className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon input-with-right-icon !pl-11 !pr-11 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
                     />
                     <button
@@ -492,7 +529,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                     </button>
                   </div>
                   <p className="text-[11px] text-[var(--ink-muted)] mt-2 pl-1">
-                    Sign in with the Roll No / Student ID and password you registered.
+                    Sign in with your registered Student ID or username and password.
                   </p>
                 </div>
 
@@ -521,7 +558,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
               <form onSubmit={handleRegister} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
-                    Your Full Name <span className="text-rose-500">*</span>
+                    Full Name <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -530,7 +567,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Alex Johnson"
+                      placeholder="Enter your full name"
                       className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-2.5 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
                     />
                   </div>
@@ -547,35 +584,26 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                         type="text"
                         required
                         value={rollNo}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const prevAuto = rollNo.trim()
-                            ? `STD-${formatRollWithSection(rollNo.trim(), section)}`
-                            : '';
-                          setRollNo(val);
-                          if (!studentId.trim() || studentId.trim() === prevAuto) {
-                            const nextRoll = formatRollWithSection(val.trim(), section);
-                            setStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                          }
-                        }}
-                        placeholder="e.g. 1 or 15"
-                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-2.5 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
+                        onChange={(e) => setRollNo(e.target.value)}
+                        placeholder="Enter roll number"
+                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-2.5 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
                       />
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
-                      Student ID / Username
+                      Student ID / Username <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
                       <User className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
+                        required
                         value={studentId}
                         onChange={(e) => setStudentId(e.target.value)}
-                        placeholder="e.g. STD-15 or alex15"
-                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-2.5 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
+                        placeholder="Create Student ID / username"
+                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon !pl-11 pr-4 !py-2.5 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
                       />
                     </div>
                   </div>
@@ -598,50 +626,44 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                   >
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} {c.section ? `(${c.section})` : ''}
+                        {c.name}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                {/* Section Selection Dropdown under Class */}
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 pl-1">
-                    <label className="block text-xs font-semibold text-[var(--ink-muted)]">
-                      Section (under Class)
-                    </label>
-                    <span className="text-[10px] font-mono text-[var(--accent)] font-semibold">
-                      Will save as: Roll #{formatRollWithSection(rollNo || '1', section)}
-                    </span>
+                {/* Section Selection Dropdown (shown only when class has configured sections) */}
+                {availableSections.length > 0 && (
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 pl-1">
+                      <label className="block text-xs font-semibold text-[var(--ink-muted)]">
+                        Section
+                      </label>
+                      {rollNo.trim() && (
+                        <span className="text-[11px] font-semibold text-[var(--accent)]">
+                          Roll #{formatRollWithSection(rollNo.trim(), section)}
+                        </span>
+                      )}
+                    </div>
+                    <select
+                      value={section}
+                      onChange={(e) => setSection(e.target.value)}
+                      className="w-full !rounded-full !border-[var(--input-border)] px-4 py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-medium text-[var(--ink)] outline-none transition cursor-pointer"
+                    >
+                      <option value="">Select section (optional)</option>
+                      {availableSections.map((sec) => (
+                        <option key={sec} value={sec}>
+                          Section {sec}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <select
-                    value={section}
-                    onChange={(e) => {
-                      const nextSec = e.target.value;
-                      const prevAuto = rollNo.trim()
-                        ? `STD-${formatRollWithSection(rollNo.trim(), section)}`
-                        : '';
-                      setSection(nextSec);
-                      if (!studentId.trim() || studentId.trim() === prevAuto) {
-                        const nextRoll = formatRollWithSection(rollNo.trim() || '1', nextSec);
-                        setStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                      }
-                    }}
-                    className="w-full !rounded-full !border-[var(--input-border)] px-4 py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-medium text-[var(--ink)] outline-none transition cursor-pointer"
-                  >
-                    <option value="">Select Section</option>
-                    {STUDENT_SECTION_OPTIONS.map((sec) => (
-                      <option key={sec} value={sec}>
-                        Section {sec}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
-                      Choose Password <span className="text-rose-500">*</span>
+                      Password <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -650,15 +672,15 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="New password"
-                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon input-with-right-icon !pl-11 !pr-10 !py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
+                        placeholder="Create a password"
+                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon input-with-right-icon !pl-11 !pr-10 !py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--accent)] hover:opacity-80 transition cursor-pointer p-1 rounded-full"
-                        title={showPassword ? 'Hide password' : 'View password'}
-                        aria-label={showPassword ? 'Hide password' : 'View password'}
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -676,15 +698,15 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Repeat password"
-                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon input-with-right-icon !pl-11 !pr-10 !py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-xs text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
+                        placeholder="Confirm your password"
+                        className="w-full !rounded-full !border-[var(--input-border)] input-with-left-icon input-with-right-icon !pl-11 !pr-10 !py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--accent)] hover:opacity-80 transition cursor-pointer p-1 rounded-full"
-                        title={showConfirmPassword ? 'Hide confirm password' : 'View confirm password'}
-                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'View confirm password'}
+                        title={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                       >
                         {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>

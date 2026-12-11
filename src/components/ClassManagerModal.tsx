@@ -20,14 +20,24 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { ClassItem, StudentUser, SubjectCategory } from '../types';
-import { formatRollWithSection, resolveStudentSection, compareStudentsByRollNo, STUDENT_SECTION_OPTIONS } from './StudentIdPassModal';
+import {
+  formatRollWithSection,
+  resolveStudentSection,
+  compareStudentsByRollNo,
+  buildSectionLabels,
+  getClassSections,
+  MAX_CLASS_SECTIONS,
+} from './StudentIdPassModal';
 import {
   Tag,
   KeyRound,
   ShieldCheck,
   Sparkles,
   Lock,
-  User
+  User,
+  Clock,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import {
   fetchStudents,
@@ -53,6 +63,8 @@ interface ClassManagerModalProps {
   onAdminProfileUpdated?: (name: string, username: string) => void;
   initialTab?: 'classes' | 'subjects' | 'passcode' | 'students';
   sectionOnly?: boolean;
+  passcodeLockoutEnabled?: boolean;
+  onTogglePasscodeLockout?: () => void;
 }
 
 export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
@@ -68,6 +80,8 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   onAdminProfileUpdated,
   initialTab = 'classes',
   sectionOnly = false,
+  passcodeLockoutEnabled = true,
+  onTogglePasscodeLockout,
 }) => {
   // Main view tab: 'classes' | 'subjects' | 'passcode' | 'students'
   const [activeTab, setActiveTab] = useState<'classes' | 'subjects' | 'passcode' | 'students'>(initialTab || 'classes');
@@ -76,7 +90,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   // CLASSES MANAGEMENT STATE
   // ==========================================
   const [newClassName, setNewClassName] = useState('');
-  const [newClassSection, setNewClassSection] = useState('');
+  const [newClassSectionCount, setNewClassSectionCount] = useState<number>(0);
   const [newClassPassword, setNewClassPassword] = useState('1234');
   const [newClassDesc, setNewClassDesc] = useState('');
   const [classSearch, setClassSearch] = useState('');
@@ -84,7 +98,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   // Editing existing class
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
-  const [editSection, setEditSection] = useState('');
+  const [editSectionCount, setEditSectionCount] = useState<number>(0);
   const [editPassword, setEditPassword] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [confirmDeleteClassId, setConfirmDeleteClassId] = useState<string | null>(null);
@@ -351,15 +365,17 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
       setIsSubmitting(true);
       setError(null);
       const newId = `class-${Date.now()}`;
+      const sectionLabels = buildSectionLabels(newClassSectionCount);
       await onAddClass({
         id: newId,
         name: newClassName.trim(),
-        section: newClassSection.trim() || undefined,
+        sectionCount: newClassSectionCount,
+        sections: sectionLabels,
         password: newClassPassword.trim(),
         description: newClassDesc.trim() || undefined,
       });
       setNewClassName('');
-      setNewClassSection('');
+      setNewClassSectionCount(0);
       setNewClassPassword('1234');
       setNewClassDesc('');
       setSuccessNotice(`Created class "${newClassName.trim()}" successfully.`);
@@ -374,7 +390,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
   const handleStartEditClass = (cls: ClassItem) => {
     setEditingClassId(cls.id);
     setEditName(cls.name);
-    setEditSection(cls.section || '');
+    setEditSectionCount(
+      typeof cls.sectionCount === 'number'
+        ? cls.sectionCount
+        : getClassSections(cls).length
+    );
     setEditPassword(cls.password || '1234');
     setEditDescription(cls.description || '');
   };
@@ -387,10 +407,13 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
     try {
       setIsSubmitting(true);
       setError(null);
+      const sectionLabels = buildSectionLabels(editSectionCount);
       await onUpdateClass({
         ...cls,
         name: editName.trim(),
-        section: editSection.trim() || undefined,
+        section: undefined,
+        sectionCount: editSectionCount,
+        sections: sectionLabels,
         password: editPassword.trim() || '1234',
         description: editDescription.trim() || undefined,
       });
@@ -613,7 +636,6 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
     const q = classSearch.toLowerCase().trim();
     return (
       c.name.toLowerCase().includes(q) ||
-      (c.section && c.section.toLowerCase().includes(q)) ||
       (c.description && c.description.toLowerCase().includes(q))
     );
   });
@@ -659,7 +681,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
 
   const getClassName = (cid: string) => {
     const found = classes.find((c) => c.id === cid);
-    return found ? `${found.name}${found.section ? ` (${found.section})` : ''}` : cid;
+    return found ? found.name : cid;
   };
 
   return (
@@ -690,20 +712,20 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       : activeTab === 'subjects'
                       ? 'Manage Subjects'
                       : activeTab === 'students'
-                      ? 'Student Passwords'
+                      ? 'Student ID Directory'
                       : 'My Profile'
-                    : 'Manage Classes & Student Credentials'}
+                    : 'Manage Classes, Subjects & Profile'}
                 </h2>
                 <p className="text-[11px] text-[var(--ink-muted)] truncate">
                   {sectionOnly
                     ? activeTab === 'classes'
-                      ? 'Create class grades, sections, and student class passcodes'
+                      ? 'Create classes, configure sections for exams & IDs, and set class passcodes'
                       : activeTab === 'subjects'
                       ? 'Create and organize subjects across your classes'
                       : activeTab === 'students'
                       ? 'View, add, reset, and manage registered student IDs & passwords'
                       : 'Manage your administrator profile and password'
-                    : 'Configure class grades, subjects, and registered student credentials'}
+                    : 'Configure class grades, sections, subjects, and admin profile'}
                 </p>
               </div>
             </div>
@@ -767,24 +789,6 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
               <User className="w-3.5 h-3.5" />
               <span>My Profile</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('students')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'students'
-                  ? 'bg-[var(--accent)] text-white shadow-sm'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Student Passwords</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                activeTab === 'students' ? 'bg-white/20 text-white' : 'bg-[var(--surface)] text-[var(--ink-muted)]'
-              }`}>
-                {students.length}
-              </span>
-            </button>
           </div>
           )}
         </div>
@@ -808,6 +812,38 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
         {/* ========================================================= */}
         {activeTab === 'classes' && (
           <div className="p-4 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 flex-1">
+            {onTogglePasscodeLockout && (
+              <div className="p-4 rounded-3xl bg-[var(--surface-higher)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--ink)]">
+                    <Clock className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <span>Passcode Lockout Timer (Class &amp; Student ID)</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                    {passcodeLockoutEnabled
+                      ? 'ON: Locks only the browser that fails 5 times for 2 mins. Updates live across all open screens.'
+                      : 'OFF: No countdown timer on Class or Student ID passcodes. Updates live without refresh.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onTogglePasscodeLockout}
+                  className={`px-4 py-2 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold border transition ${
+                    passcodeLockoutEnabled
+                      ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                      : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {passcodeLockoutEnabled ? (
+                    <ToggleRight className="w-4 h-4 text-amber-500 shrink-0" />
+                  ) : (
+                    <ToggleLeft className="w-4 h-4 text-emerald-500 shrink-0" />
+                  )}
+                  <span>Passcode Timer: {passcodeLockoutEnabled ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
+            )}
+
             {/* SECTION 1: CREATE NEW CLASS (Distinct bordered card) */}
             <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-higher)] border border-[var(--border)] space-y-3.5">
               <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border)]">
@@ -821,7 +857,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
               </div>
 
               <form onSubmit={handleCreateClass} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
                       Class Name *
@@ -838,19 +874,6 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
-                      Section / Division
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Section A"
-                      value={newClassSection}
-                      onChange={(e) => setNewClassSection(e.target.value)}
-                      className="input text-xs w-full py-2"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">
                       Student Class Passcode *
                     </label>
                     <input
@@ -861,6 +884,76 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       onChange={(e) => setNewClassPassword(e.target.value)}
                       className="input text-xs w-full py-2 font-mono font-bold text-[var(--accent)]"
                     />
+                  </div>
+                </div>
+
+                {/* Systematic Number of Sections Configuration */}
+                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold text-[var(--ink)]">
+                        Sections in this Class
+                      </span>
+                      <p className="text-[10px] text-[var(--ink-muted)]">
+                        Used only for Student IDs &amp; test filtering (never needed for class login)
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setNewClassSectionCount((c) => Math.max(0, c - 1))}
+                        disabled={newClassSectionCount <= 0}
+                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
+                        aria-label="Decrease sections"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-[64px] text-center text-xs font-bold font-mono text-[var(--ink)]">
+                        {newClassSectionCount === 0 ? 'None' : `${newClassSectionCount} Sec${newClassSectionCount > 1 ? 's' : ''}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setNewClassSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
+                        disabled={newClassSectionCount >= MAX_CLASS_SECTIONS}
+                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
+                        aria-label="Increase sections"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { count: 0, label: 'None (0)' },
+                      { count: 2, label: '2 (A–B)' },
+                      { count: 3, label: '3 (A–C)' },
+                      { count: 4, label: '4 (A–D)' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.count}
+                        type="button"
+                        onClick={() => setNewClassSectionCount(preset.count)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                          newClassSectionCount === preset.count
+                            ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                            : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    {newClassSectionCount > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 ml-auto">
+                        {buildSectionLabels(newClassSectionCount).map((sec) => (
+                          <span
+                            key={sec}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25"
+                          >
+                            Sec {sec}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -930,7 +1023,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                           key={cls.id}
                           className="p-4 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] space-y-3"
                         >
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
                               <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">
                                 Class Name *
@@ -939,19 +1032,8 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                                 type="text"
                                 value={editName}
                                 onChange={(e) => setEditName(e.target.value)}
-                                className="input text-xs w-full py-1 font-semibold"
+                                className="input text-xs w-full py-1.5 font-semibold"
                                 required
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">
-                                Section
-                              </label>
-                              <input
-                                type="text"
-                                value={editSection}
-                                onChange={(e) => setEditSection(e.target.value)}
-                                className="input text-xs w-full py-1"
                               />
                             </div>
                             <div>
@@ -962,9 +1044,66 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                                 type="text"
                                 value={editPassword}
                                 onChange={(e) => setEditPassword(e.target.value)}
-                                className="input text-xs w-full py-1 font-mono font-bold"
+                                className="input text-xs w-full py-1.5 font-mono font-bold"
                                 required
                               />
+                            </div>
+                          </div>
+
+                          <div className="p-3 rounded-2xl bg-[var(--surface)]/90 border border-[var(--border)] space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-[var(--ink)]">
+                                Sections in {editName || cls.name}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditSectionCount((c) => Math.max(0, c - 1))}
+                                  disabled={editSectionCount <= 0}
+                                  className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
+                                  aria-label="Decrease edit sections"
+                                >
+                                  -
+                                </button>
+                                <span className="min-w-[60px] text-center text-xs font-bold font-mono text-[var(--ink)]">
+                                  {editSectionCount === 0 ? 'None' : `${editSectionCount} Sec${editSectionCount > 1 ? 's' : ''}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
+                                  disabled={editSectionCount >= MAX_CLASS_SECTIONS}
+                                  className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
+                                  aria-label="Increase edit sections"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {[
+                                { count: 0, label: 'None (0)' },
+                                { count: 2, label: '2 (A–B)' },
+                                { count: 3, label: '3 (A–C)' },
+                                { count: 4, label: '4 (A–D)' },
+                              ].map((preset) => (
+                                <button
+                                  key={preset.count}
+                                  type="button"
+                                  onClick={() => setEditSectionCount(preset.count)}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                    editSectionCount === preset.count
+                                      ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                                      : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                              {editSectionCount > 0 && (
+                                <span className="ml-auto text-[10px] font-bold text-[var(--accent)]">
+                                  {buildSectionLabels(editSectionCount).join(', ')}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -976,7 +1115,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               type="text"
                               value={editDescription}
                               onChange={(e) => setEditDescription(e.target.value)}
-                              className="input text-xs w-full py-1"
+                              className="input text-xs w-full py-1.5"
                             />
                           </div>
 
@@ -1003,6 +1142,8 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                       );
                     }
 
+                    const clsSections = getClassSections(cls);
+
                     return (
                       <div
                         key={cls.id}
@@ -1017,9 +1158,11 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               <span className="font-bold text-xs sm:text-sm text-[var(--ink)]">
                                 {cls.name}
                               </span>
-                              {cls.section && (
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--input-bg)] text-[var(--ink-muted)]">
-                                  {cls.section}
+                              {clsSections.length > 0 && (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--input-bg)] text-[var(--ink-muted)]">
+                                  {clsSections.length === 1
+                                    ? `Section ${clsSections[0]}`
+                                    : `Sections ${clsSections[0]}–${clsSections[clsSections.length - 1]}`}
                                 </span>
                               )}
                               {/* Direct button to view students of this class */}
@@ -1480,7 +1623,7 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     const countInClass = students.filter((s) => s.classId === cls.id).length;
                     return (
                       <option key={cls.id} value={cls.id}>
-                        {cls.name} {cls.section ? `(${cls.section})` : ''} ({countInClass})
+                        {cls.name} ({countInClass})
                       </option>
                     );
                   })}
@@ -1488,6 +1631,26 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onTogglePasscodeLockout && (
+                  <button
+                    type="button"
+                    onClick={onTogglePasscodeLockout}
+                    className={`px-3.5 py-2 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      passcodeLockoutEnabled
+                        ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                        : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
+                    }`}
+                    title="Turn Passcode Lockout Timer ON or OFF live across all student screens"
+                  >
+                    {passcodeLockoutEnabled ? (
+                      <ToggleRight className="w-3.5 h-3.5 text-amber-500" />
+                    ) : (
+                      <ToggleLeft className="w-3.5 h-3.5 text-emerald-500" />
+                    )}
+                    <span>Passcode Timer: {passcodeLockoutEnabled ? 'ON' : 'OFF'}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={toggleAllStudentPasswords}
@@ -1549,13 +1712,20 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     </label>
                     <select
                       value={newStudentClassId}
-                      onChange={(e) => setNewStudentClassId(e.target.value)}
+                      onChange={(e) => {
+                        const nextClassId = e.target.value;
+                        setNewStudentClassId(nextClassId);
+                        const allowed = getClassSections(classes.find((c) => c.id === nextClassId));
+                        if (newStudentSection && !allowed.includes(newStudentSection.toUpperCase())) {
+                          setNewStudentSection('');
+                        }
+                      }}
                       className="input text-xs w-full py-1.5 cursor-pointer"
                       required
                     >
                       {classes.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name} {c.section ? `(${c.section})` : ''}
+                          {c.name}
                         </option>
                       ))}
                     </select>
@@ -1565,26 +1735,34 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">
                       Section (under Class)
                     </label>
-                    <select
-                      value={newStudentSection}
-                      onChange={(e) => {
-                        const nextSec = e.target.value;
-                        const prevAuto = newStudentRoll.trim()
-                          ? `STD-${formatRollWithSection(newStudentRoll.trim(), newStudentSection)}`
-                          : '';
-                        setNewStudentSection(nextSec);
-                        if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
-                          const nextRoll = formatRollWithSection(newStudentRoll.trim() || '1', nextSec);
-                          setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                        }
-                      }}
-                      className="input text-xs w-full py-1.5 cursor-pointer"
-                    >
-                      <option value="">Select Section</option>
-                      {STUDENT_SECTION_OPTIONS.map((sec) => (
-                        <option key={sec} value={sec}>Section {sec}</option>
-                      ))}
-                    </select>
+                    {(() => {
+                      const clsSections = getClassSections(classes.find((c) => c.id === newStudentClassId));
+                      return (
+                        <select
+                          value={newStudentSection}
+                          disabled={clsSections.length === 0}
+                          onChange={(e) => {
+                            const nextSec = e.target.value;
+                            const prevAuto = newStudentRoll.trim()
+                              ? `STD-${formatRollWithSection(newStudentRoll.trim(), newStudentSection)}`
+                              : '';
+                            setNewStudentSection(nextSec);
+                            if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                              const nextRoll = formatRollWithSection(newStudentRoll.trim() || '1', nextSec);
+                              setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                            }
+                          }}
+                          className="input text-xs w-full py-1.5 cursor-pointer disabled:opacity-55"
+                        >
+                          <option value="">
+                            {clsSections.length === 0 ? 'No sections configured' : 'Select Section'}
+                          </option>
+                          {clsSections.map((sec) => (
+                            <option key={sec} value={sec}>Section {sec}</option>
+                          ))}
+                        </select>
+                      );
+                    })()}
                   </div>
 
                   <div>
@@ -1775,40 +1953,54 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Section</label>
-                    <select
-                      value={editStudentSection}
-                      onChange={(e) => {
-                        const nextSec = e.target.value;
-                        const prevAuto = editStudentRoll.trim()
-                          ? `STD-${formatRollWithSection(editStudentRoll.trim(), editStudentSection)}`
-                          : '';
-                        setEditStudentSection(nextSec);
-                        if (!editStudentIdVal.trim() || editStudentIdVal.trim() === prevAuto) {
-                          const nextRoll = formatRollWithSection(editStudentRoll.trim() || '1', nextSec);
-                          setEditStudentIdVal(nextRoll ? `STD-${nextRoll}` : '');
-                        }
-                      }}
-                      className="input text-xs w-full py-1 cursor-pointer"
-                    >
-                      <option value="">Select Section</option>
-                      {STUDENT_SECTION_OPTIONS.map((sec) => (
-                        <option key={sec} value={sec}>Section {sec}</option>
-                      ))}
-                      {editStudentSection && !STUDENT_SECTION_OPTIONS.includes(editStudentSection as any) && (
-                        <option value={editStudentSection}>Section {editStudentSection}</option>
-                      )}
-                    </select>
+                    {(() => {
+                      const clsSections = getClassSections(classes.find((c) => c.id === editStudentClassId));
+                      return (
+                        <select
+                          value={editStudentSection}
+                          onChange={(e) => {
+                            const nextSec = e.target.value;
+                            const prevAuto = editStudentRoll.trim()
+                              ? `STD-${formatRollWithSection(editStudentRoll.trim(), editStudentSection)}`
+                              : '';
+                            setEditStudentSection(nextSec);
+                            if (!editStudentIdVal.trim() || editStudentIdVal.trim() === prevAuto) {
+                              const nextRoll = formatRollWithSection(editStudentRoll.trim() || '1', nextSec);
+                              setEditStudentIdVal(nextRoll ? `STD-${nextRoll}` : '');
+                            }
+                          }}
+                          className="input text-xs w-full py-1 cursor-pointer"
+                        >
+                          <option value="">
+                            {clsSections.length === 0 ? 'No section' : 'Select Section'}
+                          </option>
+                          {clsSections.map((sec) => (
+                            <option key={sec} value={sec}>Section {sec}</option>
+                          ))}
+                          {editStudentSection && !clsSections.includes(editStudentSection) && (
+                            <option value={editStudentSection}>Section {editStudentSection}</option>
+                          )}
+                        </select>
+                      );
+                    })()}
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Class</label>
                     <select
                       value={editStudentClassId}
-                      onChange={(e) => setEditStudentClassId(e.target.value)}
+                      onChange={(e) => {
+                        const nextClassId = e.target.value;
+                        setEditStudentClassId(nextClassId);
+                        const allowed = getClassSections(classes.find((c) => c.id === nextClassId));
+                        if (editStudentSection && !allowed.includes(editStudentSection.toUpperCase())) {
+                          setEditStudentSection('');
+                        }
+                      }}
                       className="input text-xs w-full py-1 cursor-pointer"
                     >
                       {classes.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name} {c.section ? `(${c.section})` : ''}
+                          {c.name}
                         </option>
                       ))}
                     </select>
@@ -1877,20 +2069,26 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                               </span>
                             )}
                             {/* Section Dropdown */}
-                              <select
-                              value={currentSec}
-                              onChange={(e) => handleQuickSwitchSection(stu, e.target.value)}
-                              className="px-2.5 py-0.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-[10px] font-bold text-[var(--ink)] outline-none cursor-pointer"
-                              aria-label={`Section for ${stu.name}`}
-                            >
-                              <option value="">Select Section</option>
-                              {STUDENT_SECTION_OPTIONS.map((sec) => (
-                                <option key={sec} value={sec}>Sec {sec}</option>
-                              ))}
-                              {currentSec && !STUDENT_SECTION_OPTIONS.includes(currentSec as any) && (
-                                <option value={currentSec}>Sec {currentSec}</option>
-                              )}
-                            </select>
+                            {(() => {
+                              const stuSections = getClassSections(classes.find((c) => c.id === stu.classId));
+                              if (stuSections.length === 0 && !currentSec) return null;
+                              return (
+                                <select
+                                  value={currentSec}
+                                  onChange={(e) => handleQuickSwitchSection(stu, e.target.value)}
+                                  className="px-2.5 py-0.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-[10px] font-bold text-[var(--ink)] outline-none cursor-pointer"
+                                  aria-label={`Section for ${stu.name}`}
+                                >
+                                  <option value="">{stuSections.length === 0 ? 'None' : 'Select Section'}</option>
+                                  {stuSections.map((sec) => (
+                                    <option key={sec} value={sec}>Sec {sec}</option>
+                                  ))}
+                                  {currentSec && !stuSections.includes(currentSec) && (
+                                    <option value={currentSec}>Sec {currentSec}</option>
+                                  )}
+                                </select>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

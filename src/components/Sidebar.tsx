@@ -37,7 +37,6 @@ export interface SidebarProps {
   onSelectClass?: (classId: string) => void;
   onManageClasses?: () => void;
   onManageSubjects?: () => void;
-  onManageStudents?: () => void;
   onSwitchClass?: () => void;
   activeTab: 'files' | 'quizzes' | 'homework' | 'lessons';
   onTabChange: (tab: 'files' | 'quizzes' | 'homework' | 'lessons') => void;
@@ -251,7 +250,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <option value="all">All Classes (Combined)</option>
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} {c.section ? `· Section ${c.section}` : ''}
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -278,11 +277,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="font-display font-bold text-sm text-[var(--ink)] truncate">
                     {activeClassName}
                   </div>
-                  {activeClass?.section && (
-                    <div className="text-xs text-[var(--ink-muted)] font-mono">
-                      Section {activeClass.section}
-                    </div>
-                  )}
                 </div>
                 <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full shrink-0">
                   Enrolled
@@ -456,21 +450,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <Tag className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 ml-1" />
                       <span>Manage Subjects</span>
-                    </button>
-                  )}
-
-                  {onManageStudents && (
-                    <button
-                      type="button"
-                      id="sidebar-manage-students-btn"
-                      onClick={() => {
-                        onManageStudents();
-                        if (onClose) onClose();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[13px] font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
-                    >
-                      <KeyRound className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 ml-1" />
-                      <span>Student Passwords</span>
                     </button>
                   )}
 

@@ -18,6 +18,7 @@ import {
   generatePrintableStudentAnswerHtml,
   isOptionSelected,
   isOptionCorrectKey,
+  getOptionDisplayState,
   cleanOptionText,
   cleanQuestionPrompt,
 } from './TeacherGradeModal';
@@ -405,29 +406,32 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                           const letter = String.fromCharCode(65 + optIdx);
                           const optText = typeof opt === 'string' ? opt : (opt?.text || String(opt));
                           const displayOptText = cleanOptionText(optText);
-                          const isStudentSelected = isOptionSelected(q.studentAnswer, optText, optIdx, q.selectedOptionId);
-                          const isKey = isOptionCorrectKey(q.correctAnswer, optText, optIdx);
+                          const { isStudent: isStudentSelected, isKey, isStudentRight, isStudentWrong } = getOptionDisplayState(
+                            { ...q, options: questionOptions },
+                            optText,
+                            optIdx
+                          );
 
                           return (
                             <div
                               key={optIdx}
                               className={`p-2 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 transition ${
-                                isStudentSelected && isKey
+                                isStudentRight
                                   ? 'bg-[var(--surface-higher)] border-emerald-500/50 text-emerald-600 dark:text-emerald-400 font-semibold'
-                                  : isStudentSelected && !isKey
+                                  : isStudentWrong
                                   ? 'bg-[var(--surface-higher)] border-rose-500/40 text-rose-500 font-semibold'
-                                  : isKey
+                                  : !isStudentSelected && isKey
                                   ? 'bg-[var(--surface-higher)] border-[var(--accent)]/30 text-[var(--accent)]'
                                   : 'bg-[var(--surface-higher)] border-[var(--border)] text-[var(--ink-muted)]'
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0 flex-1 font-sans">
                                 <span className={`w-4 h-4 rounded-full flex items-center justify-center font-bold text-[9px] shrink-0 border ${
-                                  isStudentSelected && isKey
+                                  isStudentRight
                                     ? 'bg-emerald-500 text-white border-emerald-500'
-                                    : isStudentSelected && !isKey
+                                    : isStudentWrong
                                     ? 'bg-rose-500 text-white border-rose-500'
-                                    : isKey
+                                    : !isStudentSelected && isKey
                                     ? 'bg-[var(--surface)] text-[var(--accent)] border-[var(--accent)]/40'
                                     : 'bg-[var(--surface)] text-[var(--ink-muted)] border-[var(--border)]'
                                 }`}>
@@ -436,10 +440,10 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                                 <span className="break-words whitespace-normal flex-1 min-w-0">{displayOptText}</span>
                               </div>
                               <div className="shrink-0 flex items-center gap-1 font-mono text-[8.5px] uppercase tracking-wider">
-                                {isStudentSelected && isKey && (
+                                {isStudentRight && (
                                   <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">Your Answer ✓</span>
                                 )}
-                                {isStudentSelected && !isKey && (
+                                {isStudentWrong && (
                                   <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 border border-rose-500/30">Your Answer ✕</span>
                                 )}
                                 {!isStudentSelected && isKey && (

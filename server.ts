@@ -155,6 +155,48 @@ async function getInstitutionName(): Promise<string> {
   });
 }
 
+async function getTimerEnabled(): Promise<boolean> {
+  return cachedRead('settings:timer_enabled', 15000, async () => {
+    try {
+      const { rows } = await pool.query(`SELECT value FROM settings WHERE key = 'timer_enabled' LIMIT 1`);
+      if (rows.length === 0) return true;
+      return String(rows[0].value).trim().toLowerCase() !== 'false';
+    } catch {
+      return true;
+    }
+  });
+}
+
+async function getPasscodeLockoutEnabled(): Promise<boolean> {
+  return cachedRead('settings:passcode_lockout_enabled', 15000, async () => {
+    try {
+      const { rows } = await pool.query(`SELECT value FROM settings WHERE key = 'passcode_lockout_enabled' LIMIT 1`);
+      if (rows.length === 0) return true;
+      return String(rows[0].value).trim().toLowerCase() !== 'false';
+    } catch {
+      return true;
+    }
+  });
+}
+
+const publicSseClients = new Set<express.Response>();
+
+function broadcastPublicSettingEvent(eventName: string, payload: unknown): void {
+  if (publicSseClients.size === 0) return;
+  const msg = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const clientRes of Array.from(publicSseClients)) {
+    if (clientRes.writableEnded || clientRes.destroyed) {
+      publicSseClients.delete(clientRes);
+      continue;
+    }
+    try {
+      clientRes.write(msg);
+    } catch {
+      publicSseClients.delete(clientRes);
+    }
+  }
+}
+
 async function getCanonicalQuestionsCached(quizId: string): Promise<any[]> {
   return cachedRead(`canonical_questions:${quizId}`, 30000, async () => {
     const { rows } = await pool.query(
@@ -527,24 +569,49 @@ function getAttemptKeys(req: express.Request, scope: AuthScope, accountIdentifie
   const cleanAccount = accountIdentifier ? accountIdentifier.trim().toLowerCase().slice(0, 60) : '';
 
   const keys = new Set<string>();
-  if (rawDeviceId) keys.add(`${scope}:dev:${rawDeviceId}`);
-  if (rawFingerprint) keys.add(`${scope}:fp:${rawFingerprint}`);
 
-  if (scope === 'admin' || scope === 'class') {
-    // Admin gate & Class portal lock device, browser fingerprint, and IP so browser refresh, incognito, or switching classes/browsers all wait 2 mins
+  if (scope === 'admin') {
+    if (rawDeviceId) keys.add(`${scope}:dev:${rawDeviceId}`);
+    if (rawFingerprint) keys.add(`${scope}:fp:${rawFingerprint}`);
     keys.add(`${scope}:ip:${ip}`);
     if (cleanAccount) {
       keys.add(`${scope}:ipacct:${ip}:${cleanAccount}`);
     }
+    return Array.from(keys);
+  }
+
+  // Class & Student passcodes: strictly isolate per browser Device ID (`edunexus_did`) so shared school Wi-Fi IPs
+  // or identical computer-lab hardware/screen fingerprints NEVER lock out innocent students before they even try a password.
+  if (scope === 'class') {
+    if (rawDeviceId) {
+      if (cleanAccount) {
+        keys.add(`class:devacct:${rawDeviceId}:${cleanAccount}`);
+      } else {
+        keys.add(`class:dev:${rawDeviceId}`);
+      }
+    } else if (rawFingerprint) {
+      if (cleanAccount) {
+        keys.add(`class:fpacct:${rawFingerprint}:${cleanAccount}`);
+      } else {
+        keys.add(`class:fp:${rawFingerprint}`);
+      }
+    } else if (cleanAccount) {
+      keys.add(`class:ipacct:${ip}:${cleanAccount}`);
+    } else {
+      keys.add(`class:ip:${ip}`);
+    }
+    return Array.from(keys);
+  }
+
+  // Student ID passcode login: isolated strictly to this browser's Device ID
+  if (rawDeviceId) {
+    keys.add(`student:dev:${rawDeviceId}`);
+  } else if (rawFingerprint) {
+    keys.add(`student:fp:${rawFingerprint}`);
+  } else if (cleanAccount) {
+    keys.add(`student:ipacct:${ip}:${cleanAccount}`);
   } else {
-    // Student login: lock device, browser fingerprint (consistent across normal + incognito), and IP+account
-    if (cleanAccount) {
-      keys.add(`${scope}:ipacct:${ip}:${cleanAccount}`);
-    }
-    if (!rawDeviceId && !rawFingerprint) {
-      // Raw API / curl requests without browser device headers
-      keys.add(`${scope}:ip:${ip}`);
-    }
+    keys.add(`student:ip:${ip}`);
   }
   return Array.from(keys);
 }
@@ -713,12 +780,22 @@ async function initDatabase() {
         id VARCHAR(100) PRIMARY KEY,
         name TEXT NOT NULL,
         section TEXT,
+        section_count INTEGER NOT NULL DEFAULT 0,
         description TEXT,
         color TEXT,
         icon TEXT,
         password TEXT
       );
     `);
+
+    const secColCheck = await client.query(`
+      SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'classes' AND column_name = 'section_count'
+    `);
+    const isNewSectionCountCol = secColCheck.rows.length === 0;
+    if (isNewSectionCountCol) {
+      await client.query(`ALTER TABLE classes ADD COLUMN IF NOT EXISTS section_count INTEGER NOT NULL DEFAULT 0`);
+    }
 
     // 2. Subjects Table
     await client.query(`
@@ -1139,10 +1216,22 @@ async function initDatabase() {
     // Remove legacy weak plaintext admin_pin if present
     await client.query(`DELETE FROM settings WHERE key = 'admin_pin'`);
 
-    // Seed global institution/school display name if not yet set
+    // Seed global institution/school display name & timer feature flag if not yet set
     await client.query(
       `INSERT INTO settings (key, value) VALUES ('institution_name', $1) ON CONFLICT (key) DO NOTHING`,
       [DEFAULT_INSTITUTION_NAME]
+    );
+    await client.query(
+      `INSERT INTO settings (key, value) VALUES ('timer_enabled', 'true') ON CONFLICT (key) DO NOTHING`
+    );
+    await client.query(
+      `INSERT INTO settings (key, value) VALUES ('passcode_lockout_enabled', 'true') ON CONFLICT (key) DO NOTHING`
+    );
+    // Purge any legacy shared-IP or shared-fingerprint lockout keys on class/student scopes so students on shared Wi-Fi or lab PCs are never pre-locked
+    await client.query(
+      `DELETE FROM login_attempts
+       WHERE scope IN ('class', 'student')
+         AND (attempt_key LIKE '%:ip:%' OR attempt_key LIKE '%:ipacct:%' OR attempt_key LIKE '%:fp:%')`
     );
 
     // Check if classes exist, if not seed initial classes
@@ -1151,9 +1240,26 @@ async function initDatabase() {
       console.log('Seeding initial classes into PostgreSQL database...');
       for (const c of INITIAL_CLASSES) {
         await client.query(
-          `INSERT INTO classes (id, name, section, description, color, icon, password) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [c.id, c.name, c.section, c.description, c.color, c.icon, c.password || '']
+          `INSERT INTO classes (id, name, section, section_count, description, color, icon, password) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [c.id, c.name, c.section, 0, c.description, c.color, c.icon, c.password || '']
         );
+      }
+    } else if (isNewSectionCountCol) {
+      // One-time backfill of systematic section_count from existing valid student sections (A-F)
+      const { rows: stuSecRows } = await client.query(`
+        SELECT class_id, MAX(ASCII(UPPER(TRIM(section))) - 64) AS max_sec
+        FROM students
+        WHERE UPPER(TRIM(COALESCE(section, ''))) ~ '^[A-F]$'
+        GROUP BY class_id
+      `);
+      for (const r of stuSecRows) {
+        const inferredCount = Math.max(0, Math.min(6, Number(r.max_sec || 0)));
+        if (inferredCount > 0) {
+          await client.query(
+            `UPDATE classes SET section_count = $1 WHERE id = $2 AND COALESCE(section_count, 0) = 0`,
+            [inferredCount, r.class_id]
+          );
+        }
       }
     }
 
@@ -1228,22 +1334,39 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+function normalizeSectionCount(val: any): number {
+  const num = Math.floor(Number(val));
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(10, num);
+}
+
+function buildSectionLabels(count: number): string[] {
+  const n = normalizeSectionCount(count);
+  return Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i));
+}
+
 // 1. Classes API
 app.get('/api/classes', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const isAdminCaller = getAuthUser(req)?.role === 'admin';
     const classes = await cachedRead(`classes:all:${isAdminCaller ? 'admin' : 'public'}`, 30000, async () => {
       const { rows } = await pool.query(`SELECT * FROM classes ORDER BY name ASC`);
-      return rows.map(r => ({
-        id: r.id,
-        name: r.name,
-        section: r.section,
-        description: r.description,
-        color: r.color,
-        icon: r.icon,
-        hasPassword: Boolean(r.password && String(r.password).trim()),
-        ...(isAdminCaller ? { password: r.password } : {})
-      }));
+      return rows.map(r => {
+        const secCount = normalizeSectionCount(r.section_count);
+        return {
+          id: r.id,
+          name: r.name,
+          section: r.section,
+          sectionCount: secCount,
+          sections: buildSectionLabels(secCount),
+          description: r.description,
+          color: r.color,
+          icon: r.icon,
+          hasPassword: Boolean(r.password && String(r.password).trim()),
+          ...(isAdminCaller ? { password: r.password } : {})
+        };
+      });
     });
     res.json(classes);
   } catch (err: any) {
@@ -1251,19 +1374,24 @@ app.get('/api/classes', async (req, res) => {
   }
 });
 
-// Verify class portal passcode server-side with persistent 5-attempt / 2-minute lockout protection
+// Verify class portal passcode server-side with configurable persistent lockout protection
 app.post('/api/classes/:id/verify', async (req, res) => {
   try {
     const { id } = req.params;
+    const lockoutEnabled = await getPasscodeLockoutEnabled();
     const keys = getAttemptKeys(req, 'class', id);
-    const lockState = await checkLoginLockout(keys);
-    if (lockState.locked) {
-      return res.status(429).json({
-        error: `Too many failed attempts. Access temporarily locked for ${lockState.retryAfterSeconds}s.`,
-        retryAfterSeconds: lockState.retryAfterSeconds,
-        lockedUntil: lockState.lockedUntil,
-        remainingAttempts: 0,
-      });
+
+    if (lockoutEnabled) {
+      const lockState = await checkLoginLockout(keys);
+      if (lockState.locked) {
+        return res.status(429).json({
+          error: `Too many failed attempts. Access temporarily locked for ${lockState.retryAfterSeconds}s.`,
+          retryAfterSeconds: lockState.retryAfterSeconds,
+          lockedUntil: lockState.lockedUntil,
+          remainingAttempts: 0,
+          lockoutEnabled: true,
+        });
+      }
     }
 
     const { password } = req.body || {};
@@ -1275,19 +1403,24 @@ app.post('/api/classes/:id/verify', async (req, res) => {
     const expected = (cls.password || '').trim();
     if (!expected || constantTimeEquals(String(password || '').trim(), expected)) {
       await clearLoginFailures(keys);
-      return res.json({ success: true, classId: cls.id });
+      return res.json({ success: true, classId: cls.id, lockoutEnabled });
     }
 
-    const failState = await recordLoginFailure(keys, 'class');
-    if (failState.locked) {
-      return res.status(429).json({
-        error: `Too many failed attempts. Access temporarily locked for ${failState.retryAfterSeconds}s.`,
-        retryAfterSeconds: failState.retryAfterSeconds,
-        lockedUntil: failState.lockedUntil,
-      });
+    if (lockoutEnabled) {
+      const failState = await recordLoginFailure(keys, 'class');
+      if (failState.locked) {
+        return res.status(429).json({
+          error: `Too many failed attempts. Access temporarily locked for ${failState.retryAfterSeconds}s.`,
+          retryAfterSeconds: failState.retryAfterSeconds,
+          lockedUntil: failState.lockedUntil,
+          lockoutEnabled: true,
+        });
+      }
     }
+
     return res.status(401).json({
       error: `Invalid passcode for ${cls.name}.`,
+      lockoutEnabled,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1296,21 +1429,24 @@ app.post('/api/classes/:id/verify', async (req, res) => {
 
 app.post('/api/classes', requireAdmin, async (req, res) => {
   try {
-    const { id, name, section, description, color, icon, password } = req.body;
+    const { id, name, section, sectionCount, sections, description, color, icon, password } = req.body;
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Class name is required' });
     }
     const classId = id || `class-${Date.now()}`;
+    const resolvedSectionCount = normalizeSectionCount(
+      sectionCount !== undefined ? sectionCount : Array.isArray(sections) ? sections.length : 0
+    );
     await pool.query(
-      `INSERT INTO classes (id, name, section, description, color, icon, password)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO classes (id, name, section, section_count, description, color, icon, password)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (id) DO UPDATE SET
-       name = EXCLUDED.name, section = EXCLUDED.section, description = EXCLUDED.description,
-       color = EXCLUDED.color, icon = EXCLUDED.icon, password = EXCLUDED.password`,
-      [classId, String(name).trim(), section || '', description || '', color || '', icon || 'BookOpen', password || '']
+       name = EXCLUDED.name, section = EXCLUDED.section, section_count = EXCLUDED.section_count,
+       description = EXCLUDED.description, color = EXCLUDED.color, icon = EXCLUDED.icon, password = EXCLUDED.password`,
+      [classId, String(name).trim(), section || '', resolvedSectionCount, description || '', color || '', icon || 'BookOpen', password || '']
     );
     invalidateCachePrefix('classes:');
-    res.json({ success: true, id: classId });
+    res.json({ success: true, id: classId, sectionCount: resolvedSectionCount, sections: buildSectionLabels(resolvedSectionCount) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1319,16 +1455,19 @@ app.post('/api/classes', requireAdmin, async (req, res) => {
 app.put('/api/classes/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, section, description, color, icon, password } = req.body;
+    const { name, section, sectionCount, sections, description, color, icon, password } = req.body;
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Class name is required' });
     }
+    const resolvedSectionCount = normalizeSectionCount(
+      sectionCount !== undefined ? sectionCount : Array.isArray(sections) ? sections.length : 0
+    );
     await pool.query(
-      `UPDATE classes SET name = $1, section = $2, description = $3, color = $4, icon = $5, password = $6 WHERE id = $7`,
-      [String(name).trim(), section || '', description || '', color || '', icon || 'BookOpen', password || '', id]
+      `UPDATE classes SET name = $1, section = $2, section_count = $3, description = $4, color = $5, icon = $6, password = $7 WHERE id = $8`,
+      [String(name).trim(), section || '', resolvedSectionCount, description || '', color || '', icon || 'BookOpen', password || '', id]
     );
     invalidateCachePrefix('classes:');
-    res.json({ success: true });
+    res.json({ success: true, sectionCount: resolvedSectionCount, sections: buildSectionLabels(resolvedSectionCount) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1563,9 +1702,20 @@ app.get('/api/auth/lockout-status', async (req, res) => {
     const rawScope = String(req.query.scope || 'student');
     const scope: AuthScope = rawScope === 'admin' || rawScope === 'class' ? rawScope : 'student';
     const account = typeof req.query.account === 'string' ? req.query.account : undefined;
+    const lockoutEnabled = scope === 'admin' ? true : await getPasscodeLockoutEnabled();
+    if (!lockoutEnabled) {
+      return res.json({
+        locked: false,
+        retryAfterSeconds: 0,
+        lockedUntil: 0,
+        failures: 0,
+        remainingAttempts: MAX_LOGIN_ATTEMPTS,
+        lockoutEnabled: false,
+      });
+    }
     const keys = getAttemptKeys(req, scope, account);
     const status = await checkLoginLockout(keys);
-    res.json(status);
+    res.json({ ...status, lockoutEnabled: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1649,6 +1799,119 @@ app.put('/api/settings/institution', requireAdmin, async (req, res) => {
     );
     invalidateCachePrefix('settings:');
     res.json({ success: true, institutionName: cleanInstitutionName });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/settings/public-stream', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof (res as any).flushHeaders === 'function') {
+    (res as any).flushHeaders();
+  }
+
+  publicSseClients.add(res);
+
+  try {
+    const [passcodeLockoutEnabled, timerEnabled] = await Promise.all([
+      getPasscodeLockoutEnabled(),
+      getTimerEnabled(),
+    ]);
+    if (!res.writableEnded && !res.destroyed) {
+      res.write(
+        `event: settings:passcode-lockout\ndata: ${JSON.stringify({ passcodeLockoutEnabled, ts: Date.now() })}\n\n`
+      );
+      res.write(
+        `event: settings:timer\ndata: ${JSON.stringify({ timerEnabled, ts: Date.now() })}\n\n`
+      );
+    }
+  } catch {
+    // ignore initial write error
+  }
+
+  const keepAlive = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      clearInterval(keepAlive);
+      publicSseClients.delete(res);
+      return;
+    }
+    try {
+      res.write(`: heartbeat ${Date.now()}\n\n`);
+    } catch {
+      clearInterval(keepAlive);
+      publicSseClients.delete(res);
+    }
+  }, 20000);
+
+  const cleanup = () => {
+    clearInterval(keepAlive);
+    publicSseClients.delete(res);
+  };
+  req.on('close', cleanup);
+  req.on('error', cleanup);
+  res.on('error', cleanup);
+});
+
+app.get('/api/settings/passcode-lockout', async (_req, res) => {
+  try {
+    const passcodeLockoutEnabled = await getPasscodeLockoutEnabled();
+    res.json({ passcodeLockoutEnabled });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/settings/passcode-lockout', requireAdmin, async (req, res) => {
+  try {
+    const raw = req.body?.passcodeLockoutEnabled ?? req.body?.enabled;
+    const nextEnabled = Boolean(raw);
+    await pool.query(
+      `INSERT INTO settings (key, value) VALUES ('passcode_lockout_enabled', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [nextEnabled ? 'true' : 'false']
+    );
+    if (!nextEnabled) {
+      await pool.query(`DELETE FROM login_attempts WHERE scope IN ('class', 'student')`).catch(() => {});
+    }
+    invalidateCachePrefix('settings:');
+    broadcastPublicSettingEvent('settings:passcode-lockout', {
+      passcodeLockoutEnabled: nextEnabled,
+      ts: Date.now(),
+    });
+    res.json({ success: true, passcodeLockoutEnabled: nextEnabled });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/settings/timer', async (_req, res) => {
+  try {
+    const timerEnabled = await getTimerEnabled();
+    res.json({ timerEnabled });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/settings/timer', requireAdmin, async (req, res) => {
+  try {
+    const nextEnabled = Boolean(req.body?.timerEnabled);
+    await pool.query(
+      `INSERT INTO settings (key, value) VALUES ('timer_enabled', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [nextEnabled ? 'true' : 'false']
+    );
+    invalidateCachePrefix('settings:');
+    invalidateCachePrefix('quizzes:');
+    invalidateCachePrefix('quiz:');
+    broadcastPublicSettingEvent('settings:timer', {
+      timerEnabled: nextEnabled,
+      ts: Date.now(),
+    });
+    res.json({ success: true, timerEnabled: nextEnabled });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2076,6 +2339,7 @@ function mapDbQuestion(row: any, isStudent: boolean = false) {
 // Get all quizzes (Batched question fetch + singleflight cache — zero N+1 queries; strict server answer-key stripping)
 app.get('/api/quizzes', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const { classId, subject, isStudent } = req.query;
     const callerIsAdmin = getAuthUser(req)?.role === 'admin';
     const studentMode = !callerIsAdmin || isStudent === 'true';
@@ -2116,13 +2380,14 @@ app.get('/api/quizzes', async (req, res) => {
         qMap.set(item.quiz_id, list);
       }
 
+      const timerEnabled = await getTimerEnabled();
       return quizRows.map((qRow) => ({
         id: qRow.id,
         title: qRow.title,
         description: qRow.description,
         classId: qRow.class_id,
         subject: qRow.subject,
-        timeLimitMinutes: Number(qRow.time_limit_minutes || 0),
+        timeLimitMinutes: studentMode && !timerEnabled ? 0 : Number(qRow.time_limit_minutes || 0),
         totalPoints: Number(qRow.total_points || 0),
         isPublished: qRow.is_published,
         createdAt: qRow.created_at,
@@ -2141,6 +2406,7 @@ app.get('/api/quizzes', async (req, res) => {
 // Get single quiz (cached & coalesced; NEVER returns answer keys unless caller holds verified Admin token)
 app.get('/api/quizzes/:id', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const { id } = req.params;
     const callerIsAdmin = getAuthUser(req)?.role === 'admin';
     const studentMode = !callerIsAdmin || req.query.isStudent === 'true';
@@ -2153,10 +2419,10 @@ app.get('/api/quizzes/:id', async (req, res) => {
       const qRow = quizRows[0];
       if (studentMode && !qRow.is_published) return null;
 
-      const { rows: qItems } = await pool.query(
-        `SELECT * FROM questions WHERE quiz_id = $1 ORDER BY order_index ASC, id ASC`,
-        [id]
-      );
+      const [{ rows: qItems }, timerEnabled] = await Promise.all([
+        pool.query(`SELECT * FROM questions WHERE quiz_id = $1 ORDER BY order_index ASC, id ASC`, [id]),
+        getTimerEnabled(),
+      ]);
 
       return {
         id: qRow.id,
@@ -2164,7 +2430,7 @@ app.get('/api/quizzes/:id', async (req, res) => {
         description: qRow.description,
         classId: qRow.class_id,
         subject: qRow.subject,
-        timeLimitMinutes: Number(qRow.time_limit_minutes || 0),
+        timeLimitMinutes: studentMode && !timerEnabled ? 0 : Number(qRow.time_limit_minutes || 0),
         totalPoints: Number(qRow.total_points || 0),
         isPublished: qRow.is_published,
         createdAt: qRow.created_at,
@@ -2247,43 +2513,143 @@ app.post('/api/quizzes', requireAdmin, async (req, res) => {
       takenIds = new Set(conflicting.map((r: any) => String(r.id)));
     }
 
+    const insertedQuestions: any[] = [];
     for (const [idx, q] of questionList.entries()) {
       const rawId = q.id ? String(q.id) : '';
       const qId = rawId && !takenIds.has(rawId)
         ? rawId
         : `q-${quizId}-${idx + 1}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
       takenIds.add(qId);
+      const qType = q.type || 'question_answer';
+      const qText = q.questionText || '';
+      const qImg = q.imageUrl || '';
+      const qPts = Number(q.points || 1);
+      const qOptsJson = q.options ? JSON.stringify(q.options) : null;
+      const qMatchJson = (q.matchingPairs || (q as any).matching_pairs) ? JSON.stringify(q.matchingPairs || (q as any).matching_pairs) : null;
+      const qBlankTmpl = q.blankTemplate || '';
+      const qBlankItemsJson = (q.blankItems || (q as any).blank_items) ? JSON.stringify(q.blankItems || (q as any).blank_items) : null;
+      const qSubQJson = (q.subQuestions || (q as any).sub_questions) ? JSON.stringify(q.subQuestions || (q as any).sub_questions) : null;
+      const qCorrect = q.correctAnswer || '';
+      const qRubric = q.gradingRubric || '';
+      const qOrder = q.orderIndex ?? idx;
+
       await client.query(
         `INSERT INTO questions (id, quiz_id, type, question_text, image_url, points, options, matching_pairs, blank_template, blank_items, sub_questions, correct_answer, grading_rubric, order_index)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           qId,
           quizId,
-          q.type || 'question_answer',
-          q.questionText || '',
-          q.imageUrl || '',
-          Number(q.points || 1),
-          q.options ? JSON.stringify(q.options) : null,
-          (q.matchingPairs || (q as any).matching_pairs) ? JSON.stringify(q.matchingPairs || (q as any).matching_pairs) : null,
-          q.blankTemplate || '',
-          (q.blankItems || (q as any).blank_items) ? JSON.stringify(q.blankItems || (q as any).blank_items) : null,
-          (q.subQuestions || (q as any).sub_questions) ? JSON.stringify(q.subQuestions || (q as any).sub_questions) : null,
-          q.correctAnswer || '',
-          q.gradingRubric || '',
-          q.orderIndex ?? idx
+          qType,
+          qText,
+          qImg,
+          qPts,
+          qOptsJson,
+          qMatchJson,
+          qBlankTmpl,
+          qBlankItemsJson,
+          qSubQJson,
+          qCorrect,
+          qRubric,
+          qOrder
         ]
       );
+      insertedQuestions.push({
+        id: qId,
+        quiz_id: quizId,
+        type: qType,
+        question_text: qText,
+        image_url: qImg,
+        points: qPts,
+        options: qOptsJson,
+        matching_pairs: qMatchJson,
+        blank_template: qBlankTmpl,
+        blank_items: qBlankItemsJson,
+        sub_questions: qSubQJson,
+        correct_answer: qCorrect,
+        grading_rubric: qRubric,
+        order_index: qOrder,
+      });
     }
+
+    const regradedSubmissionsCount = await regradeSubmissionsForQuiz(client, quizId, insertedQuestions, {
+      forceAllObjectives: false,
+      quizTitle: String(title).trim(),
+      quizSubject: subject,
+    });
 
     await client.query('COMMIT');
     invalidateCachePrefix('quizzes:');
     invalidateCachePrefix(`quiz:${quizId}:`);
     invalidateCachePrefix(`canonical_questions:${quizId}`);
     invalidateCachePrefix(`quiz_meta:${quizId}`);
-    res.json({ success: true, id: quizId, totalPoints });
+    res.json({ success: true, id: quizId, totalPoints, regradedSubmissionsCount });
   } catch (err: any) {
     try { await client.query('ROLLBACK'); } catch {}
     console.error('Error saving quiz:', err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Toggle per-quiz timer ON/OFF (Teacher / Admin Only)
+app.patch('/api/quizzes/:id/timer', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const enabled = Boolean(req.body?.enabled);
+    const requestedMinutes = Number(req.body?.timeLimitMinutes);
+    const nextMinutes = enabled
+      ? Math.max(1, Math.min(360, Number.isFinite(requestedMinutes) && requestedMinutes > 0 ? Math.round(requestedMinutes) : 30))
+      : 0;
+
+    const { rows } = await pool.query(
+      `UPDATE quizzes SET time_limit_minutes = $1 WHERE id = $2 RETURNING id, time_limit_minutes`,
+      [nextMinutes, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Quiz not found' });
+    }
+    if (enabled) {
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('timer_enabled', 'true')
+         ON CONFLICT (key) DO UPDATE SET value = 'true'`
+      );
+      invalidateCachePrefix('settings:');
+    }
+    invalidateCachePrefix('quizzes:');
+    invalidateCachePrefix(`quiz:${id}:`);
+    res.json({ success: true, id, timeLimitMinutes: Number(rows[0].time_limit_minutes || 0) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Re-evaluate existing submissions for a quiz against its updated answer keys (Teacher / Admin Only)
+app.post('/api/quizzes/:id/regrade', requireAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const forceAllObjectives = req.body?.forceAllObjectives !== false;
+    const { rows: qzRows } = await client.query(`SELECT id, title, subject FROM quizzes WHERE id = $1`, [id]);
+    if (qzRows.length === 0) {
+      return res.status(404).json({ error: 'Quiz not found' });
+    }
+    const { rows: qRows } = await client.query(
+      `SELECT * FROM questions WHERE quiz_id = $1 ORDER BY order_index ASC, id ASC`,
+      [id]
+    );
+
+    await client.query('BEGIN');
+    const updatedCount = await regradeSubmissionsForQuiz(client, id, qRows, {
+      forceAllObjectives,
+      quizTitle: qzRows[0].title,
+      quizSubject: qzRows[0].subject,
+    });
+    await client.query('COMMIT');
+    res.json({ success: true, updatedCount });
+  } catch (err: any) {
+    try { await client.query('ROLLBACK'); } catch {}
+    console.error('Error regrading quiz submissions:', err);
     res.status(500).json({ error: err.message });
   } finally {
     client.release();
@@ -3612,6 +3978,206 @@ Respond in pure JSON.
   }
 });
 
+// Helper: Re-evaluate existing quiz submissions whenever a quiz's answer key / questions are updated
+async function regradeSubmissionsForQuiz(
+  client: any,
+  quizId: string,
+  updatedQuestions: any[],
+  opts?: { forceAllObjectives?: boolean; quizTitle?: string; quizSubject?: string }
+): Promise<number> {
+  if (!quizId || !Array.isArray(updatedQuestions) || updatedQuestions.length === 0) return 0;
+
+  const { rows: subs } = await client.query(
+    `SELECT * FROM quiz_submissions WHERE quiz_id = $1`,
+    [quizId]
+  );
+  if (subs.length === 0) return 0;
+
+  const stuMetaMap = await getStudentMetaMapCached().catch(() => null);
+  const questionsSnapshot = updatedQuestions.map((item) => mapDbQuestion(item, false));
+  const OBJECTIVE_TYPES = new Set([
+    'mcq',
+    'true_false',
+    'fill_blanks',
+    'fill_in_the_blank',
+    'match_following',
+    'match_the_following',
+  ]);
+
+  let updatedCount = 0;
+
+  for (const sub of subs) {
+    let studentAnswers: Record<string, any> = {};
+    try {
+      studentAnswers = typeof sub.student_answers === 'string'
+        ? JSON.parse(sub.student_answers)
+        : (sub.student_answers || {});
+    } catch {}
+
+    const optSelections: Record<string, string> =
+      studentAnswers && typeof studentAnswers.__optionSelections === 'object'
+        ? studentAnswers.__optionSelections
+        : {};
+    const subOptSelections: Record<string, Record<string, string>> =
+      studentAnswers && typeof studentAnswers.__subOptionSelections === 'object'
+        ? studentAnswers.__subOptionSelections
+        : {};
+
+    let parsedEval: any = {};
+    try {
+      parsedEval = typeof sub.ai_evaluation === 'string'
+        ? JSON.parse(sub.ai_evaluation)
+        : (sub.ai_evaluation || {});
+    } catch {}
+    if (!parsedEval || typeof parsedEval !== 'object') parsedEval = {};
+
+    const prevQuestions: any[] = Array.isArray(parsedEval.questions) ? parsedEval.questions : [];
+    const prevById = new Map<string, any>();
+    for (const pq of prevQuestions) {
+      if (pq?.questionId) prevById.set(String(pq.questionId), pq);
+    }
+
+    let anyQuestionChanged = false;
+    const nextQuestions = updatedQuestions.map((q: any, idx: number) => {
+      const qId = String(q.id);
+      let prevQ = prevById.get(qId);
+      if (!prevQ && prevQuestions[idx]) {
+        const cand = prevQuestions[idx];
+        if (normalizeText(cand.questionText) === normalizeText(q.question_text || q.questionText)) {
+          prevQ = cand;
+        }
+      }
+
+      const rawStudentAns = studentAnswers[qId] !== undefined
+        ? studentAnswers[qId]
+        : prevQ?.studentAnswer;
+      const selOptId = prevQ?.selectedOptionId || optSelections[qId];
+      const selSubOpt = subOptSelections[qId];
+
+      const fresh = evaluateSingleQuestion(q, rawStudentAns, idx, selOptId, selSubOpt);
+      const qType = String(q.type || 'question_answer');
+      const isObj =
+        OBJECTIVE_TYPES.has(qType) ||
+        (qType === 'picture_question' && (
+          (Array.isArray(fresh.options) && fresh.options.length > 0) ||
+          (Array.isArray(fresh.subEvaluations) && fresh.subEvaluations.length > 0)
+        ));
+
+      if (!prevQ) {
+        anyQuestionChanged = true;
+        return fresh;
+      }
+
+      const prevKey = String(prevQ.correctAnswer || '').trim();
+      const newKey = String(fresh.correctAnswer || '').trim();
+      const keyChanged =
+        normalizeText(prevKey) !== normalizeText(newKey) ||
+        (prevKey === '' && newKey !== '') ||
+        JSON.stringify(prevQ.options || []) !== JSON.stringify(fresh.options || []) ||
+        JSON.stringify(prevQ.matchingPairs || []) !== JSON.stringify(fresh.matchingPairs || []) ||
+        JSON.stringify(prevQ.blankItems || []) !== JSON.stringify(fresh.blankItems || []) ||
+        Number(prevQ.maxPoints || 1) !== Number(fresh.maxPoints || 1);
+
+      if (isObj && (opts?.forceAllObjectives || keyChanged)) {
+        if (
+          prevQ.pointsAwarded !== fresh.pointsAwarded ||
+          prevQ.isCorrect !== fresh.isCorrect ||
+          prevKey !== newKey ||
+          JSON.stringify(prevQ.subEvaluations || []) !== JSON.stringify(fresh.subEvaluations || []) ||
+          JSON.stringify(prevQ.options || []) !== JSON.stringify(fresh.options || [])
+        ) {
+          anyQuestionChanged = true;
+        }
+        return {
+          ...fresh,
+          imageUrl: fresh.imageUrl || prevQ.imageUrl,
+          gradingRubric: fresh.gradingRubric || prevQ.gradingRubric,
+        };
+      }
+
+      const maxPts = Number(fresh.maxPoints || 1);
+      const keptAwarded = Math.min(maxPts, Math.max(0, Number(prevQ.pointsAwarded ?? fresh.pointsAwarded ?? 0)));
+      const keptCorr = keptAwarded >= maxPts ? true : keptAwarded > 0 ? 'partial' : false;
+      if (newKey !== prevKey || keptAwarded !== Number(prevQ.pointsAwarded || 0)) {
+        anyQuestionChanged = true;
+      }
+      return {
+        ...prevQ,
+        questionId: qId,
+        questionText: fresh.questionText || prevQ.questionText,
+        type: fresh.type || prevQ.type,
+        imageUrl: fresh.imageUrl || prevQ.imageUrl,
+        options: Array.isArray(fresh.options) && fresh.options.length > 0 ? fresh.options : prevQ.options,
+        matchingPairs: fresh.matchingPairs || prevQ.matchingPairs,
+        blankItems: fresh.blankItems || prevQ.blankItems,
+        blankTemplate: fresh.blankTemplate || prevQ.blankTemplate,
+        correctAnswer: newKey || prevKey,
+        gradingRubric: fresh.gradingRubric || prevQ.gradingRubric,
+        maxPoints: maxPts,
+        pointsAwarded: Number(keptAwarded.toFixed(1)),
+        isCorrect: keptCorr,
+      };
+    });
+
+    const stats = calculateQuizScore(nextQuestions);
+    const meta = stuMetaMap ? stuMetaMap.get(String(sub.student_id || ''), sub.class_id, sub.student_db_id) : undefined;
+    const liveName = meta?.name?.trim() || sub.student_name;
+
+    const prevTotal = Number(sub.total_score ?? 0);
+    const prevMax = Number(sub.max_score ?? 0);
+    const nameChanged = liveName !== sub.student_name;
+
+    if (!anyQuestionChanged && !nameChanged && prevTotal === stats.totalScore && prevMax === stats.maxScore && !opts?.forceAllObjectives) {
+      continue;
+    }
+
+    await backupSubmissionRow(client, sub, opts?.forceAllObjectives ? 'manual_key_regrade' : 'quiz_key_updated');
+
+    const nextEval = {
+      ...parsedEval,
+      submissionId: sub.id,
+      quizId: sub.quiz_id,
+      quizTitle: opts?.quizTitle || parsedEval.quizTitle || sub.quiz_title || 'Assessment',
+      subject: opts?.quizSubject || parsedEval.subject || sub.quiz_subject || 'General',
+      studentName: liveName,
+      studentId: sub.student_id,
+      studentRoll: meta?.rollNo || parsedEval.studentRoll || sub.student_roll || '-',
+      totalScore: stats.totalScore,
+      maxScore: stats.maxScore,
+      percentage: stats.percentage,
+      gradeLetter: stats.gradeLetter,
+      questions: nextQuestions,
+    };
+
+    await client.query(
+      `UPDATE quiz_submissions
+       SET ai_evaluation = $1,
+           total_score = $2,
+           max_score = $3,
+           grade_letter = $4,
+           questions_snapshot = $5,
+           student_name = $6,
+           quiz_title = COALESCE($7, quiz_title),
+           quiz_subject = COALESCE($8, quiz_subject)
+       WHERE id = $9`,
+      [
+        JSON.stringify(nextEval),
+        stats.totalScore,
+        stats.maxScore,
+        stats.gradeLetter,
+        JSON.stringify(questionsSnapshot),
+        liveName,
+        opts?.quizTitle || null,
+        opts?.quizSubject || null,
+        sub.id,
+      ]
+    );
+    updatedCount++;
+  }
+
+  return updatedCount;
+}
+
 // Helper to ensure every submission has rich question-by-question evaluation details (supports batched pre-fetched questions & self-contained questions_snapshot)
 async function ensureSubmissionEvaluation(r: any, prefetchedQuizQuestions?: any[]) {
   let parsedEval = typeof r.ai_evaluation === 'string' ? JSON.parse(r.ai_evaluation) : r.ai_evaluation;
@@ -3868,7 +4434,13 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
 
     if (authUser.role === 'admin' && studentName) {
       params.push(`%${studentName}%`);
-      query += ` AND s.student_name ILIKE $${params.length}`;
+      query += ` AND (
+        s.student_name ILIKE $${params.length}
+        OR EXISTS (
+          SELECT 1 FROM students st
+          WHERE st.id = s.student_db_id AND st.name ILIKE $${params.length}
+        )
+      )`;
     }
 
     params.push(limitParam, offsetParam);
@@ -3897,12 +4469,14 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
       const fullSubmissions = await Promise.all(rows.map(async r => {
         const parsedEval = await ensureSubmissionEvaluation(r, questionsByQuiz.get(r.quiz_id) || []);
         const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+        const resolvedName = (meta?.name && meta.name.trim()) ? meta.name.trim() : r.student_name;
         let cleanRoll = (/^[0-9]+[a-zA-Z]?$/.test(String(r.student_roll || '').trim()) && String(r.student_roll || '').trim().toLowerCase() !== String(r.student_id || '').toLowerCase().trim())
           ? String(r.student_roll).trim()
           : (meta?.rollNo || '-');
         if (!cleanRoll) cleanRoll = '-';
 
         if (parsedEval) {
+          parsedEval.studentName = resolvedName;
           parsedEval.studentRoll = cleanRoll;
           parsedEval.studentId = r.student_id;
         }
@@ -3916,7 +4490,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
           quizId: r.quiz_id,
           quizTitle: r.quiz_title,
           quizSubject: r.quiz_subject,
-          studentName: r.student_name,
+          studentName: resolvedName,
           studentRoll: cleanRoll,
           studentSection: resolvedSection,
           studentId: r.student_id,
@@ -3939,6 +4513,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
       const pct = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
       const gradeLetter = r.grade_letter || calcGradeLetter(pct);
       const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+      const resolvedName = (meta?.name && meta.name.trim()) ? meta.name.trim() : r.student_name;
       const resolvedRoll = (r.student_roll && r.student_roll !== '-' ? r.student_roll : meta?.rollNo) || '-';
       const resolvedSection = r.student_section
         ? String(r.student_section).trim().toUpperCase()
@@ -3948,7 +4523,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
         submissionId: r.id,
         quizId: r.quiz_id,
         quizTitle: r.quiz_title,
-        studentName: r.student_name,
+        studentName: resolvedName,
         studentRoll: resolvedRoll,
         studentId: r.student_id,
         classId: r.class_id || meta?.classId || '',
@@ -3967,7 +4542,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
         quizId: r.quiz_id,
         quizTitle: r.quiz_title,
         quizSubject: r.quiz_subject,
-        studentName: r.student_name,
+        studentName: resolvedName,
         studentRoll: resolvedRoll,
         studentSection: resolvedSection,
         studentId: r.student_id,
@@ -4033,12 +4608,14 @@ app.get('/api/submissions/:id', requireAuth, async (req, res) => {
       getStudentMetaMapCached().catch(() => null),
     ]);
     const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+    const resolvedName = (meta?.name && meta.name.trim()) ? meta.name.trim() : r.student_name;
     let cleanRoll = (/^[0-9]+[a-zA-Z]?$/.test(String(r.student_roll || '').trim()) && String(r.student_roll || '').trim().toLowerCase() !== String(r.student_id || '').toLowerCase().trim())
       ? String(r.student_roll).trim()
       : (meta?.rollNo || '-');
     if (!cleanRoll) cleanRoll = '-';
 
     if (parsedEval) {
+      parsedEval.studentName = resolvedName;
       parsedEval.studentRoll = cleanRoll;
       parsedEval.studentId = r.student_id;
     }
@@ -4048,7 +4625,7 @@ app.get('/api/submissions/:id', requireAuth, async (req, res) => {
       quizId: r.quiz_id,
       quizTitle: r.quiz_title,
       quizSubject: r.quiz_subject,
-      studentName: r.student_name,
+      studentName: resolvedName,
       studentRoll: cleanRoll,
       studentId: r.student_id,
       classId: r.class_id,
@@ -4370,12 +4947,14 @@ app.get('/api/print/submission/:id', requireAuth, async (req, res) => {
       getStudentMetaMapCached().catch(() => null),
     ]);
     const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+    const resolvedName = (meta?.name && meta.name.trim()) ? meta.name.trim() : r.student_name;
     let cleanRoll = resolveStudentRollNo(r.student_roll, r.student_id);
     if ((!cleanRoll || cleanRoll === '-') && meta?.rollNo) {
       cleanRoll = resolveStudentRollNo(meta.rollNo, r.student_id);
     }
 
     if (parsedEval) {
+      parsedEval.studentName = resolvedName;
       parsedEval.studentRoll = cleanRoll;
       parsedEval.studentId = r.student_id;
     }
@@ -4396,7 +4975,7 @@ app.get('/api/print/submission/:id', requireAuth, async (req, res) => {
       quizId: r.quiz_id,
       quizTitle: r.quiz_title,
       subject: r.quiz_subject,
-      studentName: r.student_name,
+      studentName: resolvedName,
       studentRoll: cleanRoll,
       studentId: r.student_id,
       classId: r.class_id,
@@ -4481,9 +5060,11 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
     if (search && String(search).trim().length > 0) {
       const qStr = String(search).toLowerCase().trim();
       filteredRows = filteredRows.filter(r => {
-        const matchesName = String(r.student_name || '').toLowerCase().includes(qStr);
+        const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+        const resolvedName = (meta?.name && meta.name.trim()) ? meta.name.trim() : String(r.student_name || '');
+        const matchesName = resolvedName.toLowerCase().includes(qStr);
         const matchesQuiz = String(r.quiz_title || '').toLowerCase().includes(qStr);
-        const matchesRoll = String(r.student_roll || r.student_id || '').toLowerCase().includes(qStr);
+        const matchesRoll = String(r.student_roll || meta?.rollNo || r.student_id || '').toLowerCase().includes(qStr);
         return matchesName || matchesQuiz || matchesRoll;
       });
     }
@@ -4539,11 +5120,13 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
       deduplicated.map(async (r) => {
         const parsedEval = await ensureSubmissionEvaluation(r, batchQMap.get(r.quiz_id) || []);
         const meta = stuMetaMap ? stuMetaMap.get(String(r.student_id || ''), r.class_id, r.student_db_id) : undefined;
+        const resolvedName = (meta?.name && meta.name.trim()) ? meta.name.trim() : r.student_name;
         let cleanRoll = resolveStudentRollNo(r.student_roll, r.student_id);
         if ((!cleanRoll || cleanRoll === '-') && meta?.rollNo) {
           cleanRoll = resolveStudentRollNo(meta.rollNo, r.student_id);
         }
         if (parsedEval) {
+          parsedEval.studentName = resolvedName;
           parsedEval.studentRoll = cleanRoll;
           parsedEval.studentId = r.student_id;
         }
@@ -4555,7 +5138,7 @@ app.get('/api/print/batch', requireAdmin, async (req, res) => {
           quizId: r.quiz_id,
           quizTitle: r.quiz_title,
           subject: r.quiz_subject,
-          studentName: r.student_name,
+          studentName: resolvedName,
           studentRoll: cleanRoll,
           studentId: r.student_id,
           classId: resolvedClassId,
@@ -4833,26 +5416,30 @@ app.post('/api/students/register', async (req, res) => {
   }
 });
 
-// Student Login (verifies encrypted or legacy password + persistent 5-attempt 2-minute lockout + signed token)
+// Student Login (verifies encrypted or legacy password + configurable persistent lockout + signed token)
 app.post('/api/students/login', async (req, res) => {
   try {
     const { studentId, password, classId } = req.body || {};
     const cleanInput = String(studentId || '').trim();
     const cleanPassword = String(password || '').trim();
+    const lockoutEnabled = await getPasscodeLockoutEnabled();
     const keys = getAttemptKeys(req, 'student', cleanInput);
 
-    const lockState = await checkLoginLockout(keys);
-    if (lockState.locked) {
-      return res.status(429).json({
-        error: `Too many failed login attempts. Temporarily locked for ${lockState.retryAfterSeconds}s.`,
-        retryAfterSeconds: lockState.retryAfterSeconds,
-        lockedUntil: lockState.lockedUntil,
-        remainingAttempts: 0,
-      });
+    if (lockoutEnabled) {
+      const lockState = await checkLoginLockout(keys);
+      if (lockState.locked) {
+        return res.status(429).json({
+          error: `Too many failed login attempts. Temporarily locked for ${lockState.retryAfterSeconds}s.`,
+          retryAfterSeconds: lockState.retryAfterSeconds,
+          lockedUntil: lockState.lockedUntil,
+          remainingAttempts: 0,
+          lockoutEnabled: true,
+        });
+      }
     }
 
     if (!cleanInput || !cleanPassword) {
-      return res.status(400).json({ error: 'Student ID or Roll No, and password are required' });
+      return res.status(400).json({ error: 'Student ID or Roll No, and password are required', lockoutEnabled });
     }
 
     const altStdId = cleanInput.toUpperCase().startsWith('STD-')
@@ -4883,35 +5470,43 @@ app.post('/api/students/login', async (req, res) => {
     const { rows } = await pool.query(query, params);
 
     if (rows.length === 0) {
-      const failState = await recordLoginFailure(keys, 'student');
-      if (failState.locked) {
-        return res.status(429).json({
-          error: `Too many failed login attempts. Temporarily locked for ${failState.retryAfterSeconds}s.`,
-          retryAfterSeconds: failState.retryAfterSeconds,
-          lockedUntil: failState.lockedUntil,
-        });
+      if (lockoutEnabled) {
+        const failState = await recordLoginFailure(keys, 'student');
+        if (failState.locked) {
+          return res.status(429).json({
+            error: `Too many failed login attempts. Temporarily locked for ${failState.retryAfterSeconds}s.`,
+            retryAfterSeconds: failState.retryAfterSeconds,
+            lockedUntil: failState.lockedUntil,
+            lockoutEnabled: true,
+          });
+        }
       }
       const baseMsg = classId && classId !== 'all'
         ? 'The account does not exist in this class.'
         : 'Student account not found. Please check your Student ID or Roll No.';
       return res.status(401).json({
         error: baseMsg,
+        lockoutEnabled,
       });
     }
 
     const verifiedMatches = rows.filter((r) => verifyPassword(cleanPassword, String(r.password || '')));
 
     if (verifiedMatches.length === 0) {
-      const failState = await recordLoginFailure(keys, 'student');
-      if (failState.locked) {
-        return res.status(429).json({
-          error: `Too many failed login attempts. Temporarily locked for ${failState.retryAfterSeconds}s.`,
-          retryAfterSeconds: failState.retryAfterSeconds,
-          lockedUntil: failState.lockedUntil,
-        });
+      if (lockoutEnabled) {
+        const failState = await recordLoginFailure(keys, 'student');
+        if (failState.locked) {
+          return res.status(429).json({
+            error: `Too many failed login attempts. Temporarily locked for ${failState.retryAfterSeconds}s.`,
+            retryAfterSeconds: failState.retryAfterSeconds,
+            lockedUntil: failState.lockedUntil,
+            lockoutEnabled: true,
+          });
+        }
       }
       return res.status(401).json({
         error: 'Incorrect password.',
+        lockoutEnabled,
       });
     }
 
@@ -5249,16 +5844,28 @@ app.put('/api/students/me/profile', requireAuth, async (req, res) => {
       ]
     );
 
-    // Keep ONLY this student's submissions and attempts synchronized (never touch other classes sharing an ID)
+    // Keep ONLY this student's submissions and attempts synchronized (both SQL columns and ai_evaluation JSONB)
     const oldStudentId = String(cur.student_id || '');
     const curClassId = String(cur.class_id || '');
+    const bareOldId = oldStudentId.replace(/^std-/i, '').trim();
+    const altOldId = oldStudentId.toLowerCase().startsWith('std-') ? bareOldId : `STD-${bareOldId}`;
     if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() || cleanName !== cur.name) {
       await client.query(
         `UPDATE quiz_submissions
-         SET student_id = $1, student_name = $2, student_db_id = COALESCE(student_db_id, $3)
+         SET student_id = $1,
+             student_name = $2,
+             student_db_id = COALESCE(student_db_id, $3),
+             ai_evaluation = CASE
+               WHEN ai_evaluation IS NOT NULL THEN ai_evaluation || jsonb_build_object('studentName', $2::text, 'studentId', $1::text)
+               ELSE ai_evaluation
+             END
          WHERE student_db_id = $3
-            OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($4) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))`,
-        [cleanStudentId, cleanName, cur.id, oldStudentId, curClassId]
+            OR (
+              student_db_id IS NULL
+              AND LOWER(TRIM(student_id)) IN (LOWER($4), LOWER($6), LOWER($7), LOWER($1))
+              AND ($5 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($5, ''))
+            )`,
+        [cleanStudentId, cleanName, cur.id, oldStudentId, curClassId, altOldId, bareOldId]
       );
 
       if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase()) {
@@ -5267,7 +5874,11 @@ app.put('/api/students/me/profile', requireAuth, async (req, res) => {
            SET student_id = $1, student_name = $2, student_db_id = COALESCE(student_db_id, $3)
            WHERE (
                qa.student_db_id = $3
-               OR (qa.student_db_id IS NULL AND LOWER(qa.student_id) = LOWER($4) AND COALESCE(NULLIF(qa.class_id, 'all'), '') IN ($5, ''))
+               OR (
+                 qa.student_db_id IS NULL
+                 AND LOWER(TRIM(qa.student_id)) IN (LOWER($4), LOWER($6), LOWER($7))
+                 AND ($5 = '' OR COALESCE(NULLIF(qa.class_id, 'all'), '') IN ($5, ''))
+               )
              )
              AND NOT EXISTS (
                SELECT 1 FROM quiz_attempts qa2
@@ -5276,15 +5887,19 @@ app.put('/api/students/me/profile', requireAuth, async (req, res) => {
                  AND LOWER(qa2.student_id) = LOWER($1)
                  AND qa2.id != qa.id
              )`,
-          [cleanStudentId, cleanName, cur.id, oldStudentId, curClassId]
+          [cleanStudentId, cleanName, cur.id, oldStudentId, curClassId, altOldId, bareOldId]
         );
       } else {
         await client.query(
           `UPDATE quiz_attempts
            SET student_name = $1, student_db_id = COALESCE(student_db_id, $2)
            WHERE student_db_id = $2
-              OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($3) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))`,
-          [cleanName, cur.id, oldStudentId, curClassId]
+              OR (
+                student_db_id IS NULL
+                AND LOWER(TRIM(student_id)) IN (LOWER($3), LOWER($5), LOWER($6))
+                AND ($4 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))
+              )`,
+          [cleanName, cur.id, oldStudentId, curClassId, altOldId, bareOldId]
         );
       }
     }
@@ -5459,9 +6074,11 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
       );
     }
 
-    // Keep ONLY this student's submissions and attempts synchronized (scoped by student_db_id & class_id)
+    // Keep ONLY this student's submissions and attempts synchronized (both SQL columns and ai_evaluation JSONB)
     const oldStudentId = String(cur.student_id || '');
     const oldClassId = String(cur.class_id || '');
+    const bareOldId = oldStudentId.replace(/^std-/i, '').trim();
+    const altOldId = oldStudentId.toLowerCase().startsWith('std-') ? bareOldId : `STD-${bareOldId}`;
     if (
       cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() ||
       cleanName !== cur.name ||
@@ -5474,10 +6091,22 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
              student_name = $2,
              student_roll = COALESCE(NULLIF($3, ''), student_roll),
              class_id = CASE WHEN class_id IS NULL OR class_id = '' OR class_id = $6 THEN $4 ELSE class_id END,
-             student_db_id = COALESCE(student_db_id, $5)
+             student_db_id = COALESCE(student_db_id, $5),
+             ai_evaluation = CASE
+               WHEN ai_evaluation IS NOT NULL THEN ai_evaluation || jsonb_build_object(
+                 'studentName', $2::text,
+                 'studentId', $1::text,
+                 'studentRoll', COALESCE(NULLIF($3::text, ''), NULLIF(student_roll, ''), ai_evaluation->>'studentRoll', '-')
+               )
+               ELSE ai_evaluation
+             END
          WHERE student_db_id = $5
-            OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($7) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($6, ''))`,
-        [cleanStudentId, cleanName, cleanRollNo, cleanClassId, id, oldClassId, oldStudentId]
+            OR (
+              student_db_id IS NULL
+              AND LOWER(TRIM(student_id)) IN (LOWER($7), LOWER($8), LOWER($9), LOWER($1))
+              AND ($6 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($6, $4, ''))
+            )`,
+        [cleanStudentId, cleanName, cleanRollNo, cleanClassId, id, oldClassId, oldStudentId, altOldId, bareOldId]
       );
 
       if (cleanStudentId.toLowerCase() !== oldStudentId.toLowerCase() || cleanClassId !== oldClassId) {
@@ -5489,7 +6118,11 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
                student_db_id = COALESCE(qa.student_db_id, $4)
            WHERE (
                qa.student_db_id = $4
-               OR (qa.student_db_id IS NULL AND LOWER(qa.student_id) = LOWER($5) AND COALESCE(NULLIF(qa.class_id, 'all'), '') IN ($6, ''))
+               OR (
+                 qa.student_db_id IS NULL
+                 AND LOWER(TRIM(qa.student_id)) IN (LOWER($5), LOWER($7), LOWER($8))
+                 AND ($6 = '' OR COALESCE(NULLIF(qa.class_id, 'all'), '') IN ($6, $3, ''))
+               )
              )
              AND NOT EXISTS (
                SELECT 1 FROM quiz_attempts qa2
@@ -5498,15 +6131,19 @@ app.put('/api/students/:id', requireAdmin, async (req, res) => {
                  AND LOWER(qa2.student_id) = LOWER($1)
                  AND qa2.id != qa.id
              )`,
-          [cleanStudentId, cleanName, cleanClassId, id, oldStudentId, oldClassId]
+          [cleanStudentId, cleanName, cleanClassId, id, oldStudentId, oldClassId, altOldId, bareOldId]
         );
       } else {
         await client.query(
           `UPDATE quiz_attempts
            SET student_name = $1, student_db_id = COALESCE(student_db_id, $2)
            WHERE student_db_id = $2
-              OR (student_db_id IS NULL AND LOWER(student_id) = LOWER($3) AND COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))`,
-          [cleanName, id, oldStudentId, oldClassId]
+              OR (
+                student_db_id IS NULL
+                AND LOWER(TRIM(student_id)) IN (LOWER($3), LOWER($5), LOWER($6))
+                AND ($4 = '' OR COALESCE(NULLIF(class_id, 'all'), '') IN ($4, ''))
+              )`,
+          [cleanName, id, oldStudentId, oldClassId, altOldId, bareOldId]
         );
       }
     }

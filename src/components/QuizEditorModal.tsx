@@ -89,6 +89,7 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
   const prevIsOpenRef = useRef<boolean>(false);
   const prevEditingQuizIdRef = useRef<string | null>(null);
+  const lastTimerMinutesRef = useRef<number>(30);
   const holdTimerRef = useRef<any>(null);
   const isHoldTriggeredRef = useRef<boolean>(false);
 
@@ -132,7 +133,11 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
         setDescription(editingQuiz.description || '');
         setClassId(editingQuiz.classId || 'all');
         setSubject(editingQuiz.subject || defaultSubject || 'Science');
-        setTimeLimitMinutes(editingQuiz.timeLimitMinutes || 0);
+        const initialMinutes = editingQuiz.timeLimitMinutes || 0;
+        setTimeLimitMinutes(initialMinutes);
+        if (initialMinutes > 0) {
+          lastTimerMinutesRef.current = initialMinutes;
+        }
         setIsPublished(editingQuiz.isPublished !== false);
         setQuestions(
           editingQuiz.questions && editingQuiz.questions.length > 0
@@ -387,21 +392,31 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
         setValidationError(`Question #${i + 1} prompt cannot be empty.`);
         return;
       }
+      if (q.subQuestions && q.subQuestions.length > 0) {
+        for (let sIdx = 0; sIdx < q.subQuestions.length; sIdx++) {
+          const sq = q.subQuestions[sIdx];
+          if ((sq.type === 'mcq' || !sq.type) && Array.isArray(sq.options) && sq.options.length > 0 && (!sq.correctAnswer || !sq.correctAnswer.trim())) {
+            setValidationError(`Please click/select the correct answer for Question #${i + 1} ${sq.label || `part ${sIdx + 1}`} before saving.`);
+            return;
+          }
+        }
+      }
       if (!q.correctAnswer || !q.correctAnswer.trim()) {
         if (q.subQuestions && q.subQuestions.length > 0) {
           const autoRef = q.subQuestions
-            .map((sq, sIdx) => `${sq.label || `(${String.fromCharCode(97 + sIdx)})`}: ${sq.correctAnswer || (sq.type === 'mcq' && sq.options?.[0]) || 'Valid answer'}`)
+            .map((sq, sIdx) => `${sq.label || `(${String.fromCharCode(97 + sIdx)})`}: ${sq.correctAnswer || 'Valid answer'}`)
             .join('; ');
           q.correctAnswer = autoRef || 'See sub-questions';
         } else if (q.type === 'mcq') {
-          const firstOpt = (q.options && q.options.find((o) => o.trim())) || 'Option A';
-          q.correctAnswer = firstOpt;
+          setValidationError(`Please click/select the correct answer radio button for Question #${i + 1} before saving.`);
+          return;
         } else if (q.type === 'true_false') {
-          q.correctAnswer = 'True';
+          setValidationError(`Please click/select True or False as the correct answer for Question #${i + 1} before saving.`);
+          return;
         } else if (q.type === 'fill_blanks' && q.blankItems && q.blankItems.length > 0) {
           const refStr = q.blankItems
             .filter((b) => b.correctAnswer)
-            .map((b, i) => `${i + 1}. ${b.correctAnswer}`)
+            .map((b, bIdx) => `${bIdx + 1}. ${b.correctAnswer}`)
             .join('; ');
           q.correctAnswer = refStr || 'Blank answers';
         } else if (q.type === 'match_following' && q.matchingPairs && q.matchingPairs.length > 0) {
@@ -562,17 +577,51 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[var(--ink)] block pl-1">
-                  Time Limit (Minutes){' '}
-                  <span className="text-[var(--ink-muted)] font-normal">(0 = Untimed)</span>
+                  Assessment Timer
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="360"
-                  value={timeLimitMinutes}
-                  onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
-                  className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none transition"
-                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (timeLimitMinutes > 0) {
+                        lastTimerMinutesRef.current = timeLimitMinutes;
+                        setTimeLimitMinutes(0);
+                      } else {
+                        setTimeLimitMinutes(lastTimerMinutesRef.current > 0 ? lastTimerMinutesRef.current : 30);
+                      }
+                    }}
+                    className={`flex-1 px-4 py-2.5 rounded-full border text-xs sm:text-sm font-bold flex items-center justify-between transition cursor-pointer ${
+                      timeLimitMinutes > 0
+                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                        : 'bg-[var(--input-bg)] border-[var(--input-border)] text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    <span>{timeLimitMinutes > 0 ? `Timer ON (${timeLimitMinutes} min)` : 'Timer OFF (Untimed)'}</span>
+                    {timeLimitMinutes > 0 ? (
+                      <ToggleRight className="w-5 h-5 text-amber-500 shrink-0" />
+                    ) : (
+                      <ToggleLeft className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
+                    )}
+                  </button>
+                  {timeLimitMinutes > 0 && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="number"
+                        min="1"
+                        max="360"
+                        value={timeLimitMinutes}
+                        onChange={(e) => {
+                          const val = Math.max(1, Math.min(360, Number(e.target.value) || 1));
+                          lastTimerMinutesRef.current = val;
+                          setTimeLimitMinutes(val);
+                        }}
+                        className="w-20 px-3 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm font-bold text-center text-[var(--ink)] outline-none transition"
+                        aria-label="Timer minutes"
+                      />
+                      <span className="text-xs font-semibold text-[var(--ink-muted)]">min</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -1156,9 +1205,16 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
                   {q.type === 'mcq' && (
                     <div className="space-y-2.5 bg-[var(--surface-higher)]/70 p-4 border border-[var(--border)] rounded-2xl">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-xs font-semibold text-[var(--ink)]">
-                          Option Choices (Select Radio for Correct Answer):
-                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="text-xs font-semibold text-[var(--ink)]">
+                            Option Choices (Select Radio for Correct Answer):
+                          </label>
+                          {(!q.correctAnswer || !q.correctAnswer.trim()) && (
+                            <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/35">
+                              ⚠ Click a circle below to select the correct answer
+                            </span>
+                          )}
+                        </div>
                         <button
                           type="button"
                           onClick={() => {

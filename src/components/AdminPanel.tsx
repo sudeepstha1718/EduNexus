@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ClassItem, FileItem, FileType, SubjectCategory, StudentUser, QuizItem } from '../types';
 import { saveFileBlob } from '../lib/db';
-import { formatRollWithSection, resolveStudentSection, compareStudentsByRollNo, STUDENT_SECTION_OPTIONS } from './StudentIdPassModal';
+import {
+  formatRollWithSection,
+  resolveStudentSection,
+  compareStudentsByRollNo,
+  buildSectionLabels,
+  getClassSections,
+  MAX_CLASS_SECTIONS,
+} from './StudentIdPassModal';
 import {
   fetchStudents,
   registerStudent,
@@ -55,6 +62,8 @@ import {
   Award,
   Clock,
   User,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import { StudentIdPassModal } from './StudentIdPassModal';
 
@@ -85,6 +94,11 @@ interface AdminPanelProps {
   institutionName?: string;
   onAdminProfileUpdated?: (name: string, username: string) => void;
   onInstitutionNameUpdated?: (institutionName: string) => void;
+  timerEnabled?: boolean;
+  onToggleTimerFeature?: () => void;
+  onToggleQuizTimer?: (quiz: QuizItem) => void;
+  passcodeLockoutEnabled?: boolean;
+  onTogglePasscodeLockout?: () => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -114,6 +128,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   institutionName,
   onAdminProfileUpdated,
   onInstitutionNameUpdated,
+  timerEnabled = true,
+  onToggleTimerFeature,
+  onToggleQuizTimer,
+  passcodeLockoutEnabled = true,
+  onTogglePasscodeLockout,
 }) => {
   const [tab, setTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>(profileOnly ? 'settings' : (initialTab || 'upload'));
 
@@ -454,13 +473,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Class creation state
   const [newClassName, setNewClassName] = useState('');
-  const [newClassSection, setNewClassSection] = useState('');
+  const [newClassSectionCount, setNewClassSectionCount] = useState<number>(0);
   const [newClassDesc, setNewClassDesc] = useState('');
   const [newClassPassword, setNewClassPassword] = useState('1234');
 
-  // Editing Class Password inline
+  // Editing Class Passcode & Sections inline
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
   const [editClassPasswordInput, setEditClassPasswordInput] = useState('');
+  const [editClassSectionCount, setEditClassSectionCount] = useState<number>(0);
 
   // Subject creation state
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -670,7 +690,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const newClass: ClassItem = {
       id: `class_${Date.now()}`,
       name: newClassName.trim(),
-      section: newClassSection.trim() || undefined,
+      sectionCount: newClassSectionCount,
+      sections: buildSectionLabels(newClassSectionCount),
       description: newClassDesc.trim() || undefined,
       password: newClassPassword.trim() || '1234',
       icon: 'GraduationCap',
@@ -679,7 +700,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     onAddClass(newClass);
     setNewClassName('');
-    setNewClassSection('');
+    setNewClassSectionCount(0);
     setNewClassDesc('');
     setNewClassPassword('1234');
   };
@@ -688,6 +709,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!editClassPasswordInput.trim()) return;
     onUpdateClass({
       ...cls,
+      section: undefined,
+      sectionCount: editClassSectionCount,
+      sections: buildSectionLabels(editClassSectionCount),
       password: editClassPasswordInput.trim(),
     });
     setEditingClassId(null);
@@ -1039,7 +1063,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <option value="all">📢 All Classes (Global Notice)</option>
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} {c.section ? `(${c.section})` : ''}
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -1283,13 +1307,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* Manage Classes Tab */}
           {tab === 'classes' && (
             <div className="space-y-6 font-sans">
+              {onTogglePasscodeLockout && (
+                <div className="bg-[var(--surface-higher)]/70 p-4 rounded-3xl border border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                      <span className="font-bold text-xs sm:text-sm text-[var(--ink)]">
+                        Passcode Lockout Timer (Class &amp; Student ID)
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                      {passcodeLockoutEnabled
+                        ? 'ON: 5 wrong passcodes lock that device for 2 minutes. Changes apply live without refresh.'
+                        : 'OFF: No countdown lockout timer on Class or Student ID passcodes. Updates live without refresh.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onTogglePasscodeLockout}
+                    className={`px-4 py-2 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold border transition ${
+                      passcodeLockoutEnabled
+                        ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                        : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
+                    }`}
+                    title={passcodeLockoutEnabled ? 'Turn OFF passcode lockout timer live' : 'Turn ON passcode lockout timer live'}
+                  >
+                    {passcodeLockoutEnabled ? (
+                      <ToggleRight className="w-4 h-4 text-amber-500 shrink-0" />
+                    ) : (
+                      <ToggleLeft className="w-4 h-4 text-emerald-500 shrink-0" />
+                    )}
+                    <span>Passcode Timer: {passcodeLockoutEnabled ? 'ON' : 'OFF'}</span>
+                  </button>
+                </div>
+              )}
+
               {/* Add New Class Form */}
               <form onSubmit={handleCreateClass} className="bg-[var(--surface-higher)]/70 p-4 sm:p-5 rounded-3xl border border-[var(--border)] space-y-3">
                 <h3 className="font-bold text-xs text-[var(--ink)] flex items-center gap-2">
                   <Plus className="w-4 h-4 text-[var(--accent)]" /> Add New Class Grade
                 </h3>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
                       Class Name *
@@ -1306,19 +1365,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
-                      Section / Division
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Section A"
-                      value={newClassSection}
-                      onChange={(e) => setNewClassSection(e.target.value)}
-                      className="input text-xs w-full py-1.5"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
                       Student Class Passcode *
                     </label>
                     <input
@@ -1329,6 +1375,76 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) => setNewClassPassword(e.target.value)}
                       className="input text-xs w-full py-1.5 font-mono font-bold text-[var(--accent)]"
                     />
+                  </div>
+                </div>
+
+                {/* Systematic Sections Configuration */}
+                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold text-[var(--ink)]">
+                        Sections in this Class
+                      </span>
+                      <p className="text-[10px] text-[var(--ink-muted)]">
+                        Used only for Student IDs &amp; test filtering (never needed for class login)
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setNewClassSectionCount((c) => Math.max(0, c - 1))}
+                        disabled={newClassSectionCount <= 0}
+                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
+                        aria-label="Decrease sections"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-[60px] text-center text-xs font-bold font-mono text-[var(--ink)]">
+                        {newClassSectionCount === 0 ? 'None' : `${newClassSectionCount} Sec${newClassSectionCount > 1 ? 's' : ''}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setNewClassSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
+                        disabled={newClassSectionCount >= MAX_CLASS_SECTIONS}
+                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
+                        aria-label="Increase sections"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { count: 0, label: 'None (0)' },
+                      { count: 2, label: '2 (A–B)' },
+                      { count: 3, label: '3 (A–C)' },
+                      { count: 4, label: '4 (A–D)' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.count}
+                        type="button"
+                        onClick={() => setNewClassSectionCount(preset.count)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                          newClassSectionCount === preset.count
+                            ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                            : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    {newClassSectionCount > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 ml-auto">
+                        {buildSectionLabels(newClassSectionCount).map((sec) => (
+                          <span
+                            key={sec}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25"
+                          >
+                            Sec {sec}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1362,102 +1478,170 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </h3>
 
                 <div className="space-y-2.5">
-                  {classes.map((cls) => (
+                  {classes.map((cls) => {
+                    const clsSections = getClassSections(cls);
+                    return (
                     <div
                       key={cls.id}
-                      className="p-4 border border-[var(--border)] bg-[var(--surface-higher)]/70 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[var(--accent)]/35 transition"
+                      className="p-4 border border-[var(--border)] bg-[var(--surface-higher)]/70 rounded-2xl flex flex-col gap-3 hover:border-[var(--accent)]/35 transition"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center font-bold text-xs shrink-0">
-                          <GraduationCap className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-bold text-xs sm:text-sm text-[var(--ink)] flex items-center gap-2">
-                            <span>{cls.name}</span>
-                            {cls.section && (
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--input-bg)] text-[var(--ink-muted)]">
-                                {cls.section}
-                              </span>
-                            )}
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 w-full">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center font-bold text-xs shrink-0">
+                            <GraduationCap className="w-4 h-4" />
                           </div>
-                          <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                            {cls.description || 'Class board resource section'}
-                          </p>
+                          <div>
+                            <div className="font-bold text-xs sm:text-sm text-[var(--ink)] flex flex-wrap items-center gap-2">
+                              <span>{cls.name}</span>
+                              {clsSections.length > 0 && (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--input-bg)] text-[var(--ink-muted)]">
+                                  {clsSections.length === 1
+                                    ? `Section ${clsSections[0]}`
+                                    : `Sections ${clsSections[0]}–${clsSections[clsSections.length - 1]}`}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                              {cls.description || 'Class board resource section'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Class Passcode & Delete controls */}
+                        <div className="flex items-center gap-2 self-end sm:self-auto w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+                          {editingClassId !== cls.id && (
+                            <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--input-bg)] text-xs">
+                                <Lock className="w-3 h-3 text-amber-500" />
+                                <span className="font-mono font-bold text-[var(--ink)]">
+                                  {visiblePasswords[cls.id] ? (cls.password || '1234') : '••••'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => togglePasswordVisibility(cls.id)}
+                                  className="text-[var(--ink-muted)] hover:text-[var(--ink)] ml-1 transition cursor-pointer"
+                                  title="Show/Hide Passcode"
+                                >
+                                  {visiblePasswords[cls.id] ? (
+                                    <EyeOff className="w-3 h-3" />
+                                  ) : (
+                                    <Eye className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingClassId(cls.id);
+                                  setEditClassPasswordInput(cls.password || '');
+                                  setEditClassSectionCount(
+                                    typeof cls.sectionCount === 'number'
+                                      ? cls.sectionCount
+                                      : getClassSections(cls).length
+                                  );
+                                }}
+                                className="p-2 text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] rounded-full transition cursor-pointer text-xs"
+                                title="Edit Class Passcode & Sections"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteClass(cls.id);
+                                }}
+                                className="p-2 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer text-xs"
+                                title="Delete Class"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* Class Passcode & Delete controls */}
-                      <div className="flex items-center gap-2 self-end sm:self-auto w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
-                        {editingClassId === cls.id ? (
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              value={editClassPasswordInput}
-                              onChange={(e) => setEditClassPasswordInput(e.target.value)}
-                              placeholder="New password..."
-                              className="input text-xs w-28 py-1 font-mono font-bold"
-                            />
-                            <button
-                              onClick={() => handleSaveClassPassword(cls)}
-                              className="btn btn-primary px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
-                            >
-                              Save
-                            </button>
-                            <button
-                              onClick={() => setEditingClassId(null)}
-                              className="btn btn-secondary px-3 py-1.5 text-xs transition cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--input-bg)] text-xs">
-                              <Lock className="w-3 h-3 text-amber-500" />
-                              <span className="font-mono font-bold text-[var(--ink)]">
-                                {visiblePasswords[cls.id] ? (cls.password || '1234') : '••••'}
+                      {editingClassId === cls.id && (
+                        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--accent)]/35 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-bold text-[var(--ink-muted)]">Passcode:</span>
+                              <input
+                                type="text"
+                                value={editClassPasswordInput}
+                                onChange={(e) => setEditClassPasswordInput(e.target.value)}
+                                placeholder="Passcode..."
+                                className="input text-xs w-28 py-1 font-mono font-bold"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-bold text-[var(--ink-muted)]">Sections:</span>
+                              <button
+                                type="button"
+                                onClick={() => setEditClassSectionCount((c) => Math.max(0, c - 1))}
+                                disabled={editClassSectionCount <= 0}
+                                className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+                              >
+                                -
+                              </button>
+                              <span className="min-w-[54px] text-center text-xs font-bold font-mono text-[var(--ink)]">
+                                {editClassSectionCount === 0 ? 'None' : `${editClassSectionCount} Sec${editClassSectionCount > 1 ? 's' : ''}`}
                               </span>
                               <button
                                 type="button"
-                                onClick={() => togglePasswordVisibility(cls.id)}
-                                className="text-[var(--ink-muted)] hover:text-[var(--ink)] ml-1 transition cursor-pointer"
-                                title="Show/Hide Passcode"
+                                onClick={() => setEditClassSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
+                                disabled={editClassSectionCount >= MAX_CLASS_SECTIONS}
+                                className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
                               >
-                                {visiblePasswords[cls.id] ? (
-                                  <EyeOff className="w-3 h-3" />
-                                ) : (
-                                  <Eye className="w-3 h-3" />
-                                )}
+                                +
                               </button>
                             </div>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingClassId(cls.id);
-                                setEditClassPasswordInput(cls.password || '');
-                              }}
-                              className="p-2 text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] rounded-full transition cursor-pointer text-xs"
-                              title="Change Class Passcode"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onDeleteClass(cls.id);
-                              }}
-                              className="p-2 text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-full transition cursor-pointer text-xs"
-                              title="Delete Class"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
                           </div>
-                        )}
-                      </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {[
+                                { count: 0, label: 'None (0)' },
+                                { count: 2, label: '2 (A–B)' },
+                                { count: 3, label: '3 (A–C)' },
+                                { count: 4, label: '4 (A–D)' },
+                              ].map((preset) => (
+                                <button
+                                  key={preset.count}
+                                  type="button"
+                                  onClick={() => setEditClassSectionCount(preset.count)}
+                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                                    editClassSectionCount === preset.count
+                                      ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                                      : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-1.5 ml-auto">
+                              <button
+                                type="button"
+                                onClick={() => handleSaveClassPassword(cls)}
+                                className="btn btn-primary px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingClassId(null)}
+                                className="btn btn-secondary px-3 py-1.5 text-xs transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
             </div>
@@ -1586,6 +1770,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    {onTogglePasscodeLockout && (
+                      <button
+                        type="button"
+                        onClick={onTogglePasscodeLockout}
+                        className={`px-3.5 py-2 text-xs rounded-full flex items-center gap-1.5 cursor-pointer font-bold border transition ${
+                          passcodeLockoutEnabled
+                            ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                            : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
+                        }`}
+                        title="Toggle 2-minute passcode lockout timer live for Class & Student ID logins"
+                      >
+                        {passcodeLockoutEnabled ? (
+                          <ToggleRight className="w-4 h-4 text-amber-500 shrink-0" />
+                        ) : (
+                          <ToggleLeft className="w-4 h-4 text-emerald-500 shrink-0" />
+                        )}
+                        <span>Passcode Timer: {passcodeLockoutEnabled ? 'ON' : 'OFF'}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1701,12 +1905,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </label>
                       <select
                         value={newStudentClass}
-                        onChange={(e) => setNewStudentClass(e.target.value)}
+                        onChange={(e) => {
+                          const nextClassId = e.target.value;
+                          setNewStudentClass(nextClassId);
+                          const allowed = getClassSections(classes.find((c) => c.id === nextClassId));
+                          if (newStudentSection && !allowed.includes(newStudentSection.toUpperCase())) {
+                            setNewStudentSection('');
+                          }
+                        }}
                         className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer"
                       >
                         {classes.map((cls) => (
                           <option key={cls.id} value={cls.id}>
-                            {cls.name} {cls.section ? `(${cls.section})` : ''}
+                            {cls.name}
                           </option>
                         ))}
                       </select>
@@ -1716,26 +1927,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <label className="block text-[11px] font-bold text-[var(--ink)] mb-1.5">
                         Section (under Class)
                       </label>
-                      <select
-                        value={newStudentSection}
-                        onChange={(e) => {
-                          const nextSec = e.target.value;
-                          const prevAuto = newStudentRollNo.trim()
-                            ? `STD-${formatRollWithSection(newStudentRollNo.trim(), newStudentSection)}`
-                            : '';
-                          setNewStudentSection(nextSec);
-                          if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
-                            const nextRoll = formatRollWithSection(newStudentRollNo.trim() || '1', nextSec);
-                            setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                          }
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer"
-                      >
-                        <option value="">Select Section</option>
-                        {STUDENT_SECTION_OPTIONS.map((sec) => (
-                          <option key={sec} value={sec}>Section {sec}</option>
-                        ))}
-                      </select>
+                      {(() => {
+                        const clsSections = getClassSections(classes.find((c) => c.id === newStudentClass));
+                        return (
+                          <select
+                            value={newStudentSection}
+                            disabled={clsSections.length === 0}
+                            onChange={(e) => {
+                              const nextSec = e.target.value;
+                              const prevAuto = newStudentRollNo.trim()
+                                ? `STD-${formatRollWithSection(newStudentRollNo.trim(), newStudentSection)}`
+                                : '';
+                              setNewStudentSection(nextSec);
+                              if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
+                                const nextRoll = formatRollWithSection(newStudentRollNo.trim() || '1', nextSec);
+                                setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                              }
+                            }}
+                            className="w-full px-3.5 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-semibold text-[var(--ink)] outline-none transition cursor-pointer disabled:opacity-55"
+                          >
+                            <option value="">
+                              {clsSections.length === 0 ? 'No sections configured' : 'Select Section'}
+                            </option>
+                            {clsSections.map((sec) => (
+                              <option key={sec} value={sec}>Section {sec}</option>
+                            ))}
+                          </select>
+                        );
+                      })()}
                     </div>
 
                     <div>
@@ -1890,37 +2109,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       placeholder="Roll"
                                       className="flex-1 min-w-0 px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] outline-none"
                                     />
-                                    <select
-                                      value={editStudentSection}
-                                      onChange={(e) => {
-                                        const nextSec = e.target.value;
-                                        const prevAuto = editStudentRollNo.trim()
-                                          ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
-                                          : '';
-                                        setEditStudentSection(nextSec);
-                                        if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
-                                          const nextRoll = formatRollWithSection(editStudentRollNo.trim() || '1', nextSec);
-                                          setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                                        }
-                                      }}
-                                      className="px-2.5 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] cursor-pointer shrink-0 outline-none"
-                                      aria-label="Edit Section"
-                                    >
-                                      <option value="">Select Section</option>
-                                      {STUDENT_SECTION_OPTIONS.map((sec) => (
-                                        <option key={sec} value={sec}>Sec {sec}</option>
-                                      ))}
-                                      {editStudentSection && !STUDENT_SECTION_OPTIONS.includes(editStudentSection as any) && (
-                                        <option value={editStudentSection}>Sec {editStudentSection}</option>
-                                      )}
-                                    </select>
+                                    {(() => {
+                                      const editSections = getClassSections(classes.find((c) => c.id === editStudentClass));
+                                      return (
+                                        <select
+                                          value={editStudentSection}
+                                          onChange={(e) => {
+                                            const nextSec = e.target.value;
+                                            const prevAuto = editStudentRollNo.trim()
+                                              ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
+                                              : '';
+                                            setEditStudentSection(nextSec);
+                                            if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                                              const nextRoll = formatRollWithSection(editStudentRollNo.trim() || '1', nextSec);
+                                              setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                                            }
+                                          }}
+                                          className="px-2.5 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] cursor-pointer shrink-0 outline-none"
+                                          aria-label="Edit Section"
+                                        >
+                                          <option value="">
+                                            {editSections.length === 0 ? 'None' : 'Select Section'}
+                                          </option>
+                                          {editSections.map((sec) => (
+                                            <option key={sec} value={sec}>Sec {sec}</option>
+                                          ))}
+                                          {editStudentSection && !editSections.includes(editStudentSection) && (
+                                            <option value={editStudentSection}>Sec {editStudentSection}</option>
+                                          )}
+                                        </select>
+                                      );
+                                    })()}
                                   </div>
                                 </div>
                                 <div>
                                   <label className="block text-[10px] font-bold text-[var(--ink-muted)] mb-1">Class</label>
                                   <select
                                     value={editStudentClass}
-                                    onChange={(e) => setEditStudentClass(e.target.value)}
+                                    onChange={(e) => {
+                                      const nextClassId = e.target.value;
+                                      setEditStudentClass(nextClassId);
+                                      const allowed = getClassSections(classes.find((c) => c.id === nextClassId));
+                                      if (editStudentSection && !allowed.includes(editStudentSection.toUpperCase())) {
+                                        setEditStudentSection('');
+                                      }
+                                    }}
                                     className="w-full px-3 py-2 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer"
                                   >
                                     {classes.map((c) => (
@@ -2150,30 +2383,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         className="w-14 px-2.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-bold text-[var(--ink)] outline-none"
                                         title="Roll number (e.g. 1)"
                                       />
-                                      <select
-                                        value={editStudentSection}
-                                        onChange={(e) => {
-                                          const nextSec = e.target.value;
-                                          const prevAuto = editStudentRollNo.trim()
-                                            ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
-                                            : '';
-                                          setEditStudentSection(nextSec);
-                                          if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
-                                            const nextRoll = formatRollWithSection(editStudentRollNo.trim() || '1', nextSec);
-                                            setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                                          }
-                                        }}
-                                        className="px-2 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-[11px] font-bold text-[var(--ink)] cursor-pointer outline-none"
-                                        aria-label="Edit Section"
-                                      >
-                                        <option value="">Select Section</option>
-                                        {STUDENT_SECTION_OPTIONS.map((sec) => (
-                                          <option key={sec} value={sec}>Sec {sec}</option>
-                                        ))}
-                                        {editStudentSection && !STUDENT_SECTION_OPTIONS.includes(editStudentSection as any) && (
-                                          <option value={editStudentSection}>Sec {editStudentSection}</option>
-                                        )}
-                                      </select>
+                                      {(() => {
+                                        const editSections = getClassSections(classes.find((c) => c.id === editStudentClass));
+                                        return (
+                                          <select
+                                            value={editStudentSection}
+                                            onChange={(e) => {
+                                              const nextSec = e.target.value;
+                                              const prevAuto = editStudentRollNo.trim()
+                                                ? `STD-${formatRollWithSection(editStudentRollNo.trim(), editStudentSection)}`
+                                                : '';
+                                              setEditStudentSection(nextSec);
+                                              if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
+                                                const nextRoll = formatRollWithSection(editStudentRollNo.trim() || '1', nextSec);
+                                                setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
+                                              }
+                                            }}
+                                            className="px-2 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-[11px] font-bold text-[var(--ink)] cursor-pointer outline-none"
+                                            aria-label="Edit Section"
+                                          >
+                                            <option value="">
+                                              {editSections.length === 0 ? 'None' : 'Select Section'}
+                                            </option>
+                                            {editSections.map((sec) => (
+                                              <option key={sec} value={sec}>Sec {sec}</option>
+                                            ))}
+                                            {editStudentSection && !editSections.includes(editStudentSection) && (
+                                              <option value={editStudentSection}>Sec {editStudentSection}</option>
+                                            )}
+                                          </select>
+                                        );
+                                      })()}
                                       <input
                                         type="text"
                                         value={editStudentId}
@@ -2204,7 +2444,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <td className="py-3 px-4">
                                     <select
                                       value={editStudentClass}
-                                      onChange={(e) => setEditStudentClass(e.target.value)}
+                                      onChange={(e) => {
+                                        const nextClassId = e.target.value;
+                                        setEditStudentClass(nextClassId);
+                                        const allowed = getClassSections(classes.find((c) => c.id === nextClassId));
+                                        if (editStudentSection && !allowed.includes(editStudentSection.toUpperCase())) {
+                                          setEditStudentSection('');
+                                        }
+                                      }}
                                       className="px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer"
                                     >
                                       {classes.map((c) => (
@@ -2547,19 +2794,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </p>
                 </div>
 
-                {onCreateQuiz && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onCreateQuiz();
-                    }}
-                    className="btn btn-primary px-5 py-2.5 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Create New Test</span>
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onToggleTimerFeature && (
+                    <button
+                      type="button"
+                      onClick={onToggleTimerFeature}
+                      className={`px-4 py-2.5 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold border transition ${
+                        timerEnabled
+                          ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                          : 'bg-[var(--input-bg)] border-[var(--input-border)] text-[var(--ink-muted)]'
+                      }`}
+                      title={timerEnabled ? 'Turn OFF countdown timer feature for all tests' : 'Turn ON countdown timer feature'}
+                    >
+                      {timerEnabled ? (
+                        <ToggleRight className="w-4 h-4 text-amber-500 shrink-0" />
+                      ) : (
+                        <ToggleLeft className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+                      )}
+                      <span>Timer Feature: {timerEnabled ? 'ON' : 'OFF'}</span>
+                    </button>
+                  )}
+
+                  {onCreateQuiz && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onCreateQuiz();
+                      }}
+                      className="btn btn-primary px-5 py-2.5 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create New Test</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Filters */}
@@ -2643,12 +2912,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <Award className="w-3.5 h-3.5" />
                               {quiz.totalPoints} Marks
                             </span>
-                            {quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 && (
+                            {onToggleQuizTimer ? (
+                              <button
+                                type="button"
+                                onClick={() => onToggleQuizTimer(quiz)}
+                                className={`flex items-center gap-1.5 font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border transition cursor-pointer ${
+                                  quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0
+                                    ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                                }`}
+                                title={quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? 'Turn OFF timer for this test' : 'Turn ON timer for this test'}
+                              >
+                                <Clock className="w-3 h-3" />
+                                <span>{quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? `Timer: ON (${quiz.timeLimitMinutes}m)` : 'Timer: OFF'}</span>
+                              </button>
+                            ) : (quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0 ? (
                               <span className="flex items-center gap-1.5 font-mono">
                                 <Clock className="w-3.5 h-3.5" />
                                 {quiz.timeLimitMinutes} min limit
                               </span>
-                            )}
+                            ) : null)}
                           </div>
                         </div>
 
@@ -2860,6 +3143,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {onTogglePasscodeLockout && (
+                  <div className="bg-[var(--surface-higher)]/70 p-5 border border-[var(--border)] rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                        <span>Login Passcode Lockout Timer</span>
+                      </h3>
+                      <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                        {passcodeLockoutEnabled
+                          ? 'Currently ON: 5 failed Class or Student ID passcodes pause login on that browser for 2 minutes.'
+                          : 'Currently OFF: Students can retry Class and Student ID passcodes without any countdown timer.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onTogglePasscodeLockout}
+                      className={`px-4 py-2.5 text-xs rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer font-bold border transition ${
+                        passcodeLockoutEnabled
+                          ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                          : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {passcodeLockoutEnabled ? (
+                        <ToggleRight className="w-4 h-4 text-amber-500 shrink-0" />
+                      ) : (
+                        <ToggleLeft className="w-4 h-4 text-emerald-500 shrink-0" />
+                      )}
+                      <span>Passcode Timer: {passcodeLockoutEnabled ? 'ON' : 'OFF'}</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Update Admin Name, Username & Password Form */}
                 <form onSubmit={handleChangeCredentialsSubmit} className="bg-[var(--surface-higher)]/70 p-5 border border-[var(--border)] rounded-3xl space-y-4">

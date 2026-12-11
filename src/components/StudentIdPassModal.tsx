@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import QRCode from 'qrcode';
 import {
   X,
   Search,
@@ -14,11 +15,9 @@ import {
   Printer,
   School,
   Users,
-  ShieldCheck,
   AlertCircle,
   GraduationCap,
   ChevronDown,
-  Sparkles,
   CreditCard,
   FileText
 } from 'lucide-react';
@@ -44,7 +43,45 @@ export interface StudentCredentialsItem {
   createdAt?: string;
 }
 
-export const STUDENT_SECTION_OPTIONS = ['A', 'B', 'C', 'D'] as const;
+export const MAX_CLASS_SECTIONS = 8;
+
+export function buildSectionLabels(count?: number): string[] {
+  const n = Math.max(0, Math.min(MAX_CLASS_SECTIONS, Math.floor(Number(count) || 0)));
+  return Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i));
+}
+
+export function getClassSections(cls?: Pick<ClassItem, 'sectionCount' | 'sections'> | null): string[] {
+  if (!cls) return [];
+  if (Array.isArray(cls.sections) && cls.sections.length > 0) {
+    return cls.sections.map((s) => String(s).trim().toUpperCase()).filter(Boolean);
+  }
+  return buildSectionLabels(cls.sectionCount);
+}
+
+export function getAvailableSectionsForClass(
+  classId: string | undefined,
+  classes: ClassItem[],
+  students?: Array<{ classId?: string; section?: string; rollNo?: string }>
+): string[] {
+  const set = new Set<string>();
+  if (!classId || classId === 'all') {
+    classes.forEach((c) => getClassSections(c).forEach((s) => set.add(s)));
+    students?.forEach((stu) => {
+      const sec = resolveStudentSection(stu);
+      if (sec) set.add(sec);
+    });
+  } else {
+    const cls = classes.find((c) => c.id === classId);
+    getClassSections(cls).forEach((s) => set.add(s));
+    students?.forEach((stu) => {
+      if (stu.classId === classId) {
+        const sec = resolveStudentSection(stu);
+        if (sec) set.add(sec);
+      }
+    });
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
 
 // Format roll number with section (e.g. roll 1 with Section A -> 1A, no section -> 1)
 export function formatRollWithSection(rawRoll: string, section?: string): string {
@@ -161,15 +198,6 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   // Section Filter
   const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>('all');
 
-  // Batch Generation State
-  const [isBatchOpen, setIsBatchOpen] = useState<boolean>(false);
-  const [batchClassId, setBatchClassId] = useState<string>(classes[0]?.id || 'grade-9');
-  const [batchSection, setBatchSection] = useState<string>('');
-  const [batchStartRoll, setBatchStartRoll] = useState<number>(1);
-  const [batchEndRoll, setBatchEndRoll] = useState<number>(25);
-  const [batchDefaultPassword, setBatchDefaultPassword] = useState<string>('password');
-  const [isGeneratingBatch, setIsGeneratingBatch] = useState<boolean>(false);
-
   // Edit Student State
   const [editingStudent, setEditingStudent] = useState<StudentUser | null>(null);
   const [editName, setEditName] = useState<string>('');
@@ -216,9 +244,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       if (initialStudent) {
         setSearchQuery(initialStudent.studentId || initialStudent.name || '');
         setSelectedClassId(initialStudent.classId || 'all');
+        setSelectedSectionFilter('all');
       } else {
         setSearchQuery('');
         setSelectedClassId(initialClassId || 'all');
+        setSelectedSectionFilter('all');
       }
     }
     const handleInstUpdated = (e: Event) => {
@@ -228,6 +258,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     window.addEventListener('institution-name-updated', handleInstUpdated);
     return () => window.removeEventListener('institution-name-updated', handleInstUpdated);
   }, [isOpen, initialStudent?.id, initialStudent?.classId, initialClassId]);
+
+  useEffect(() => {
+    setSelectedSectionFilter('all');
+  }, [selectedClassId]);
 
   if (!isOpen) return null;
 
@@ -441,66 +475,24 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     }
   };
 
-  // Batch Generate Students Handler
-  const handleBatchSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const start = Math.max(1, batchStartRoll);
-    const end = Math.max(start, batchEndRoll);
-    const count = end - start + 1;
-    if (count > 100) {
-      setActionError('Cannot generate more than 100 accounts in one batch.');
-      return;
-    }
+  const availableSectionsForFilter = getAvailableSectionsForClass(selectedClassId, classes, studentList);
 
-    setIsGeneratingBatch(true);
-    setActionError(null);
-    let createdCount = 0;
+  const studentsInSelectedClass = studentList.filter(
+    (s) => selectedClassId === 'all' || s.classId === selectedClassId
+  );
 
-    try {
-      for (let r = start; r <= end; r++) {
-        const rollWithSec = batchSection ? `${r}${batchSection}` : `${r}`;
-        const studentId = `STD-${rollWithSec}`;
-        try {
-          await registerStudent({
-            studentId,
-            rollNo: rollWithSec,
-            section: batchSection,
-            name: `Student ${rollWithSec}`,
-            classId: batchClassId,
-            password: batchDefaultPassword.trim() || 'password',
-          });
-          createdCount++;
-        } catch (err: any) {
-          console.warn(`Student ${rollWithSec} could not be created or already exists:`, err?.message);
-        }
-      }
+  const unsectionedCountInClass = studentsInSelectedClass.filter((s) => !resolveStudentSection(s)).length;
 
-      setIsBatchOpen(false);
-      setActionNotice(
-        `Generated ${createdCount} accounts for Class ${getClassName(batchClassId)}${batchSection ? ` (Section ${batchSection}, Rolls ${start}${batchSection} to ${end}${batchSection})` : ` (Rolls ${start} to ${end})`}.`
-      );
-      setTimeout(() => setActionNotice(null), 5000);
-      loadStudents();
-      onRefreshStudents && onRefreshStudents();
-    } catch (err: any) {
-      setActionError(err.message || 'Batch generation encountered an error');
-    } finally {
-      setIsGeneratingBatch(false);
-    }
-  };
+  const enrolledInScope = studentsInSelectedClass.filter((s) => {
+    if (selectedSectionFilter === 'all') return true;
+    const sec = resolveStudentSection(s);
+    if (selectedSectionFilter === 'none') return !sec;
+    return sec === selectedSectionFilter;
+  });
 
   // Filter and sort students strictly by Roll Number
-  const filteredStudents = studentList
+  const filteredStudents = enrolledInScope
     .filter((s) => {
-      if (selectedClassId !== 'all' && s.classId !== selectedClassId) return false;
-      if (selectedSectionFilter !== 'all') {
-        const sec = resolveStudentSection(s);
-        if (selectedSectionFilter === 'none') {
-          if (sec) return false;
-        } else if (sec !== selectedSectionFilter) {
-          return false;
-        }
-      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         return (
@@ -513,6 +505,15 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       return true;
     })
     .sort(compareStudentsByRollNo);
+
+  const scopeClassLabel = selectedClassId === 'all' ? 'All Classes' : getClassName(selectedClassId);
+  const scopeSectionLabel =
+    selectedSectionFilter === 'all'
+      ? ''
+      : selectedSectionFilter === 'none'
+        ? 'No Section'
+        : `Section ${selectedSectionFilter}`;
+  const scopeDisplayLabel = scopeSectionLabel ? `${scopeClassLabel} · ${scopeSectionLabel}` : scopeClassLabel;
 
   const allPasswordsRevealed =
     filteredStudents.length > 0 && filteredStudents.every((s) => !!visiblePasswords[s.id]);
@@ -538,8 +539,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       .replace(/'/g, '&#39;');
   };
 
-  // High-Craft Print Handler (Supports Cut-Out Student ID & Password Admit Cards OR Official Class Register Table)
-  const handlePrintCredentials = (mode: 'cards' | 'table' = printLayout) => {
+  // High-Craft Print Handler (Supports Cut-Out Student ID & Password Admit Cards with QR Code OR Official Class Register Table)
+  const handlePrintCredentials = async (mode: 'cards' | 'table' = printLayout) => {
     const classLabel = selectedClassId === 'all' ? 'All Classes' : getClassName(selectedClassId);
     const sectionLabel =
       selectedSectionFilter === 'all'
@@ -547,7 +548,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         : selectedSectionFilter === 'none'
           ? 'No Section'
           : `Section ${selectedSectionFilter}`;
-    const safeSchool = escapeHtml(schoolName.trim() || getCachedInstitutionName());
+    const resolvedSchool = schoolName.trim() || getCachedInstitutionName();
+    const safeSchool = escapeHtml(resolvedSchool);
     const safeSession = escapeHtml(academicSession);
     const safeClassLabel = escapeHtml(classLabel);
     const safeSectionLabel = escapeHtml(sectionLabel);
@@ -576,19 +578,47 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     let customStyles = '';
 
     if (mode === 'cards') {
+      // Pre-generate crisp inline vector QR SVGs for every student card
+      const qrSvgList = await Promise.all(
+        studentsToPrint.map(async (stu, idx) => {
+          const sec = resolveStudentSection(stu);
+          const classNameText = getClassName(stu.classId);
+          const rollText = stu.rollNo || String(idx + 1);
+          const qrPayload = [
+            `School: ${resolvedSchool}`,
+            `Name: ${stu.name}`,
+            `Class: ${classNameText}${sec ? ` (Section ${sec})` : ''}`,
+            `Roll No: ${rollText}`,
+            `Student ID: ${stu.studentId}`,
+            `Password: ${stu.password || '-'}`,
+          ].join('\n');
+          try {
+            return await QRCode.toString(qrPayload, {
+              type: 'svg',
+              margin: 1,
+              width: 56,
+              errorCorrectionLevel: 'M',
+              color: { dark: '#0f172a', light: '#ffffff' },
+            });
+          } catch {
+            return '';
+          }
+        })
+      );
+
       const CARDS_PER_PAGE = 10;
-      const pages: StudentUser[][] = [];
+      const pages: Array<{ items: StudentUser[]; startIdx: number }> = [];
       for (let i = 0; i < studentsToPrint.length; i += CARDS_PER_PAGE) {
-        pages.push(studentsToPrint.slice(i, i + CARDS_PER_PAGE));
+        pages.push({ items: studentsToPrint.slice(i, i + CARDS_PER_PAGE), startIdx: i });
       }
 
       const pagesHtml =
         pages.length > 0
           ? pages
-              .map((pageGroup, pageIdx) => {
-                const cardsHtml = pageGroup
+              .map((pageObj, pageIdx) => {
+                const cardsHtml = pageObj.items
                   .map((stu, localIdx) => {
-                    const globalIdx = pageIdx * CARDS_PER_PAGE + localIdx;
+                    const globalIdx = pageObj.startIdx + localIdx;
                     const sec = resolveStudentSection(stu);
                     const rollDisplay = escapeHtml(stu.rollNo || String(globalIdx + 1));
                     const classDisplay = escapeHtml(getClassName(stu.classId));
@@ -596,6 +626,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     const nameDisplay = escapeHtml(stu.name);
                     const idDisplay = escapeHtml(stu.studentId);
                     const passDisplay = escapeHtml(stu.password || '-');
+                    const qrSvg = qrSvgList[globalIdx] || '';
 
                     return `
                       <div class="id-card">
@@ -619,20 +650,31 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                           </div>
                         </div>
 
-                        <div class="card-student-row">
-                          <div class="card-student-name">${nameDisplay}</div>
-                          <div class="card-student-meta">${classDisplay}${secDisplay ? ` · ${secDisplay}` : ''}</div>
-                        </div>
+                        <div class="card-main-row">
+                          <div class="card-info-col">
+                            <div class="card-student-row">
+                              <div class="card-student-name">${nameDisplay}</div>
+                              <div class="card-student-meta">${classDisplay}${secDisplay ? ` · ${secDisplay}` : ''}</div>
+                            </div>
 
-                        <div class="card-creds-grid">
-                          <div class="cred-field">
-                            <div class="cred-label">Student / Login ID</div>
-                            <div class="cred-value">${idDisplay}</div>
+                            <div class="card-creds-grid">
+                              <div class="cred-field">
+                                <div class="cred-label">Student / Login ID</div>
+                                <div class="cred-value">${idDisplay}</div>
+                              </div>
+                              <div class="cred-field">
+                                <div class="cred-label">Password</div>
+                                <div class="cred-value">${passDisplay}</div>
+                              </div>
+                            </div>
                           </div>
-                          <div class="cred-field">
-                            <div class="cred-label">Password</div>
-                            <div class="cred-value">${passDisplay}</div>
-                          </div>
+
+                          ${qrSvg ? `
+                            <div class="card-qr-box" title="Scan for student ID & password details">
+                              <div class="card-qr-svg">${qrSvg}</div>
+                              <div class="card-qr-lbl">SCAN PASS</div>
+                            </div>
+                          ` : ''}
                         </div>
 
                         <div class="card-footer">
@@ -647,7 +689,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 return `
                   <section class="cards-page">
                     <div class="cards-page-bar">
-                      <span class="cards-page-title">${safeSchool} · Student Passes (${safeClassLabel})</span>
+                      <span class="cards-page-title">${safeSchool} · Student Passes (${safeClassLabel}${selectedSectionFilter !== 'all' ? ` · ${safeSectionLabel}` : ''})</span>
                       <span class="cards-page-num">Page ${pageIdx + 1} of ${pages.length} · Cut along dashed lines</span>
                     </div>
                     <div class="cards-grid">
@@ -713,13 +755,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         .id-card {
           border: 1px dashed #64748b;
           border-radius: 6px;
-          padding: 6px 8px;
+          padding: 5.5px 7.5px;
           background: #ffffff;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          gap: 4px;
-          min-height: 45.5mm;
+          gap: 3.5px;
+          min-height: 46mm;
           box-sizing: border-box;
           break-inside: avoid;
           page-break-inside: avoid;
@@ -730,14 +772,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           align-items: center;
           justify-content: space-between;
           gap: 6px;
-          padding-bottom: 4px;
+          padding-bottom: 3.5px;
           border-bottom: 1.5px solid #1e3a8a;
           flex-shrink: 0;
         }
         .card-brand {
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 5px;
           min-width: 0;
           flex: 1;
         }
@@ -762,7 +804,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           white-space: nowrap;
         }
         .card-doc-type {
-          font-size: 7.5px;
+          font-size: 7.2px;
           font-weight: 600;
           color: #475569;
           margin-top: 1px;
@@ -775,13 +817,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           background: #eef2ff;
           border: 1px solid #c7d2fe;
           border-radius: 4px;
-          padding: 1.5px 6px;
+          padding: 1.5px 5.5px;
           text-align: center;
           line-height: 1.1;
         }
         .roll-lbl {
           display: block;
-          font-size: 6.5px;
+          font-size: 6px;
           font-weight: 700;
           color: #4338ca;
           letter-spacing: 0.05em;
@@ -790,25 +832,41 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           display: block;
           font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
           font-variant-numeric: tabular-nums;
-          font-size: 10px;
+          font-size: 9.5px;
           font-weight: 800;
           color: #1e1b4b;
+        }
+        .card-main-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          min-width: 0;
+          flex: 1;
+        }
+        .card-info-col {
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 3.5px;
+          min-width: 0;
+          flex: 1;
         }
         .card-student-row {
           min-width: 0;
           flex-shrink: 0;
         }
         .card-student-name {
-          font-size: 12px;
+          font-size: 11px;
           font-weight: 800;
           color: #0f172a;
-          line-height: 1.2;
+          line-height: 1.18;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .card-student-meta {
-          font-size: 9px;
+          font-size: 8.5px;
           font-weight: 600;
           color: #334155;
           margin-top: 1px;
@@ -818,8 +876,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         }
         .card-creds-grid {
           display: grid;
-          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-          gap: 4.5px;
+          grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+          gap: 4px;
           min-width: 0;
           flex-shrink: 0;
         }
@@ -827,14 +885,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           min-width: 0;
           background: #f8fafc;
           border: 1px solid #cbd5e1;
-          border-radius: 5px;
-          padding: 3.5px 6px;
+          border-radius: 4.5px;
+          padding: 3px 5px;
         }
         .cred-label {
-          font-size: 6.5px;
+          font-size: 6px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.05em;
+          letter-spacing: 0.045em;
           color: #64748b;
           margin-bottom: 1px;
           white-space: nowrap;
@@ -842,38 +900,72 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         .cred-value {
           font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
           font-variant-numeric: tabular-nums;
-          font-size: 10.5px;
+          font-size: 9.5px;
           font-weight: 800;
           color: #0f172a;
-          line-height: 1.2;
-          letter-spacing: 0.02em;
+          line-height: 1.18;
+          letter-spacing: 0.015em;
           overflow-wrap: anywhere;
           word-break: break-word;
+        }
+        .card-qr-box {
+          flex-shrink: 0;
+          width: 58px;
+          background: #ffffff;
+          border: 1px solid #cbd5e1;
+          border-radius: 5px;
+          padding: 2.5px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+        }
+        .card-qr-svg {
+          width: 50px;
+          height: 50px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .card-qr-svg svg {
+          width: 100%;
+          height: 100%;
+          display: block;
+          shape-rendering: crispEdges;
+        }
+        .card-qr-lbl {
+          font-size: 5.5px;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+          color: #334155;
+          margin-top: 1px;
+          text-align: center;
+          line-height: 1;
         }
         .card-footer {
           display: flex;
           align-items: flex-end;
           justify-content: space-between;
           gap: 6px;
-          padding-top: 2.5px;
+          padding-top: 2px;
           border-top: 0.5px solid #e2e8f0;
           flex-shrink: 0;
         }
         .card-note {
-          font-size: 7px;
+          font-size: 6.8px;
           color: #64748b;
-          line-height: 1.2;
+          line-height: 1.15;
           min-width: 0;
           flex: 1;
         }
         .card-sign {
           flex-shrink: 0;
-          font-size: 7px;
+          font-size: 6.8px;
           font-weight: 700;
           color: #334155;
           border-top: 1px solid #475569;
-          padding-top: 1.5px;
-          min-width: 68px;
+          padding-top: 1px;
+          min-width: 66px;
           text-align: center;
           white-space: nowrap;
         }
@@ -956,15 +1048,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <footer class="signature-footer">
                 <div class="sign-block">
                   <div class="sign-rule"></div>
-                  <div class="sign-label">Class Teacher</div>
-                </div>
-                <div class="sign-block">
-                  <div class="sign-rule"></div>
-                  <div class="sign-label">Examination Coordinator</div>
-                </div>
-                <div class="sign-block">
-                  <div class="sign-rule"></div>
-                  <div class="sign-label">Principal / Head of Institution</div>
+                  <div class="sign-name">Sudeep Shrestha</div>
+                  <div class="sign-label">Computer Teacher</div>
                 </div>
               </footer>
             `
@@ -1191,25 +1276,31 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           color: #64748b;
         }
         .signature-footer {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 20px;
-          margin-top: 22px;
+          display: flex;
+          justify-content: flex-end;
+          margin-top: 26px;
           break-inside: avoid;
           page-break-inside: avoid;
         }
         .sign-block {
+          width: 190px;
           text-align: center;
         }
         .sign-rule {
           border-top: 1px solid #334155;
           margin-bottom: 4px;
-          height: 14px;
+          height: 2px;
+        }
+        .sign-name {
+          font-size: 10.5px;
+          font-weight: 800;
+          color: #0f172a;
         }
         .sign-label {
-          font-size: 9.5px;
-          font-weight: 700;
-          color: #334155;
+          font-size: 9px;
+          font-weight: 600;
+          color: #475569;
+          margin-top: 1px;
         }
       `;
     }
@@ -1343,18 +1434,18 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/55 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/55 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-5 animate-in fade-in duration-200">
       <div
         id="student-id-directory-modal"
-        className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-3xl w-full max-w-5xl xl:max-w-6xl 2xl:max-w-7xl overflow-hidden flex flex-col max-h-[92vh] shadow-2xl transition-all"
+        className="bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)] rounded-2xl sm:rounded-3xl w-full max-w-5xl xl:max-w-6xl 2xl:max-w-7xl overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[92vh] shadow-2xl transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header: Left Identity & Active Institution Badge | Right Print Switcher, Print & Close */}
-        <div className="bg-[var(--surface-higher)]/75 text-[var(--ink)] px-4 sm:px-6 py-3.5 border-b border-[var(--border)] shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shrink-0">
-                <Users className="w-5 h-5" />
+        <div className="bg-[var(--surface-higher)]/75 text-[var(--ink)] px-3.5 sm:px-6 py-3 sm:py-3.5 border-b border-[var(--border)] shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-start justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1362,7 +1453,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     Student ID &amp; Credentials Directory
                   </h2>
                   <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20 font-bold shrink-0">
-                    {filteredStudents.length} Students
+                    {enrolledInScope.length} Enrolled
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--ink-muted)] min-w-0">
@@ -1394,12 +1485,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <button
                 type="button"
                 onClick={() => setPrintLayout('cards')}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   printLayout === 'cards'
                     ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
-                title="10 compact cut-out Student ID & Password cards per page"
+                title="10 compact cut-out Student ID & Password cards with QR code per page"
               >
                 <CreditCard className="w-3.5 h-3.5 shrink-0" />
                 <span>ID Cards</span>
@@ -1407,7 +1498,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               <button
                 type="button"
                 onClick={() => setPrintLayout('table')}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   printLayout === 'table'
                     ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -1421,12 +1512,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
             <button
               type="button"
-              onClick={() => handlePrintCredentials(printLayout)}
+              onClick={() => { void handlePrintCredentials(printLayout); }}
               disabled={filteredStudents.length === 0}
-              className="btn btn-primary px-4 h-9 text-xs font-bold rounded-full flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 disabled:opacity-45"
+              className="btn btn-primary px-3.5 sm:px-4 h-9 text-xs font-bold rounded-full flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 disabled:opacity-45"
               title={
                 printLayout === 'cards'
-                  ? 'Print compact Student ID & Password login cards (10 per page)'
+                  ? 'Print Student ID & Password login cards with QR code (10 per page)'
                   : 'Print official Student Credentials register table'
               }
             >
@@ -1447,46 +1538,58 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
         {/* Notices */}
         {actionNotice && (
-          <div className="mx-4 sm:mx-6 mt-3 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
+          <div className="mx-3.5 sm:mx-6 mt-3 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{actionNotice}</span>
           </div>
         )}
 
         {actionError && (
-          <div className="mx-4 sm:mx-6 mt-3 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
+          <div className="mx-3.5 sm:mx-6 mt-3 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{actionError}</span>
           </div>
         )}
 
         {/* Balanced Search, Filter & Directory Action Bar */}
-        <div className="px-4 sm:px-6 pt-3.5 pb-2 space-y-2.5 shrink-0">
+        <div className="px-3.5 sm:px-6 pt-3 pb-2 space-y-2.5 shrink-0">
           {/* Row 1: Search & Class/Section Filters */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by Roll No, Student Name, Registration ID, or Password..."
+                placeholder="Search by Roll No, Name, Student ID, or Password..."
                 className="w-full h-9 pl-10 pr-4 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none rounded-full transition"
               />
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="relative flex items-center flex-1 sm:flex-none sm:w-44">
-                <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)] absolute left-3.5 pointer-events-none" />
+            <div className="grid grid-cols-[1fr_1fr_auto] sm:flex items-center gap-2 shrink-0">
+              <div className="relative flex items-center min-w-0 sm:w-48">
+                <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)] absolute left-3 pointer-events-none shrink-0" />
                 <select
                   value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="w-full h-9 pl-9 pr-8 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
+                  className="w-full h-9 pl-8 pr-7 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none truncate"
                   aria-label="Filter by Class Grade"
                 >
-                  <option value="all">All Classes ({studentList.length})</option>
+                  <option value="all">
+                    All Classes ({selectedSectionFilter === 'all'
+                      ? studentList.length
+                      : studentList.filter((s) => {
+                          const sec = resolveStudentSection(s);
+                          return selectedSectionFilter === 'none' ? !sec : sec === selectedSectionFilter;
+                        }).length})
+                  </option>
                   {classes.map((cls) => {
-                    const count = studentList.filter((s) => s.classId === cls.id).length;
+                    const count = studentList.filter((s) => {
+                      if (s.classId !== cls.id) return false;
+                      if (selectedSectionFilter === 'all') return true;
+                      const sec = resolveStudentSection(s);
+                      return selectedSectionFilter === 'none' ? !sec : sec === selectedSectionFilter;
+                    }).length;
                     return (
                       <option key={cls.id} value={cls.id}>
                         {cls.name} ({count})
@@ -1494,23 +1597,32 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     );
                   })}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-2.5 pointer-events-none" />
               </div>
 
-              <div className="relative flex items-center flex-1 sm:flex-none sm:w-36">
+              <div className="relative flex items-center min-w-0 sm:w-44">
                 <select
                   value={selectedSectionFilter}
                   onChange={(e) => setSelectedSectionFilter(e.target.value)}
-                  className="w-full h-9 pl-3.5 pr-8 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none"
+                  className="w-full h-9 pl-3.5 pr-7 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer transition appearance-none truncate"
                   aria-label="Filter by Section"
                 >
-                  <option value="all">All Sections</option>
-                  {STUDENT_SECTION_OPTIONS.map((sec) => (
-                    <option key={sec} value={sec}>Section {sec}</option>
-                  ))}
-                  <option value="none">No Section</option>
+                  <option value="all">All Sections ({studentsInSelectedClass.length})</option>
+                  {availableSectionsForFilter.map((sec) => {
+                    const countInSec = studentsInSelectedClass.filter(
+                      (s) => resolveStudentSection(s) === sec
+                    ).length;
+                    return (
+                      <option key={sec} value={sec}>
+                        Section {sec} ({countInSec})
+                      </option>
+                    );
+                  })}
+                  {(unsectionedCountInClass > 0 || selectedSectionFilter === 'none') && (
+                    <option value="none">No Section ({unsectionedCountInClass})</option>
+                  )}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-2.5 pointer-events-none" />
               </div>
 
               <button
@@ -1526,22 +1638,32 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
           {/* Row 2: Status Summary + Evenly Aligned Directory Action Buttons */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
-            <div className="text-[11px] font-medium text-[var(--ink-muted)] flex items-center gap-2 flex-wrap">
-              <span>
-                Showing <strong className="text-[var(--ink)]">{filteredStudents.length}</strong> of {studentList.length} records
-              </span>
-              <span className="text-[var(--border)]">•</span>
-              <span>
-                {printLayout === 'cards' ? 'Compact ID Cards (10 per page)' : 'Class Register Table'}
+            <div className="text-[11px] font-medium text-[var(--ink-muted)] flex items-center gap-1.5 flex-wrap">
+              {searchQuery.trim() ? (
+                <span>
+                  Showing <strong className="text-[var(--ink)]">{filteredStudents.length}</strong> of{' '}
+                  <strong className="text-[var(--ink)]">{enrolledInScope.length}</strong> enrolled in{' '}
+                  <strong className="text-[var(--accent)]">{scopeDisplayLabel}</strong>
+                </span>
+              ) : (
+                <span>
+                  <strong className="text-[var(--ink)]">{enrolledInScope.length}</strong>{' '}
+                  student{enrolledInScope.length === 1 ? '' : 's'} enrolled in{' '}
+                  <strong className="text-[var(--accent)]">{scopeDisplayLabel}</strong>
+                </span>
+              )}
+              <span className="text-[var(--border)] hidden xs:inline">•</span>
+              <span className="hidden xs:inline">
+                {printLayout === 'cards' ? 'ID Cards + QR (10 per page)' : 'Class Register Table'}
               </span>
             </div>
 
-            <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleToggleRevealAllPasswords}
                 disabled={filteredStudents.length === 0}
-                className={`h-9 px-3 border text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition disabled:opacity-40 ${
+                className={`h-9 px-3.5 border text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition disabled:opacity-40 ${
                   allPasswordsRevealed
                     ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
                     : 'border-[var(--border)] bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] text-[var(--ink)]'
@@ -1550,16 +1672,6 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               >
                 {allPasswordsRevealed ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
                 <span className="truncate">{allPasswordsRevealed ? 'Hide Passwords' : 'Reveal Passwords'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsBatchOpen(true)}
-                className="h-9 px-3.5 border border-[var(--accent)]/25 bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition"
-                title="Batch generate student accounts"
-              >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Batch Generate</span>
               </button>
 
               <button
@@ -1574,7 +1686,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           </div>
 
           {/* Add Student Form (Collapsible) */}
-          {isAddOpen && (
+          {isAddOpen && (() => {
+            const addClassObj = classes.find((c) => c.id === newClassId);
+            const addSections = getClassSections(addClassObj);
+            return (
             <form
               onSubmit={handleAddStudentSubmit}
               className="p-4 sm:p-5 bg-[var(--surface-higher)]/70 border border-[var(--accent)]/30 rounded-3xl space-y-3.5 animate-in fade-in"
@@ -1600,24 +1715,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 1 or 15"
+                    placeholder="Enter roll number"
                     value={newRollNo}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const prevAuto = newRollNo.trim()
-                        ? `STD-${formatRollWithSection(newRollNo.trim(), newSection)}`
-                        : '';
-                      setNewRollNo(val);
-                      if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
-                        const nextRoll = formatRollWithSection(val.trim(), newSection);
-                        setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                      }
-                    }}
+                    onChange={(e) => setNewRollNo(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono"
                   />
-                  <span className="text-[10px] text-[var(--accent)] font-mono block">
-                    Saved as: <strong>{formatRollWithSection(newRollNo || '1', newSection)}</strong>
-                  </span>
+                  {newRollNo.trim() && (
+                    <span className="text-[10px] text-[var(--accent)] font-mono block">
+                      Saved as: <strong>{formatRollWithSection(newRollNo, newSection)}</strong>
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1626,21 +1733,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   </label>
                   <select
                     value={newSection}
-                    onChange={(e) => {
-                      const nextSec = e.target.value;
-                      const prevAuto = newRollNo.trim()
-                        ? `STD-${formatRollWithSection(newRollNo.trim(), newSection)}`
-                        : '';
-                      setNewSection(nextSec);
-                      if (!newStudentId.trim() || newStudentId.trim() === prevAuto) {
-                        const nextRoll = formatRollWithSection(newRollNo.trim() || '1', nextSec);
-                        setNewStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                      }
-                    }}
-                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none cursor-pointer"
+                    onChange={(e) => setNewSection(e.target.value)}
+                    disabled={addSections.length === 0}
+                    className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none cursor-pointer disabled:opacity-60"
                   >
-                    <option value="">Select Section</option>
-                    {STUDENT_SECTION_OPTIONS.map((sec) => (
+                    <option value="">
+                      {addSections.length === 0 ? 'No sections configured' : 'Select Section'}
+                    </option>
+                    {addSections.map((sec) => (
                       <option key={sec} value={sec}>Section {sec}</option>
                     ))}
                   </select>
@@ -1648,12 +1748,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-[var(--ink)] block">
-                    Student ID
+                    Student ID / Username
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. STD-1A or STU101"
+                    placeholder="Enter student ID or username"
                     value={newStudentId}
                     onChange={(e) => setNewStudentId(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono font-bold"
@@ -1665,7 +1765,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Aarav Sharma"
+                    placeholder="Enter full name"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none"
@@ -1679,7 +1779,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   </label>
                   <select
                     value={newClassId}
-                    onChange={(e) => setNewClassId(e.target.value)}
+                    onChange={(e) => {
+                      const nextCid = e.target.value;
+                      setNewClassId(nextCid);
+                      const nextSecs = getClassSections(classes.find((c) => c.id === nextCid));
+                      if (newSection && !nextSecs.includes(newSection)) {
+                        setNewSection('');
+                      }
+                    }}
                     className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none cursor-pointer"
                   >
                     {classes.map((cls) => (
@@ -1695,7 +1802,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. password"
+                    placeholder="Create password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono"
@@ -1712,7 +1819,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 </button>
               </div>
             </form>
-          )}
+            );
+          })()}
         </div>
 
         {/* Students Table */}
@@ -1765,20 +1873,22 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                           </div>
 
                           {/* Quick Section Dropdown */}
-                          <select
-                            value={currentSec}
-                            onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
-                            className="px-2.5 py-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer shrink-0 min-h-[30px]"
-                            aria-label={`Section for ${stu.name}`}
-                          >
-                            <option value="">Select Section</option>
-                            {STUDENT_SECTION_OPTIONS.map((sec) => (
-                              <option key={sec} value={sec}>Sec {sec}</option>
-                            ))}
-                            {currentSec && !STUDENT_SECTION_OPTIONS.includes(currentSec as any) && (
-                              <option value={currentSec}>Sec {currentSec}</option>
-                            )}
-                          </select>
+                          {(() => {
+                            const stuSections = getAvailableSectionsForClass(stu.classId, classes, studentList);
+                            return (
+                              <select
+                                value={currentSec}
+                                onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
+                                className="px-2.5 py-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer shrink-0 min-h-[30px]"
+                                aria-label={`Section for ${stu.name}`}
+                              >
+                                <option value="">{stuSections.length === 0 ? 'No Section' : 'Select Section'}</option>
+                                {stuSections.map((sec) => (
+                                  <option key={sec} value={sec}>Sec {sec}</option>
+                                ))}
+                              </select>
+                            );
+                          })()}
                         </div>
 
                         {/* Middle: Monospace Credentials (ID & Password) */}
@@ -1922,20 +2032,22 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
                             {/* Section Dropdown */}
                             <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                              <select
-                                value={currentSec}
-                                onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
-                                className="px-2.5 py-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer focus:border-[var(--accent)]"
-                                aria-label={`Section for ${stu.name}`}
-                              >
-                                <option value="">Select Section</option>
-                                {STUDENT_SECTION_OPTIONS.map((sec) => (
-                                  <option key={sec} value={sec}>Sec {sec}</option>
-                                ))}
-                                {currentSec && !STUDENT_SECTION_OPTIONS.includes(currentSec as any) && (
-                                  <option value={currentSec}>Sec {currentSec}</option>
-                                )}
-                              </select>
+                              {(() => {
+                                const stuSections = getAvailableSectionsForClass(stu.classId, classes, studentList);
+                                return (
+                                  <select
+                                    value={currentSec}
+                                    onChange={(e) => handleQuickChangeSection(stu, e.target.value)}
+                                    className="px-2.5 py-1 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] text-[11px] font-bold text-[var(--ink)] outline-none cursor-pointer focus:border-[var(--accent)]"
+                                    aria-label={`Section for ${stu.name}`}
+                                  >
+                                    <option value="">{stuSections.length === 0 ? 'No Section' : 'Select Section'}</option>
+                                    {stuSections.map((sec) => (
+                                      <option key={sec} value={sec}>Sec {sec}</option>
+                                    ))}
+                                  </select>
+                                );
+                              })()}
                             </td>
 
                             {/* Name */}
@@ -2042,9 +2154,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-[var(--surface-higher)]/70 px-4 sm:px-6 py-3.5 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--ink-muted)] shrink-0">
+        <div className="bg-[var(--surface-higher)]/70 px-4 sm:px-6 py-3.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)] shrink-0">
           <div>
-            Showing <strong className="text-[var(--ink)]">{filteredStudents.length}</strong> of {studentList.length} students
+            Showing <strong className="text-[var(--ink)]">{filteredStudents.length}</strong> of{' '}
+            <strong className="text-[var(--ink)]">{enrolledInScope.length}</strong> enrolled in{' '}
+            <strong className="text-[var(--ink)]">{scopeDisplayLabel}</strong>
           </div>
           <button
             type="button"
@@ -2130,29 +2244,21 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 <label className="text-xs font-semibold text-[var(--ink)] block">
                   Section (under Class)
                 </label>
-                <select
-                  value={editSection}
-                  onChange={(e) => {
-                    const nextSec = e.target.value;
-                    const prevAuto = editRollNo.trim()
-                      ? `STD-${formatRollWithSection(editRollNo.trim(), editSection)}`
-                      : '';
-                    setEditSection(nextSec);
-                    if (!editStudentId.trim() || editStudentId.trim() === prevAuto) {
-                      const nextRoll = formatRollWithSection(editRollNo.trim() || '1', nextSec);
-                      setEditStudentId(nextRoll ? `STD-${nextRoll}` : '');
-                    }
-                  }}
-                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
-                >
-                  <option value="">Select Section</option>
-                  {STUDENT_SECTION_OPTIONS.map((sec) => (
-                    <option key={sec} value={sec}>Section {sec}</option>
-                  ))}
-                  {editSection && !STUDENT_SECTION_OPTIONS.includes(editSection as any) && (
-                    <option value={editSection}>Section {editSection}</option>
-                  )}
-                </select>
+                {(() => {
+                  const editSections = getAvailableSectionsForClass(editClassId, classes, studentList);
+                  return (
+                    <select
+                      value={editSection}
+                      onChange={(e) => setEditSection(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
+                    >
+                      <option value="">{editSections.length === 0 ? 'No Section' : 'Select Section'}</option>
+                      {editSections.map((sec) => (
+                        <option key={sec} value={sec}>Section {sec}</option>
+                      ))}
+                    </select>
+                  );
+                })()}
                 {editRollNo.trim() && (
                   <span className="text-[11px] text-[var(--accent)] font-mono block">
                     Roll will save as: <strong>{formatRollWithSection(editRollNo.trim(), editSection)}</strong>
@@ -2202,142 +2308,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         </div>
       )}
 
-      {/* BATCH GENERATE MODAL */}
-      {isBatchOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl text-[var(--ink)]">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-              <h3 className="font-bold text-sm text-[var(--ink)] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--accent)]" /> Batch Generate Accounts
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsBatchOpen(false)}
-                className="p-1.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-              Create roll numbers and credentials for a class section. Rolls will be formatted as e.g. <strong className="text-[var(--ink)]">1A, 2A, 3A...</strong> or <strong className="text-[var(--ink)]">1, 2, 3...</strong> if no section is chosen.
-            </p>
-
-            <form onSubmit={handleBatchSubmit} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>Class Grade</span>
-                </label>
-                <select
-                  value={batchClassId}
-                  onChange={(e) => setBatchClassId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
-                >
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">
-                  Choose Section (under Class)
-                </label>
-                <select
-                  value={batchSection}
-                  onChange={(e) => setBatchSection(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
-                >
-                  <option value="">Select Section (No Suffix)</option>
-                  {STUDENT_SECTION_OPTIONS.map((sec) => (
-                    <option key={sec} value={sec}>Section {sec}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 xs:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[var(--ink)] block">Start Roll No</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={batchStartRoll}
-                    onChange={(e) => setBatchStartRoll(parseInt(e.target.value) || 1)}
-                    className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-2xl text-xs font-mono text-[var(--ink)] outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[var(--ink)] block">End Roll No</label>
-                  <input
-                    type="number"
-                    min={batchStartRoll}
-                    max={batchStartRoll + 99}
-                    required
-                    value={batchEndRoll}
-                    onChange={(e) => setBatchEndRoll(parseInt(e.target.value) || batchStartRoll)}
-                    className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-2xl text-xs font-mono text-[var(--ink)] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--ink)] block">Default Password</label>
-                <input
-                  type="text"
-                  required
-                  value={batchDefaultPassword}
-                  onChange={(e) => setBatchDefaultPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs font-mono text-[var(--ink)] outline-none"
-                />
-              </div>
-
-              {/* Live Preview Info */}
-              <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[11px] text-[var(--accent)] space-y-1">
-                <div className="font-bold flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>
-                    Will create {Math.max(0, batchEndRoll - batchStartRoll + 1)} accounts:
-                  </span>
-                </div>
-                <div className="font-mono text-[10px] pl-5 text-[var(--ink)]">
-                  Rolls: <strong>{batchStartRoll}{batchSection}</strong> to <strong>{batchEndRoll}{batchSection}</strong> (IDs: STD-{batchStartRoll}{batchSection} to STD-{batchEndRoll}{batchSection})
-                </div>
-              </div>
-
-              <div className="flex flex-col-reverse xs:flex-row items-stretch xs:items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsBatchOpen(false)}
-                  className="btn btn-secondary px-4 py-2 text-xs cursor-pointer text-center"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isGeneratingBatch}
-                  className="btn btn-primary px-5 py-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {isGeneratingBatch ? (
-                    <>
-                      <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Generating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Generate Accounts</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* RESET PASSWORD MODAL */}
       {resetModalStudent && (

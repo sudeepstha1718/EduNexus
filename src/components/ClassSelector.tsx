@@ -115,15 +115,6 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   {renderIcon(c.icon)}
                   <span className="truncate">{c.name}</span>
-                  {c.section && (
-                    <span
-                      className={`text-[9.5px] shrink-0 font-mono ${
-                        isSelected ? 'text-white/80' : 'text-[var(--ink-muted)]'
-                      }`}
-                    >
-                      ({c.section})
-                    </span>
-                  )}
                 </div>
                 <span
                   className={`text-[9.5px] font-mono tabular-nums px-1.5 py-0.5 rounded-md leading-none shrink-0 ${

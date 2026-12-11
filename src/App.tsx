@@ -42,6 +42,13 @@ import {
   setStudentToken,
   fetchInstitutionName,
   getCachedInstitutionName,
+  fetchTimerSetting,
+  updateTimerSetting,
+  toggleQuizTimer,
+  fetchPasscodeLockoutSetting,
+  updatePasscodeLockoutSetting,
+  subscribePasscodeLockoutSetting,
+  subscribeTimerSetting,
 } from './lib/api';
 import { triggerFileDownload } from './lib/db';
 import { Header } from './components/Header';
@@ -156,6 +163,8 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState<boolean>(() => Boolean(getAdminToken()));
   const [adminName, setAdminName] = useState<string>('Sudeep Shrestha');
   const [institutionName, setInstitutionName] = useState<string>(() => getCachedInstitutionName());
+  const [timerFeatureEnabled, setTimerFeatureEnabled] = useState<boolean>(true);
+  const [passcodeLockoutEnabled, setPasscodeLockoutEnabled] = useState<boolean>(true);
   const [isPinModalOpen, setIsPinModalOpen] = useState<boolean>(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState<boolean>(false);
   const [adminPanelInitialTab, setAdminPanelInitialTab] = useState<'upload' | 'classes' | 'subjects' | 'students' | 'tests' | 'settings'>('upload');
@@ -410,6 +419,19 @@ export default function App() {
     fetchInstitutionName().then((name) => {
       if (!cancelled && name) setInstitutionName(name);
     }).catch(() => {});
+    fetchTimerSetting().then((enabled) => {
+      if (!cancelled) setTimerFeatureEnabled(Boolean(enabled));
+    }).catch(() => {});
+    fetchPasscodeLockoutSetting().then((enabled) => {
+      if (!cancelled) setPasscodeLockoutEnabled(Boolean(enabled));
+    }).catch(() => {});
+
+    const unsubLockout = subscribePasscodeLockoutSetting((enabled) => {
+      if (!cancelled) setPasscodeLockoutEnabled(Boolean(enabled));
+    });
+    const unsubTimer = subscribeTimerSetting((enabled) => {
+      if (!cancelled) setTimerFeatureEnabled(Boolean(enabled));
+    });
 
     const handleInstUpdated = (e: Event) => {
       const next = (e as CustomEvent<string>).detail;
@@ -419,6 +441,8 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      unsubLockout();
+      unsubTimer();
       window.removeEventListener('institution-name-updated', handleInstUpdated);
     };
   }, []);
@@ -500,9 +524,10 @@ export default function App() {
     }
   };
 
-  const refreshQuizzes = async () => {
+  const refreshQuizzes = async (forceAdmin?: boolean) => {
     try {
-      const dbQuizzes = await fetchQuizzes({ isStudent: !isAdmin });
+      const adminActive = forceAdmin !== undefined ? forceAdmin : (isAdmin || Boolean(getAdminToken()));
+      const dbQuizzes = await fetchQuizzes({ isStudent: !adminActive });
       setQuizzes(dbQuizzes);
     } catch (err) {
       console.error('Error refreshing quizzes:', err);
@@ -568,11 +593,13 @@ export default function App() {
   const handlePinSuccess = (loggedInName?: string) => {
     setIsPinModalOpen(false);
     setIsAdmin(true);
+    setSelectedSubject('all');
+    setSearchQuery('');
     const resolvedName = loggedInName || 'Sudeep Shrestha';
     setAdminName(resolvedName);
     refreshFiles();
     refreshSubjects();
-    fetchQuizzes({ isStudent: false }).then(setQuizzes).catch(() => {});
+    refreshQuizzes(true);
     fetchClasses().then(setClasses).catch(() => {});
     showToast(`Welcome, ${resolvedName}! Admin Mode unlocked.`, 'success');
   };
@@ -657,16 +684,76 @@ export default function App() {
   };
 
   // Quiz / Assessment Actions
+  const handleToggleTimerFeature = async () => {
+    try {
+      const nextEnabled = !timerFeatureEnabled;
+      const saved = await updateTimerSetting(nextEnabled);
+      setTimerFeatureEnabled(saved);
+      await refreshQuizzes();
+      showToast(
+        saved
+          ? 'Test Timer feature turned ON.'
+          : 'Test Timer feature turned OFF for all assessments.',
+        'info'
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to update timer setting', 'error');
+    }
+  };
+
+  const handleTogglePasscodeLockout = async () => {
+    try {
+      const nextEnabled = !passcodeLockoutEnabled;
+      const saved = await updatePasscodeLockoutSetting(nextEnabled);
+      setPasscodeLockoutEnabled(saved);
+      showToast(
+        saved
+          ? 'Passcode Lockout Timer turned ON (live across all login screens).'
+          : 'Passcode Lockout Timer turned OFF (unlocked live across all screens).',
+        saved ? 'info' : 'success'
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to update passcode lockout setting', 'error');
+    }
+  };
+
+  const handleToggleQuizTimer = async (quiz: QuizItem) => {
+    try {
+      const isCurrentlyTimed = Boolean(quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0);
+      const nextEnabled = !isCurrentlyTimed;
+      const updated = await toggleQuizTimer(quiz.id, nextEnabled, nextEnabled ? 30 : 0);
+      if (nextEnabled) {
+        setTimerFeatureEnabled(true);
+      }
+      setQuizzes((prev) => prev.map((q) => (q.id === quiz.id ? { ...q, timeLimitMinutes: updated.timeLimitMinutes } : q)));
+      await refreshQuizzes();
+      showToast(
+        nextEnabled
+          ? `Timer turned ON (${updated.timeLimitMinutes} min) for "${quiz.title}".`
+          : `Timer turned OFF (self-paced) for "${quiz.title}".`,
+        'info'
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to update test timer', 'error');
+    }
+  };
+
   const handleSaveQuiz = async (quizToSave: QuizItem) => {
     try {
-      await saveQuizToApi(quizToSave);
+      const result = await saveQuizToApi(quizToSave);
       await refreshQuizzes();
-      showToast(`Saved assessment "${quizToSave.title}" to database!`, 'success');
+      const regradedCount = Number(result?.regradedSubmissionsCount || 0);
+      showToast(
+        regradedCount > 0
+          ? `Saved "${quizToSave.title}" and automatically re-checked ${regradedCount} student submission${regradedCount === 1 ? '' : 's'}!`
+          : `Saved assessment "${quizToSave.title}" to database!`,
+        'success'
+      );
       setIsQuizEditorOpen(false);
       setEditingQuiz(null);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving quiz:', err);
-      showToast('Error saving assessment to database', 'error');
+      showToast(err?.message || 'Error saving assessment to database', 'error');
     }
   };
 
@@ -1003,6 +1090,7 @@ export default function App() {
                 currentStudent={currentStudent}
                 onOpenAuth={() => handleOpenStudentAuth('login')}
                 isAdmin={isAdmin}
+                timerEnabled={timerFeatureEnabled}
               />
             </ErrorBoundary>
           </main>
@@ -1118,6 +1206,11 @@ export default function App() {
         institutionName={institutionName}
         onAdminProfileUpdated={(updatedName) => setAdminName(updatedName)}
         onInstitutionNameUpdated={(updatedInstitution) => setInstitutionName(updatedInstitution)}
+        timerEnabled={timerFeatureEnabled}
+        onToggleTimerFeature={handleToggleTimerFeature}
+        onToggleQuizTimer={handleToggleQuizTimer}
+        passcodeLockoutEnabled={passcodeLockoutEnabled}
+        onTogglePasscodeLockout={handleTogglePasscodeLockout}
       />
 
       {/* Direct Student ID & Password Examination Pass Printing Modal for Admins */}
@@ -1235,6 +1328,8 @@ export default function App() {
         onAdminProfileUpdated={(updatedName) => setAdminName(updatedName)}
         initialTab={classManagerInitialTab}
         sectionOnly={true}
+        passcodeLockoutEnabled={passcodeLockoutEnabled}
+        onTogglePasscodeLockout={handleTogglePasscodeLockout}
       />
 
       {/* Toast Notification */}
@@ -1282,10 +1377,6 @@ export default function App() {
           }}
           onManageSubjects={() => {
             setClassManagerInitialTab('subjects');
-            setIsClassManagerOpen(true);
-          }}
-          onManageStudents={() => {
-            setClassManagerInitialTab('students');
             setIsClassManagerOpen(true);
           }}
           onSwitchClass={handleSwitchClass}
@@ -1473,10 +1564,6 @@ export default function App() {
           setClassManagerInitialTab('subjects');
           setIsClassManagerOpen(true);
         }}
-        onManageStudents={() => {
-          setClassManagerInitialTab('students');
-          setIsClassManagerOpen(true);
-        }}
         onSwitchClass={handleSwitchClass}
         activeTab={activeTab}
         onTabChange={(tab) => {
@@ -1594,6 +1681,9 @@ export default function App() {
               onDeleteQuiz={handleDeleteQuiz}
               onViewSubmissions={handleOpenSubmissions}
               onPrintQuiz={handleOpenPrintModal}
+              timerEnabled={timerFeatureEnabled}
+              onToggleTimerFeature={handleToggleTimerFeature}
+              onToggleQuizTimer={handleToggleQuizTimer}
             />
           ) : activeTab === 'homework' ? (
             <HomeworkView
@@ -1642,12 +1732,6 @@ export default function App() {
                     <span className="font-semibold text-[var(--accent)] break-words">
                       {activeClassName}
                     </span>
-                    {activeClass?.section && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[11px]">Section {activeClass.section}</span>
-                      </>
-                    )}
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums text-[11px]">{sortedFiles.length} item{sortedFiles.length === 1 ? '' : 's'}</span>
                   </div>

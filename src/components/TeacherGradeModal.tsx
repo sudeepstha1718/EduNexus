@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { QuizSubmission, QuizEvaluationReport, ClassItem } from '../types';
-import { updateSubmissionGrade, fetchQuizById, fetchSubmissionById, getAuthenticatedPrintUrl, fetchInstitutionName, getCachedInstitutionName } from '../lib/api';
+import { updateSubmissionGrade, fetchQuizById, fetchSubmissionById, getAuthenticatedPrintUrl, fetchInstitutionName, getCachedInstitutionName, regradeQuizSubmissions } from '../lib/api';
 import { generateDynamicPaginationScript } from '../lib/dynamicPrintPaginator';
 import {
   X,
@@ -52,6 +52,7 @@ import {
   escapeHtml,
   isOptionSelected,
   isOptionCorrectKey,
+  getOptionDisplayState,
   resolveStudentRollNo,
   parseMatchFollowingQuestion,
   compareSubmissionsForPrint,
@@ -72,6 +73,7 @@ export {
   escapeHtml,
   isOptionSelected,
   isOptionCorrectKey,
+  getOptionDisplayState,
   resolveStudentRollNo,
   parseMatchFollowingQuestion,
   compareSubmissionsForPrint,
@@ -117,6 +119,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
   const [evaluation, setEvaluation] = useState<QuizEvaluationReport>(initialEval);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isRegrading, setIsRegrading] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState<boolean>(false);
@@ -211,8 +214,11 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
           // Merge images and canonical options metadata from quizQuestionsMap
           const enrichedQuestions = orderedEvalQuestions.map((q: any, idx: number) => {
             const match = quizQuestionsMap[q.questionId] || quizQuestionsMap[String(idx)] || (q.questionText ? quizQuestionsMap[q.questionText.trim().toLowerCase()] : null);
+            const hasExistingKey = q.correctAnswer !== undefined && q.correctAnswer !== null && String(q.correctAnswer).trim() !== '';
             return {
               ...q,
+              type: q.type || match?.type,
+              correctAnswer: hasExistingKey ? q.correctAnswer : (match?.correctAnswer ?? q.correctAnswer),
               imageUrl: q.imageUrl || match?.imageUrl || match?.image || match?.figureUrl || match?.diagramUrl,
               optionImages: q.optionImages || match?.optionImages,
               options: (Array.isArray(match?.options) && match.options.length > 0)
@@ -369,7 +375,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
     };
   };
 
-  // Adjust score with automatic status assignment
+  // Adjust score with automatic status assignment & consistent answer-key fallback
   const handleScoreChange = (qIndex: number, newScore: number) => {
     const updated = [...evaluation.questions];
     const target = { ...updated[qIndex] };
@@ -379,6 +385,15 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
     target.pointsAwarded = clampedScore;
     if (clampedScore >= max) {
       target.isCorrect = true;
+      if (Array.isArray(target.options) && target.options.length > 0) {
+        const chosenIdx = target.options.findIndex((o: any, i: number) => {
+          const text = typeof o === 'string' ? o : (o?.text || String(o || ''));
+          return isOptionSelected(target.studentAnswer, text, i, target.selectedOptionId);
+        });
+        if (chosenIdx >= 0 && (!target.correctAnswer || !String(target.correctAnswer).trim())) {
+          target.correctAnswer = target.options[chosenIdx];
+        }
+      }
     } else if (clampedScore > 0) {
       target.isCorrect = 'partial';
     } else {
@@ -387,6 +402,51 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
     updated[qIndex] = target;
     setEvaluation(recalculateReport(updated));
+  };
+
+  // Allow teacher to directly click/fix the correct answer key for an MCQ/True-False question during review
+  const handleSelectCorrectOption = (qIndex: number, opt: string, optIdx: number) => {
+    if (!isAdmin) return;
+    const updated = [...evaluation.questions];
+    const target = { ...updated[qIndex] };
+    const max = Number(target.maxPoints || 1);
+    target.correctAnswer = opt;
+
+    const studentPickedThis = isOptionSelected(target.studentAnswer, opt, optIdx, target.selectedOptionId);
+    const hasStudentAnswer =
+      target.studentAnswer !== undefined &&
+      target.studentAnswer !== null &&
+      String(target.studentAnswer).trim() !== '';
+
+    if (studentPickedThis) {
+      target.pointsAwarded = max;
+      target.isCorrect = true;
+      target.feedback = 'Marked correct against updated answer key.';
+    } else if (hasStudentAnswer) {
+      target.pointsAwarded = 0;
+      target.isCorrect = false;
+      target.feedback = `Incorrect. Correct answer: ${cleanOptionText(opt)}.`;
+    }
+
+    updated[qIndex] = target;
+    setEvaluation(recalculateReport(updated));
+  };
+
+  // Re-evaluate this quiz's submissions directly from the current saved quiz answer keys
+  const handleRegradeFromQuizKey = async () => {
+    if (!isAdmin || !submission.quizId || isRegrading) return;
+    setIsRegrading(true);
+    setSaveError(null);
+    try {
+      await regradeQuizSubmissions(submission.quizId, { forceAllObjectives: true });
+      await loadQuestionsData(submission.id);
+      onGradeUpdated();
+    } catch (err: any) {
+      console.error('Error re-checking answer key:', err);
+      setSaveError(err?.message || 'Unable to re-check submissions against quiz answer key.');
+    } finally {
+      setIsRegrading(false);
+    }
   };
 
   // Quick deduction helper
@@ -510,6 +570,20 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                 {evaluation.gradeLetter}
               </span>
             </div>
+
+            {isAdmin && submission.quizId && (
+              <button
+                type="button"
+                onClick={handleRegradeFromQuizKey}
+                disabled={isRegrading}
+                className="px-3.5 py-1.5 border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--input-bg)] text-[var(--ink)] rounded-full transition cursor-pointer text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-2xs disabled:opacity-50"
+                title="Re-evaluate all submissions for this test using the current saved Answer Key"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[var(--accent)] ${isRegrading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{isRegrading ? 'Re-checking...' : 'Re-check Answer Key'}</span>
+                <span className="sm:hidden">{isRegrading ? 'Syncing' : 'Re-check Key'}</span>
+              </button>
+            )}
 
             {isAdmin && (
               <button
@@ -746,12 +820,11 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
 
                                 const optionsItems = Array.isArray(q.options) && q.options.length > 0 ? q.options.map((opt: any, optIdx: number) => {
                                   const optLetter = String.fromCharCode(65 + optIdx);
-                                  const isStudent = isOptionSelected(q.studentAnswer, opt, optIdx, q.selectedOptionId);
-                                  const isKey = isOptionCorrectKey(q.correctAnswer, opt, optIdx);
+                                  const { isStudent, isKey, isStudentRight, isStudentWrong } = getOptionDisplayState(q, opt, optIdx);
                                   const optImg = (q.optionImages && q.optionImages[optIdx]) || (typeof opt === 'string' && (opt.startsWith('http://') || opt.startsWith('https://') || opt.startsWith('data:image/')) ? opt : null);
                                   const cleanOpt = cleanOptionText(opt);
 
-                                  if (isStudent && isKey) {
+                                  if (isStudentRight) {
                                     return (
                                       <div key={optIdx} className="p-1.5 sm:p-2 rounded border border-emerald-400 bg-emerald-100/80 text-slate-900 flex items-center justify-between gap-2 w-full min-w-0">
                                         <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -767,7 +840,7 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                       </div>
                                     );
                                   }
-                                  if (isStudent && !isKey) {
+                                  if (isStudentWrong) {
                                     return (
                                       <div key={optIdx} className="p-1.5 sm:p-2 rounded border border-rose-400 bg-rose-100/80 text-slate-900 flex items-center justify-between gap-2 w-full min-w-0">
                                         <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -780,6 +853,22 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                           )}
                                         </div>
                                         <span className="text-xs text-rose-600 font-black shrink-0">✖</span>
+                                      </div>
+                                    );
+                                  }
+                                  if (!isStudent && isKey) {
+                                    return (
+                                      <div key={optIdx} className="p-1.5 sm:p-2 rounded border border-emerald-300 bg-emerald-50/70 flex items-center justify-between gap-2 text-emerald-900 w-full min-w-0">
+                                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                                          <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9.5px] flex items-center justify-center font-bold shrink-0">{optLetter}</span>
+                                          <span className="font-semibold break-words whitespace-normal leading-snug text-xs sm:text-[12.5px] flex-1">
+                                            {cleanOpt}
+                                          </span>
+                                          {optImg && (
+                                            <img src={optImg} alt={`Option ${optLetter}`} className="h-6 max-w-[48px] object-contain border border-slate-300 rounded shrink-0 bg-white" referrerPolicy="no-referrer" />
+                                          )}
+                                        </div>
+                                        <span className="text-[9px] text-emerald-700 font-bold shrink-0 uppercase">Key</span>
                                       </div>
                                     );
                                   }
@@ -1234,22 +1323,21 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                             {q.options.map((opt: string, optIdx: number) => {
                               const optLetter = String.fromCharCode(65 + optIdx);
-                              const isStudent = isOptionSelected(q.studentAnswer, opt, optIdx, q.selectedOptionId);
-                              const isKey = isOptionCorrectKey(q.correctAnswer, opt, optIdx);
+                              const { isStudent, isKey, isStudentRight, isStudentWrong } = getOptionDisplayState(q, opt, optIdx);
                               const optImg = (q.optionImages && q.optionImages[optIdx]) || (typeof opt === 'string' && (opt.startsWith('http://') || opt.startsWith('https://') || opt.startsWith('data:image/')) ? opt : null);
                               const cleanOpt = cleanOptionText(opt);
 
                               let border = 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]';
                               let badge = null;
 
-                              if (isStudent && isKey) {
+                              if (isStudentRight) {
                                 border = 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold';
                                 badge = (
                                   <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500 text-white font-bold shrink-0 whitespace-nowrap">
                                     Student Choice (Right ✓)
                                   </span>
                                 );
-                              } else if (isStudent && !isKey) {
+                              } else if (isStudentWrong) {
                                 border = 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300 font-semibold';
                                 badge = (
                                   <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-500 text-white font-bold shrink-0 whitespace-nowrap">
@@ -1279,7 +1367,19 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                                       <img src={optImg} alt={`Option ${optLetter}`} className="h-7 max-w-[60px] object-contain border border-[var(--border)] rounded-lg p-0.5 ml-1 inline-block shrink-0" referrerPolicy="no-referrer" />
                                     )}
                                   </div>
-                                  {badge}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {badge}
+                                    {isAdmin && !isKey && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSelectCorrectOption(idx, opt, optIdx)}
+                                        className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-higher)] hover:bg-emerald-500/15 text-[var(--ink-muted)] hover:text-emerald-600 dark:hover:text-emerald-400 border border-[var(--border)] hover:border-emerald-500/40 font-semibold transition cursor-pointer whitespace-nowrap"
+                                        title={`Mark Option ${optLetter} as correct answer for this paper`}
+                                      >
+                                        Set Key ✓
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                               );
                             })}
@@ -1296,12 +1396,18 @@ export const TeacherGradeModal: React.FC<TeacherGradeModalProps> = ({
                               </span>
                               <span
                                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                                  q.pointsAwarded >= q.maxPoints
+                                  q.isCorrect === true || (q.isCorrect as any) === 'true' || q.pointsAwarded >= q.maxPoints
                                     ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                                    : q.isCorrect === 'partial' || (q.pointsAwarded > 0 && q.pointsAwarded < q.maxPoints)
+                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                                     : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
                                 }`}
                               >
-                                {q.pointsAwarded >= q.maxPoints ? 'Right ✓' : 'Wrong ✗'}
+                                {q.isCorrect === true || (q.isCorrect as any) === 'true' || q.pointsAwarded >= q.maxPoints
+                                  ? 'Right ✓'
+                                  : q.isCorrect === 'partial' || (q.pointsAwarded > 0 && q.pointsAwarded < q.maxPoints)
+                                  ? 'Partial'
+                                  : 'Wrong ✗'}
                               </span>
                             </div>
                             <div className="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-xs sm:text-sm font-mono text-[var(--ink)] break-words whitespace-pre-wrap">

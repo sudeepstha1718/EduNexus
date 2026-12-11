@@ -187,16 +187,20 @@ export async function verifyClassPassword(classId: string, password: string): Pr
     { retries: 0 }
   );
   const data = await res.json().catch(() => ({}));
+  if (data?.lockoutEnabled === false) {
+    setCachedLockoutUntil('class', 0);
+  }
   if (!res.ok) {
-    if (res.status === 429 && (data.lockedUntil || data.retryAfterSeconds)) {
+    if (res.status === 429 && data?.lockoutEnabled !== false && (data.lockedUntil || data.retryAfterSeconds)) {
       const until = Number(data.lockedUntil) || Date.now() + Number(data.retryAfterSeconds || 120) * 1000;
       setCachedLockoutUntil('class', until);
     }
     const err: any = new Error(data.error || 'Access denied: Invalid class passcode.');
     err.status = res.status;
-    err.retryAfterSeconds = data.retryAfterSeconds;
-    err.lockedUntil = data.lockedUntil;
+    err.retryAfterSeconds = data?.lockoutEnabled === false ? 0 : data.retryAfterSeconds;
+    err.lockedUntil = data?.lockoutEnabled === false ? 0 : data.lockedUntil;
     err.remainingAttempts = data.remainingAttempts;
+    err.lockoutEnabled = data.lockoutEnabled;
     throw err;
   }
   setCachedLockoutUntil('class', 0);
@@ -291,9 +295,10 @@ export interface LockoutStatusResponse {
   lockedUntil: number;
   failures: number;
   remainingAttempts: number;
+  lockoutEnabled?: boolean;
 }
 
-// Query persistent server-side lockout status for this device/IP
+// Query persistent server-side lockout status for this browser device
 export async function fetchLockoutStatus(scope: AuthLockoutScope, account?: string): Promise<LockoutStatusResponse> {
   const query = new URLSearchParams({ scope });
   if (account) query.set('account', account);
@@ -304,11 +309,11 @@ export async function fetchLockoutStatus(scope: AuthLockoutScope, account?: stri
     return { locked: false, retryAfterSeconds: 0, lockedUntil: 0, failures: 0, remainingAttempts: 5 };
   }
   const data = await res.json();
-  if (data.locked && (data.lockedUntil || data.retryAfterSeconds)) {
+  if (data.lockoutEnabled === false || !data.locked) {
+    setCachedLockoutUntil(scope, 0);
+  } else if (data.locked && (data.lockedUntil || data.retryAfterSeconds)) {
     const until = Number(data.lockedUntil) || Date.now() + Number(data.retryAfterSeconds || 120) * 1000;
     setCachedLockoutUntil(scope, until);
-  } else if (!data.locked) {
-    setCachedLockoutUntil(scope, 0);
   }
   return data;
 }
@@ -400,6 +405,148 @@ export async function updateInstitutionName(institutionName: string): Promise<st
   return setCachedInstitutionName(resolved);
 }
 
+// Global Passcode Lockout Timer On/Off Toggle + Live SSE Sync
+const passcodeLockoutListeners = new Set<(enabled: boolean) => void>();
+const timerSettingListeners = new Set<(enabled: boolean) => void>();
+let publicSettingsEventSource: EventSource | null = null;
+let latestPasscodeLockoutEnabled: boolean | null = null;
+
+function notifyPasscodeLockoutListeners(enabled: boolean): void {
+  latestPasscodeLockoutEnabled = enabled;
+  if (!enabled) {
+    setCachedLockoutUntil('class', 0);
+    setCachedLockoutUntil('student', 0);
+  }
+  for (const cb of Array.from(passcodeLockoutListeners)) {
+    try {
+      cb(enabled);
+    } catch {}
+  }
+}
+
+function notifyTimerSettingListeners(enabled: boolean): void {
+  for (const cb of Array.from(timerSettingListeners)) {
+    try {
+      cb(enabled);
+    } catch {}
+  }
+}
+
+function ensurePublicSettingsStream(): void {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+  if (publicSettingsEventSource) return;
+  const totalListeners = passcodeLockoutListeners.size + timerSettingListeners.size;
+  if (totalListeners === 0) return;
+
+  try {
+    const es = new EventSource('/api/settings/public-stream');
+    publicSettingsEventSource = es;
+
+    es.addEventListener('settings:passcode-lockout', (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent).data || '{}');
+        if (typeof data.passcodeLockoutEnabled === 'boolean') {
+          notifyPasscodeLockoutListeners(data.passcodeLockoutEnabled);
+        }
+      } catch {}
+    });
+
+    es.addEventListener('settings:timer', (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent).data || '{}');
+        if (typeof data.timerEnabled === 'boolean') {
+          notifyTimerSettingListeners(data.timerEnabled);
+        }
+      } catch {}
+    });
+  } catch {
+    // ignore SSE initialization error
+  }
+}
+
+function cleanupPublicSettingsStreamIfUnused(): void {
+  if (passcodeLockoutListeners.size + timerSettingListeners.size === 0 && publicSettingsEventSource) {
+    try {
+      publicSettingsEventSource.close();
+    } catch {}
+    publicSettingsEventSource = null;
+  }
+}
+
+export function subscribePasscodeLockoutSetting(callback: (enabled: boolean) => void): () => void {
+  passcodeLockoutListeners.add(callback);
+  if (latestPasscodeLockoutEnabled !== null) {
+    try {
+      callback(latestPasscodeLockoutEnabled);
+    } catch {}
+  }
+  ensurePublicSettingsStream();
+  return () => {
+    passcodeLockoutListeners.delete(callback);
+    cleanupPublicSettingsStreamIfUnused();
+  };
+}
+
+export function subscribeTimerSetting(callback: (enabled: boolean) => void): () => void {
+  timerSettingListeners.add(callback);
+  ensurePublicSettingsStream();
+  return () => {
+    timerSettingListeners.delete(callback);
+    cleanupPublicSettingsStreamIfUnused();
+  };
+}
+
+export async function fetchPasscodeLockoutSetting(): Promise<boolean> {
+  const res = await resilientFetch('/api/settings/passcode-lockout');
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to fetch passcode lockout setting'));
+  }
+  const data = await res.json();
+  const enabled = Boolean(data?.passcodeLockoutEnabled);
+  notifyPasscodeLockoutListeners(enabled);
+  return enabled;
+}
+
+export async function updatePasscodeLockoutSetting(passcodeLockoutEnabled: boolean): Promise<boolean> {
+  const res = await resilientFetch('/api/settings/passcode-lockout', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passcodeLockoutEnabled }),
+  }, { retries: 0 });
+  const data = await res.json().catch(() => ({ error: 'Failed to update passcode lockout setting' }));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update passcode lockout setting');
+  }
+  const next = Boolean(data?.passcodeLockoutEnabled);
+  notifyPasscodeLockoutListeners(next);
+  return next;
+}
+
+// Global Assessment Timer Feature On/Off Toggle
+export async function fetchTimerSetting(): Promise<boolean> {
+  const res = await resilientFetch('/api/settings/timer');
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to fetch timer setting'));
+  }
+  const data = await res.json();
+  return Boolean(data?.timerEnabled);
+}
+
+export async function updateTimerSetting(timerEnabled: boolean): Promise<boolean> {
+  const res = await resilientFetch('/api/settings/timer', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timerEnabled }),
+  }, { retries: 0 });
+  const data = await res.json().catch(() => ({ error: 'Failed to update timer setting' }));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update timer setting');
+  }
+  const next = Boolean(data?.timerEnabled);
+  notifyTimerSettingListeners(next);
+  return next;
+}
+
 // Fetch current admin display name, username & institutionName ONLY (never exposes password)
 export async function fetchAdminCredentials(): Promise<{ name: string; username: string; institutionName?: string }> {
   const res = await resilientFetch('/api/admin/credentials');
@@ -461,14 +608,49 @@ export async function fetchQuizById(id: string, isStudent: boolean = false): Pro
 }
 
 // Save or update quiz (teacher)
-export async function saveQuiz(quiz: QuizItem): Promise<{ success: boolean; id: string; totalPoints: number }> {
+export async function saveQuiz(quiz: QuizItem): Promise<{ success: boolean; id: string; totalPoints: number; regradedSubmissionsCount?: number }> {
   const res = await resilientFetch('/api/quizzes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(quiz),
   }, { timeoutMs: 30000 });
-  if (!res.ok) throw new Error('Failed to save quiz to database');
+  if (!res.ok) throw new Error(await parseErrorMessage(res, 'Failed to save quiz to database'));
   return res.json();
+}
+
+// Toggle timer On/Off for a single quiz
+export async function toggleQuizTimer(
+  id: string,
+  enabled: boolean,
+  timeLimitMinutes?: number
+): Promise<{ success: boolean; id: string; timeLimitMinutes: number }> {
+  const res = await resilientFetch(`/api/quizzes/${id}/timer`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled, timeLimitMinutes }),
+  }, { retries: 0 });
+  const data = await res.json().catch(() => ({ error: 'Failed to update test timer' }));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update test timer');
+  }
+  return data;
+}
+
+// Re-evaluate existing submissions for a quiz against its updated answer keys
+export async function regradeQuizSubmissions(
+  quizId: string,
+  options?: { forceAllObjectives?: boolean }
+): Promise<{ success: boolean; updatedCount: number }> {
+  const res = await resilientFetch(`/api/quizzes/${quizId}/regrade`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(options || {}),
+  }, { timeoutMs: 30000, retries: 0 });
+  const data = await res.json().catch(() => ({ error: 'Failed to re-evaluate submissions' }));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to re-evaluate submissions');
+  }
+  return data;
 }
 
 // Delete quiz (teacher)
@@ -680,16 +862,20 @@ export async function loginStudent(payload: {
     { retries: 0 }
   );
   const data = await res.json().catch(() => ({ error: 'Login failed' }));
+  if (data?.lockoutEnabled === false) {
+    setCachedLockoutUntil('student', 0);
+  }
   if (!res.ok) {
-    if (res.status === 429 && (data.lockedUntil || data.retryAfterSeconds)) {
+    if (res.status === 429 && data?.lockoutEnabled !== false && (data.lockedUntil || data.retryAfterSeconds)) {
       const until = Number(data.lockedUntil) || Date.now() + Number(data.retryAfterSeconds || 120) * 1000;
       setCachedLockoutUntil('student', until);
     }
     const err: any = new Error(data.error || 'Invalid Student ID or password');
     err.status = res.status;
-    err.retryAfterSeconds = data.retryAfterSeconds;
-    err.lockedUntil = data.lockedUntil;
+    err.retryAfterSeconds = data?.lockoutEnabled === false ? 0 : data.retryAfterSeconds;
+    err.lockedUntil = data?.lockoutEnabled === false ? 0 : data.lockedUntil;
     err.remainingAttempts = data.remainingAttempts;
+    err.lockoutEnabled = data.lockoutEnabled;
     err.requiresClassSelection = Boolean(data.requiresClassSelection);
     err.matchingClasses = Array.isArray(data.matchingClasses) ? data.matchingClasses : undefined;
     throw err;
