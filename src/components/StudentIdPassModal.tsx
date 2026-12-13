@@ -193,7 +193,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
   const [newSection, setNewSection] = useState<string>('');
   const [newClassId, setNewClassId] = useState<string>(classes[0]?.id || 'grade-9');
   const [newStudentId, setNewStudentId] = useState<string>('');
-  const [newPassword, setNewPassword] = useState<string>('password');
+  const [newPassword, setNewPassword] = useState<string>('1234');
 
   // Section Filter
   const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>('all');
@@ -263,6 +263,19 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     setSelectedSectionFilter('all');
   }, [selectedClassId]);
 
+  useEffect(() => {
+    if (!isAddOpen) {
+      const targetCls = selectedClassId !== 'all' ? selectedClassId : (classes[0]?.id || 'grade-9');
+      setNewClassId(targetCls);
+      const validSecs = getClassSections(classes.find((c) => c.id === targetCls));
+      if (selectedSectionFilter !== 'all' && selectedSectionFilter !== 'none' && validSecs.includes(selectedSectionFilter)) {
+        setNewSection(selectedSectionFilter);
+      } else {
+        setNewSection('');
+      }
+    }
+  }, [selectedClassId, selectedSectionFilter, isAddOpen, classes]);
+
   if (!isOpen) return null;
 
   const getClassName = (clsId: string) => {
@@ -307,27 +320,65 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       return;
     }
 
-    const effectiveRoll = formatRollWithSection(newRollNo.trim() || '1', newSection);
+    const createdClassId = newClassId || classes[0]?.id || '';
+    const createdSection = (newSection || '').trim().toUpperCase();
+    const cleanName = newName.trim();
+    const effectiveRoll = formatRollWithSection(newRollNo.trim() || '1', createdSection);
     const effectiveId = newStudentId.trim() || (effectiveRoll ? `STD-${effectiveRoll}` : `STD-${Date.now().toString().slice(-4)}`);
+    const effectivePwd = newPassword.trim() || '1234';
 
     try {
-      await registerStudent({
+      const res = await registerStudent({
         studentId: effectiveId,
         rollNo: effectiveRoll,
-        section: newSection,
-        name: newName.trim(),
-        classId: newClassId,
-        password: newPassword.trim() || 'password',
+        section: createdSection,
+        name: cleanName,
+        classId: createdClassId,
+        password: effectivePwd,
       });
+
+      if (res?.student) {
+        const createdRecord: StudentUser = {
+          ...res.student,
+          password: effectivePwd,
+        };
+        setStudentList((prev) =>
+          prev.some((s) => s.id === createdRecord.id)
+            ? prev.map((s) => (s.id === createdRecord.id ? createdRecord : s))
+            : [...prev, createdRecord]
+        );
+      }
+
+      if (selectedClassId !== 'all' && selectedClassId !== createdClassId) {
+        setSelectedClassId(createdClassId);
+      } else if (selectedSectionFilter !== 'all') {
+        const targetFilter = createdSection || 'none';
+        if (selectedSectionFilter !== targetFilter) {
+          setSelectedSectionFilter(targetFilter);
+        }
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesCreated =
+          cleanName.toLowerCase().includes(q) ||
+          effectiveId.toLowerCase().includes(q) ||
+          effectiveRoll.toLowerCase().includes(q) ||
+          effectivePwd.toLowerCase().includes(q);
+        if (!matchesCreated) {
+          setSearchQuery('');
+        }
+      }
+
       setNewName('');
       setNewRollNo('');
       setNewStudentId('');
-      setNewPassword('password');
+      setNewPassword('1234');
       setIsAddOpen(false);
       setActionError(null);
-      setActionNotice(`Student account "${newName.trim()}" (${effectiveId}) created successfully.`);
-      setTimeout(() => setActionNotice(null), 3500);
-      loadStudents();
+      setActionNotice(`Student account "${cleanName}" (${effectiveId}) created in ${getClassName(createdClassId)}.`);
+      setTimeout(() => setActionNotice(null), 4000);
+      await loadStudents();
       onRefreshStudents && onRefreshStudents();
     } catch (err: any) {
       setActionError(err.message || 'Failed to create student account');
@@ -389,6 +440,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
   // Edit Student Handler
   const handleStartEdit = (stu: StudentUser) => {
+    setActionError(null);
     setEditingStudent(stu);
     setEditName(stu.name);
     const detected = resolveStudentSection(stu);
@@ -433,7 +485,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       setActionError(null);
       setActionNotice(`Student "${cleanName}" (${cleanId}) updated successfully.`);
       setTimeout(() => setActionNotice(null), 3500);
-      loadStudents();
+      await loadStudents();
       onRefreshStudents && onRefreshStudents();
     } catch (err: any) {
       setActionError(err.message || 'Failed to update student');
@@ -445,14 +497,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     e.preventDefault();
     if (!resetModalStudent) return;
     try {
-      const targetPwd = customResetPassword.trim() || 'password';
+      const targetPwd = customResetPassword.trim() || '1234';
       await resetStudentPassword(resetModalStudent.id, targetPwd);
       setActionError(null);
       setActionNotice(`Password for ${resetModalStudent.name} updated to: ${targetPwd}`);
       setResetModalStudent(null);
       setCustomResetPassword('');
       setTimeout(() => setActionNotice(null), 4000);
-      loadStudents();
+      await loadStudents();
       onRefreshStudents && onRefreshStudents();
     } catch (err: any) {
       setActionError(err.message || 'Failed to reset password');
@@ -468,7 +520,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       setActionNotice(`Student "${deleteModalStudent.name}" removed successfully.`);
       setDeleteModalStudent(null);
       setTimeout(() => setActionNotice(null), 4000);
-      loadStudents();
+      await loadStudents();
       onRefreshStudents && onRefreshStudents();
     } catch (err: any) {
       setActionError(err.message || 'Failed to delete student');
@@ -541,6 +593,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
   // High-Craft Print Handler (Supports Cut-Out Student ID & Password Admit Cards with QR Code OR Official Class Register Table)
   const handlePrintCredentials = async (mode: 'cards' | 'table' = printLayout) => {
+    // Open standalone tab synchronously during click so popup blockers allow immediate render after async QR generation
+    let preOpenedWin: Window | null = null;
+    try {
+      if (typeof window !== 'undefined' && window.self === window.top) {
+        preOpenedWin = window.open('', '_blank');
+      }
+    } catch {
+      preOpenedWin = null;
+    }
+
     const classLabel = selectedClassId === 'all' ? 'All Classes' : getClassName(selectedClassId);
     const sectionLabel =
       selectedSectionFilter === 'all'
@@ -1427,7 +1489,20 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
       </html>
     `;
 
-    printHtml(htmlContent, {
+    if (preOpenedWin && !preOpenedWin.closed) {
+      try {
+        preOpenedWin.document.open();
+        preOpenedWin.document.write(htmlContent);
+        preOpenedWin.document.close();
+        preOpenedWin.focus();
+        return;
+      } catch {
+        try { preOpenedWin.close(); } catch {}
+      }
+    }
+
+    await printHtml(htmlContent, {
+      preferNewTab: true,
       title: `${mode === 'cards' ? 'Student ID Cards' : 'Student Credentials Register'} - ${schoolName}`,
       fallbackFilename: `Student_${mode === 'cards' ? 'ID_Cards' : 'Credentials_Register'}_${(schoolName || 'School').replace(/[^a-zA-Z0-9]/g, '_')}.html`,
     });
@@ -1548,6 +1623,26 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           <div className="mx-3.5 sm:mx-6 mt-3 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{actionError}</span>
+          </div>
+        )}
+
+        {unsectionedCountInClass > 0 && availableSectionsForFilter.length > 0 && selectedSectionFilter !== 'none' && (
+          <div className="mx-3.5 sm:mx-6 mt-3 px-3.5 py-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 rounded-2xl text-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>
+                <strong>{unsectionedCountInClass}</strong> student{unsectionedCountInClass === 1 ? '' : 's'} in{' '}
+                <strong>{scopeClassLabel}</strong> {unsectionedCountInClass === 1 ? 'has' : 'have'} no section assigned
+                {selectedSectionFilter !== 'all' ? ` (hidden under Section ${selectedSectionFilter})` : ''}.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedSectionFilter('none')}
+              className="px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 font-bold text-[11px] whitespace-nowrap cursor-pointer self-start xs:self-auto shrink-0"
+            >
+              View No Section ({unsectionedCountInClass})
+            </button>
           </div>
         )}
 
@@ -1676,7 +1771,21 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => setIsAddOpen(!isAddOpen)}
+                onClick={() => {
+                  if (!isAddOpen) {
+                    const targetCls = selectedClassId !== 'all' ? selectedClassId : (classes[0]?.id || newClassId);
+                    setNewClassId(targetCls);
+                    const validSecs = getClassSections(classes.find((c) => c.id === targetCls));
+                    setNewSection(
+                      selectedSectionFilter !== 'all' && selectedSectionFilter !== 'none' && validSecs.includes(selectedSectionFilter)
+                        ? selectedSectionFilter
+                        : ''
+                    );
+                    if (!newPassword.trim()) setNewPassword('1234');
+                    setActionError(null);
+                  }
+                  setIsAddOpen(!isAddOpen);
+                }}
                 className="btn btn-primary h-9 px-4 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -1802,7 +1911,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Create password"
+                    placeholder="Default: 1234"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] text-xs text-[var(--ink)] rounded-full outline-none font-mono"
@@ -2226,7 +2335,14 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 </label>
                 <select
                   value={editClassId}
-                  onChange={(e) => setEditClassId(e.target.value)}
+                  onChange={(e) => {
+                    const nextCid = e.target.value;
+                    setEditClassId(nextCid);
+                    const allowedSecs = getAvailableSectionsForClass(nextCid, classes, studentList);
+                    if (editSection && !allowedSecs.includes(editSection.toUpperCase())) {
+                      setEditSection('');
+                    }
+                  }}
                   className="w-full px-3.5 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] rounded-full text-xs text-[var(--ink)] outline-none cursor-pointer"
                 >
                   {classes.map((cls) => (
@@ -2337,7 +2453,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                 required
                 value={customResetPassword}
                 onChange={(e) => setCustomResetPassword(e.target.value)}
-                placeholder="Enter new password (e.g. 123456)"
+                placeholder="Enter new password (default: 1234)"
                 className="w-full px-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] rounded-full text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--accent)]"
               />
 

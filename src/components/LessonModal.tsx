@@ -52,8 +52,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       setDescription(editingLesson.description || '');
     } else {
       setClassId(activeClassId && activeClassId !== 'all' ? activeClassId : (classes[0]?.id || ''));
-      const firstSub = subjects.find((s) => s.id !== 'all');
-      setSubject(firstSub ? firstSub.name : 'Mathematics');
+      const firstSub = subjects.find((s) => s.id !== 'all' && s.name.toLowerCase() !== 'all subjects');
+      setSubject(firstSub ? firstSub.name : 'Computer Science');
       setTerm(defaultTerm);
       setUnit('');
       setLessonNo('');

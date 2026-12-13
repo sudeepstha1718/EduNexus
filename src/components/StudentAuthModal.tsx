@@ -246,6 +246,11 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
       return;
     }
 
+    if (availableSections.length > 0 && !section.trim()) {
+      setError('Please select your Section for this class.');
+      return;
+    }
+
     if (
       cleanStudentId.toLowerCase() === name.trim().toLowerCase() ||
       (effectiveRollNo && effectiveRollNo.toLowerCase() === name.trim().toLowerCase())
@@ -637,7 +642,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 pl-1">
                       <label className="block text-xs font-semibold text-[var(--ink-muted)]">
-                        Section
+                        Section <span className="text-rose-500">*</span>
                       </label>
                       {rollNo.trim() && (
                         <span className="text-[11px] font-semibold text-[var(--accent)]">
@@ -646,11 +651,12 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       )}
                     </div>
                     <select
+                      required
                       value={section}
                       onChange={(e) => setSection(e.target.value)}
                       className="w-full !rounded-full !border-[var(--input-border)] px-4 py-2.5 bg-[var(--input-bg)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs font-medium text-[var(--ink)] outline-none transition cursor-pointer"
                     >
-                      <option value="">Select section (optional)</option>
+                      <option value="">Select your section</option>
                       {availableSections.map((sec) => (
                         <option key={sec} value={sec}>
                           Section {sec}

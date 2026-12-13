@@ -63,12 +63,12 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
   classes,
   subjects,
   defaultClassId = 'all',
-  defaultSubject = 'Science',
+  defaultSubject = '',
 }) => {
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [classId, setClassId] = useState<string>('all');
-  const [subject, setSubject] = useState<string>('Science');
+  const [subject, setSubject] = useState<string>('');
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(0);
   const [isPublished, setIsPublished] = useState<boolean>(true);
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
@@ -128,11 +128,17 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
     const isQuizChanged = editingQuiz?.id !== prevEditingQuizIdRef.current;
 
     if (isOpen && (isOpening || isQuizChanged)) {
+      const validSubs = subjects.filter((s) => s.id !== 'all' && s.name.toLowerCase() !== 'all subjects');
+      const resolvedDefault =
+        defaultSubject && defaultSubject !== 'all' && defaultSubject.toLowerCase() !== 'all subjects'
+          ? (validSubs.find((s) => s.name.toLowerCase() === defaultSubject.toLowerCase() || s.id.toLowerCase() === defaultSubject.toLowerCase())?.name || defaultSubject)
+          : (validSubs[0]?.name || 'Computer Science');
+
       if (editingQuiz) {
         setTitle(editingQuiz.title || '');
         setDescription(editingQuiz.description || '');
         setClassId(editingQuiz.classId || 'all');
-        setSubject(editingQuiz.subject || defaultSubject || 'Science');
+        setSubject(editingQuiz.subject || resolvedDefault);
         const initialMinutes = editingQuiz.timeLimitMinutes || 0;
         setTimeLimitMinutes(initialMinutes);
         if (initialMinutes > 0) {
@@ -145,15 +151,10 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
             : []
         );
       } else {
-        const validSubs = subjects.filter((s) => s.id !== 'all' && s.name.toLowerCase() !== 'all subjects');
         setTitle('');
         setDescription('');
         setClassId(defaultClassId || 'all');
-        setSubject(
-          defaultSubject && defaultSubject !== 'all' && defaultSubject.toLowerCase() !== 'all subjects'
-            ? defaultSubject
-            : (validSubs[0]?.name || 'General')
-        );
+        setSubject(resolvedDefault);
         setTimeLimitMinutes(0);
         setIsPublished(true);
         setQuestions([
@@ -175,6 +176,18 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
     prevIsOpenRef.current = isOpen;
     prevEditingQuizIdRef.current = editingQuiz?.id || null;
   }, [isOpen, editingQuiz, defaultClassId, defaultSubject, subjects]);
+
+  useEffect(() => {
+    if (!isOpen || editingQuiz) return;
+    const validSubs = subjects.filter((s) => s.id !== 'all' && s.name.toLowerCase() !== 'all subjects');
+    if (validSubs.length === 0) return;
+    const isCurrentValid = validSubs.some(
+      (s) => s.name.toLowerCase() === subject.toLowerCase() || s.id.toLowerCase() === subject.toLowerCase()
+    );
+    if (!subject || subject.toLowerCase() === 'all' || subject.toLowerCase() === 'all subjects' || !isCurrentValid) {
+      setSubject(validSubs[0].name);
+    }
+  }, [isOpen, editingQuiz, subjects, subject]);
 
   if (!isOpen) return null;
 
@@ -560,19 +573,29 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[var(--ink)] block pl-1">Subject</label>
-                <select
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none cursor-pointer transition"
-                >
-                  {subjects
-                    .filter((sub) => sub.id !== 'all' && sub.name.toLowerCase() !== 'all subjects')
-                    .map((sub) => (
-                      <option key={sub.id} value={sub.name}>
-                        {sub.name}
-                      </option>
-                    ))}
-                </select>
+                {(() => {
+                  const validSubs = subjects.filter(
+                    (sub) => sub.id !== 'all' && sub.name.toLowerCase() !== 'all subjects'
+                  );
+                  const hasCurrentInValid =
+                    subject && validSubs.some((sub) => sub.name.toLowerCase() === subject.toLowerCase());
+                  return (
+                    <select
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] text-xs sm:text-sm text-[var(--ink)] outline-none cursor-pointer transition"
+                    >
+                      {validSubs.map((sub) => (
+                        <option key={sub.id} value={sub.name}>
+                          {sub.name}
+                        </option>
+                      ))}
+                      {subject && !hasCurrentInValid && (
+                        <option value={subject}>{subject}</option>
+                      )}
+                    </select>
+                  );
+                })()}
               </div>
 
               <div className="space-y-1.5">

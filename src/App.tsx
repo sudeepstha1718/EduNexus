@@ -1224,96 +1224,106 @@ export default function App() {
         />
       )}
 
-      <QuizEditorModal
-        isOpen={isQuizEditorOpen}
-        onClose={() => {
-          setIsQuizEditorOpen(false);
-          setEditingQuiz(null);
-        }}
-        onSaveQuiz={handleSaveQuiz}
-        editingQuiz={editingQuiz}
-        classes={classes}
-        subjects={subjects}
-        defaultClassId={selectedClassId}
-        defaultSubject={selectedSubject !== 'all' ? selectedSubject : 'Science'}
-      />
+      {(() => {
+        const defaultModalSubject =
+          selectedSubject !== 'all'
+            ? selectedSubject
+            : (subjects.find((s) => s.id !== 'all' && s.name.toLowerCase() !== 'all subjects')?.name || 'Computer Science');
+        return (
+          <>
+            <QuizEditorModal
+              isOpen={isQuizEditorOpen}
+              onClose={() => {
+                setIsQuizEditorOpen(false);
+                setEditingQuiz(null);
+              }}
+              onSaveQuiz={handleSaveQuiz}
+              editingQuiz={editingQuiz}
+              classes={classes}
+              subjects={subjects}
+              defaultClassId={selectedClassId}
+              defaultSubject={defaultModalSubject}
+            />
 
-      <QuizReportModal
-        report={activeEvaluationReport}
-        isOpen={isReportModalOpen}
-        isAdmin={isAdmin}
-        institutionName={institutionName}
-        onClose={() => setIsReportModalOpen(false)}
-      />
+            <QuizReportModal
+              report={activeEvaluationReport}
+              isOpen={isReportModalOpen}
+              isAdmin={isAdmin}
+              institutionName={institutionName}
+              onClose={() => setIsReportModalOpen(false)}
+            />
 
-      <PinModal
-        isOpen={isPinModalOpen}
-        onClose={() => setIsPinModalOpen(false)}
-        onSuccess={handlePinSuccess}
-      />
+            <PinModal
+              isOpen={isPinModalOpen}
+              onClose={() => setIsPinModalOpen(false)}
+              onSuccess={handlePinSuccess}
+            />
 
-      <PrintAssessmentModal
-        quiz={printingQuiz}
-        isOpen={isPrintModalOpen}
-        onClose={() => {
-          setIsPrintModalOpen(false);
-          setPrintingQuiz(null);
-        }}
-        classes={classes}
-        isAdmin={isAdmin}
-        institutionName={institutionName}
-      />
+            <PrintAssessmentModal
+              quiz={printingQuiz}
+              isOpen={isPrintModalOpen}
+              onClose={() => {
+                setIsPrintModalOpen(false);
+                setPrintingQuiz(null);
+              }}
+              classes={classes}
+              isAdmin={isAdmin}
+              institutionName={institutionName}
+            />
 
-      <StudentAuthModal
-        isOpen={isStudentAuthOpen}
-        onClose={() => setIsStudentAuthOpen(false)}
-        classes={classes}
-        currentStudent={currentStudent}
-        onLoginSuccess={handleStudentLogin}
-        onRegisterSuccess={handleStudentLogin}
-        onLogout={handleStudentLogout}
-        onOpenProfile={() => setIsStudentProfileOpen(true)}
-        initialMode={studentAuthInitialMode}
-        defaultClassId={unlockedClassId || (selectedClassId !== 'all' ? selectedClassId : undefined)}
-      />
+            <StudentAuthModal
+              isOpen={isStudentAuthOpen}
+              onClose={() => setIsStudentAuthOpen(false)}
+              classes={classes}
+              currentStudent={currentStudent}
+              onLoginSuccess={handleStudentLogin}
+              onRegisterSuccess={handleStudentLogin}
+              onLogout={handleStudentLogout}
+              onOpenProfile={() => setIsStudentProfileOpen(true)}
+              initialMode={studentAuthInitialMode}
+              defaultClassId={unlockedClassId || (selectedClassId !== 'all' ? selectedClassId : undefined)}
+            />
 
-      <StudentProfileModal
-        isOpen={isStudentProfileOpen}
-        onClose={() => setIsStudentProfileOpen(false)}
-        student={currentStudent}
-        classes={classes}
-        onStudentUpdated={(updated) => setCurrentStudent(updated)}
-      />
+            <StudentProfileModal
+              isOpen={isStudentProfileOpen}
+              onClose={() => setIsStudentProfileOpen(false)}
+              student={currentStudent}
+              classes={classes}
+              onStudentUpdated={(updated) => setCurrentStudent(updated)}
+            />
 
-      <HomeworkModal
-        isOpen={isHomeworkModalOpen}
-        onClose={() => {
-          setIsHomeworkModalOpen(false);
-          setEditingHomework(null);
-        }}
-        onSave={handleSaveHomework}
-        editingHomework={editingHomework}
-        classes={classes}
-        subjects={subjects}
-        defaultClassId={effectiveClassId !== 'all' ? effectiveClassId : (classes[0]?.id || '')}
-        defaultSubject={selectedSubject !== 'all' ? selectedSubject : 'Mathematics'}
-        onAddSubject={handleAddSubject}
-      />
+            <HomeworkModal
+              isOpen={isHomeworkModalOpen}
+              onClose={() => {
+                setIsHomeworkModalOpen(false);
+                setEditingHomework(null);
+              }}
+              onSave={handleSaveHomework}
+              editingHomework={editingHomework}
+              classes={classes}
+              subjects={subjects}
+              defaultClassId={effectiveClassId !== 'all' ? effectiveClassId : (classes[0]?.id || '')}
+              defaultSubject={defaultModalSubject}
+              onAddSubject={handleAddSubject}
+            />
 
-      <LessonModal
-        isOpen={isLessonModalOpen}
-        onClose={() => {
-          setIsLessonModalOpen(false);
-          setEditingLesson(null);
-        }}
-        onSave={handleSaveLesson}
-        editingLesson={editingLesson}
-        classes={classes}
-        subjects={subjects}
-        defaultClassId={effectiveClassId !== 'all' ? effectiveClassId : (classes[0]?.id || '')}
-        defaultSubject={selectedSubject !== 'all' ? selectedSubject : 'Mathematics'}
-        defaultTerm={lessonModalDefaultTerm}
-      />
+            <LessonModal
+              isOpen={isLessonModalOpen}
+              onClose={() => {
+                setIsLessonModalOpen(false);
+                setEditingLesson(null);
+              }}
+              onSave={handleSaveLesson}
+              editingLesson={editingLesson}
+              classes={classes}
+              subjects={subjects}
+              defaultClassId={effectiveClassId !== 'all' ? effectiveClassId : (classes[0]?.id || '')}
+              defaultSubject={defaultModalSubject}
+              defaultTerm={lessonModalDefaultTerm}
+            />
+          </>
+        );
+      })()}
 
       <ClassManagerModal
         isOpen={isClassManagerOpen}

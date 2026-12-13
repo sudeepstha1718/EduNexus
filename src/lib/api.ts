@@ -975,6 +975,7 @@ export async function startQuizAttempt(
   payload: { studentId: string; studentName: string; classId?: string; isAdmin?: boolean }
 ): Promise<{
   allowed: boolean;
+  attemptId?: string;
   status?: string;
   startedAt?: string;
   updatedAt?: string;
@@ -1066,6 +1067,7 @@ export async function fetchQuizAttemptStatus(
   classId?: string
 ): Promise<{
   hasAttempted: boolean;
+  attemptId?: string;
   status: 'none' | 'in_progress' | 'submitted' | 'error';
   startedAt?: string;
   updatedAt?: string;

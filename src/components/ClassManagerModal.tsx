@@ -26,7 +26,6 @@ import {
   compareStudentsByRollNo,
   buildSectionLabels,
   getClassSections,
-  MAX_CLASS_SECTIONS,
 } from './StudentIdPassModal';
 import {
   Tag,
@@ -887,74 +886,40 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                   </div>
                 </div>
 
-                {/* Systematic Number of Sections Configuration */}
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-bold text-[var(--ink)]">
-                        Sections in this Class
-                      </span>
-                      <p className="text-[10px] text-[var(--ink-muted)]">
-                        Used only for Student IDs &amp; test filtering (never needed for class login)
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                {/* Simple Sections Selector */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--ink-muted)] mr-1">
+                    Sections:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNewClassSectionCount(0)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                      newClassSectionCount === 0
+                        ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                        : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    None
+                  </button>
+                  {['A', 'B', 'C', 'D', 'E', 'F'].map((sec, idx) => {
+                    const count = idx + 1;
+                    const active = newClassSectionCount >= count;
+                    return (
                       <button
+                        key={sec}
                         type="button"
-                        onClick={() => setNewClassSectionCount((c) => Math.max(0, c - 1))}
-                        disabled={newClassSectionCount <= 0}
-                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
-                        aria-label="Decrease sections"
-                      >
-                        -
-                      </button>
-                      <span className="min-w-[64px] text-center text-xs font-bold font-mono text-[var(--ink)]">
-                        {newClassSectionCount === 0 ? 'None' : `${newClassSectionCount} Sec${newClassSectionCount > 1 ? 's' : ''}`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setNewClassSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
-                        disabled={newClassSectionCount >= MAX_CLASS_SECTIONS}
-                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
-                        aria-label="Increase sections"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      { count: 0, label: 'None (0)' },
-                      { count: 2, label: '2 (A–B)' },
-                      { count: 3, label: '3 (A–C)' },
-                      { count: 4, label: '4 (A–D)' },
-                    ].map((preset) => (
-                      <button
-                        key={preset.count}
-                        type="button"
-                        onClick={() => setNewClassSectionCount(preset.count)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                          newClassSectionCount === preset.count
+                        onClick={() => setNewClassSectionCount(count)}
+                        className={`w-7 h-7 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                          active
                             ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                             : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
                         }`}
                       >
-                        {preset.label}
+                        {sec}
                       </button>
-                    ))}
-                    {newClassSectionCount > 0 && (
-                      <div className="flex flex-wrap items-center gap-1 ml-auto">
-                        {buildSectionLabels(newClassSectionCount).map((sec) => (
-                          <span
-                            key={sec}
-                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25"
-                          >
-                            Sec {sec}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
 
                 <div>
@@ -1050,61 +1015,39 @@ export const ClassManagerModal: React.FC<ClassManagerModalProps> = ({
                             </div>
                           </div>
 
-                          <div className="p-3 rounded-2xl bg-[var(--surface)]/90 border border-[var(--border)] space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-[11px] font-bold text-[var(--ink)]">
-                                Sections in {editName || cls.name}
-                              </span>
-                              <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold text-[var(--ink-muted)] mr-1">
+                              Sections:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEditSectionCount(0)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                editSectionCount === 0
+                                  ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                                  : 'bg-[var(--surface)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              None
+                            </button>
+                            {['A', 'B', 'C', 'D', 'E', 'F'].map((sec, idx) => {
+                              const count = idx + 1;
+                              const active = editSectionCount >= count;
+                              return (
                                 <button
+                                  key={sec}
                                   type="button"
-                                  onClick={() => setEditSectionCount((c) => Math.max(0, c - 1))}
-                                  disabled={editSectionCount <= 0}
-                                  className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
-                                  aria-label="Decrease edit sections"
-                                >
-                                  -
-                                </button>
-                                <span className="min-w-[60px] text-center text-xs font-bold font-mono text-[var(--ink)]">
-                                  {editSectionCount === 0 ? 'None' : `${editSectionCount} Sec${editSectionCount > 1 ? 's' : ''}`}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
-                                  disabled={editSectionCount >= MAX_CLASS_SECTIONS}
-                                  className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
-                                  aria-label="Increase edit sections"
-                                >
-                                  +
-                                </button>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {[
-                                { count: 0, label: 'None (0)' },
-                                { count: 2, label: '2 (A–B)' },
-                                { count: 3, label: '3 (A–C)' },
-                                { count: 4, label: '4 (A–D)' },
-                              ].map((preset) => (
-                                <button
-                                  key={preset.count}
-                                  type="button"
-                                  onClick={() => setEditSectionCount(preset.count)}
-                                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                                    editSectionCount === preset.count
+                                  onClick={() => setEditSectionCount(count)}
+                                  className={`w-7 h-7 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                    active
                                       ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
-                                      : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                                      : 'bg-[var(--surface)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
                                   }`}
                                 >
-                                  {preset.label}
+                                  {sec}
                                 </button>
-                              ))}
-                              {editSectionCount > 0 && (
-                                <span className="ml-auto text-[10px] font-bold text-[var(--accent)]">
-                                  {buildSectionLabels(editSectionCount).join(', ')}
-                                </span>
-                              )}
-                            </div>
+                              );
+                            })}
                           </div>
 
                           <div>

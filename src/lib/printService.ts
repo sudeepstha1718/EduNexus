@@ -10,14 +10,15 @@
 export interface PrintOptions {
   title?: string;
   fallbackFilename?: string;
+  preferNewTab?: boolean;
   onStart?: () => void;
   onSuccess?: () => void;
   onError?: (err: Error) => void;
 }
 
 /**
- * Direct print of an HTML document via in-DOM staging or top-level window.
- * Avoids any hanging states, handles iframe sandboxes, and guarantees prompt execution.
+ * Direct print of an HTML document via standalone tab or safe in-DOM staging.
+ * Avoids premature DOM cleanup while Chromium Print Preview renders multi-page documents.
  */
 export function printHtml(htmlContent: string, options: PrintOptions = {}): Promise<boolean> {
   return new Promise((resolve) => {
@@ -26,9 +27,9 @@ export function printHtml(htmlContent: string, options: PrintOptions = {}): Prom
 
       const isInsideIframe = typeof window !== 'undefined' && window.self !== window.top;
 
-      // 1. If inside an iframe, window.print() inside the iframe document is blocked by the sandbox.
-      // Opening a new tab with Blob URL allows window.print() to fire in an unrestricted top-level tab!
-      if (isInsideIframe) {
+      // 1. Inside iframes (where sandbox restricts window.print) or when a standalone tab is preferred,
+      // open a top-level Blob tab so styles and @page rules render cleanly without app CSS collisions.
+      if (isInsideIframe || options.preferNewTab) {
         let openedInNewTab = false;
         try {
           const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
@@ -37,10 +38,12 @@ export function printHtml(htmlContent: string, options: PrintOptions = {}): Prom
           if (newTab) {
             newTab.focus();
             openedInNewTab = true;
-            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
+          } else {
+            URL.revokeObjectURL(blobUrl);
           }
         } catch (e) {
-          console.warn('Iframe new tab open encountered:', e);
+          console.warn('New tab print open encountered:', e);
         }
 
         if (openedInNewTab) {
@@ -50,7 +53,7 @@ export function printHtml(htmlContent: string, options: PrintOptions = {}): Prom
         }
       }
 
-      // 2. Parse incoming standalone or partial HTML content
+      // 2. Parse incoming standalone or partial HTML content for in-DOM print staging
       const parser = new DOMParser();
       const parsedDoc = parser.parseFromString(htmlContent, 'text/html');
 
@@ -119,13 +122,18 @@ export function printHtml(htmlContent: string, options: PrintOptions = {}): Prom
             width: 210mm !important;
             height: auto !important;
             overflow: visible !important;
+            font-size: initial !important;
+            line-height: normal !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
 
+          #${stageId}, #${stageId} * {
+            visibility: visible !important;
+          }
+
           #${stageId} {
             display: block !important;
-            visibility: visible !important;
             position: static !important;
             width: 210mm !important;
             max-width: 210mm !important;
@@ -141,37 +149,50 @@ export function printHtml(htmlContent: string, options: PrintOptions = {}): Prom
       document.title = targetTitle;
 
       let cleanupRan = false;
+      let resolved = false;
+      const finishResolve = () => {
+        if (resolved) return;
+        resolved = true;
+        options.onSuccess?.();
+        resolve(true);
+      };
+
       const cleanup = () => {
         if (cleanupRan) return;
         cleanupRan = true;
-        window.removeEventListener('afterprint', cleanup);
+        window.removeEventListener('afterprint', onAfterPrint);
         document.body.classList.remove('exam-printing-active');
         document.title = originalTitle;
         try {
           if (stage) stage.innerHTML = '';
           if (styleEl) styleEl.textContent = '';
         } catch {}
-        options.onSuccess?.();
-        resolve(true);
+        finishResolve();
       };
 
-      window.addEventListener('afterprint', cleanup, { once: true });
+      const onAfterPrint = () => {
+        cleanup();
+      };
 
-      // Immediate safety release (max 1000ms) so button NEVER gets stuck on "Printing..."
-      setTimeout(() => {
+      window.addEventListener('afterprint', onAfterPrint, { once: true });
+
+      // Long safety cleanup (60s) so multi-page Print Preview never loses its DOM mid-render,
+      // while releasing UI promise shortly after print() returns.
+      const fallbackTimer = setTimeout(() => {
         if (!cleanupRan) {
           cleanup();
         }
-      }, 1000);
+      }, 60000);
 
       try {
         window.focus();
         window.print();
+        setTimeout(() => finishResolve(), 400);
       } catch (printErr: any) {
+        clearTimeout(fallbackTimer);
         console.warn('Direct window.print encountered error, opening fallback window:', printErr);
         cleanup();
         fallbackToWindowPrint(htmlContent, options);
-        resolve(true);
       }
     } catch (err: any) {
       console.error('printHtml failed:', err);

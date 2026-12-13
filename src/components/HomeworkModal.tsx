@@ -64,8 +64,8 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
       setDueDateBS(editingHomework.dueDateBS || '');
     } else {
       setClassId(activeClassId && activeClassId !== 'all' ? activeClassId : (classes[0]?.id || ''));
-      const firstSub = subjects.find((s) => s.id !== 'all');
-      setSubject(firstSub ? firstSub.name : 'Mathematics');
+      const firstSub = subjects.find((s) => s.id !== 'all' && s.name.toLowerCase() !== 'all subjects');
+      setSubject(firstSub ? firstSub.name : 'Computer Science');
       setTitle('');
       setDescription('');
       setAssignedDate(todayStr);
@@ -273,12 +273,12 @@ export const HomeworkModal: React.FC<HomeworkModalProps> = ({
                       ))
                     ) : (
                       <>
+                        <option value="Computer Science">Computer Science</option>
                         <option value="Mathematics">Mathematics</option>
                         <option value="Science">Science</option>
                         <option value="English">English</option>
                         <option value="Nepali">Nepali</option>
                         <option value="Social Studies">Social Studies</option>
-                        <option value="Computer">Computer</option>
                       </>
                     )}
                   </select>

@@ -881,8 +881,8 @@ export function buildFullPrintHtmlDocument(
           margin: 0 auto !important;
           width: 210mm !important;
           max-width: 100% !important;
-          min-height: 292mm !important;
-          height: 292mm !important;
+          min-height: 291mm !important;
+          height: auto !important;
           max-height: none !important;
           overflow: visible !important;
           display: block !important;
@@ -890,7 +890,7 @@ export function buildFullPrintHtmlDocument(
         }
         .exam-page.exam-page-tall, .academic-paper-layout.exam-page-tall {
           height: auto !important;
-          min-height: 292mm !important;
+          min-height: 291mm !important;
           padding-bottom: 16mm !important;
         }
         .student-paper-bundle:last-child > .exam-page:last-child {
@@ -981,7 +981,7 @@ export function buildFullPrintHtmlDocument(
         </div>
       </div>
       <div style="display: flex; gap: 8px;">
-        <button id="main-print-btn" onclick="if (window.__paginateFlowIntoPages) window.__paginateFlowIntoPages(true); window.print();" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">
+        <button id="main-print-btn" onclick="if (window.__paginateFlowIntoPages) window.__paginateFlowIntoPages(true, true); window.print();" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
           ${printBtnLabel}
         </button>
@@ -1010,7 +1010,9 @@ export function buildFullPrintHtmlDocument(
             }
           }
         }
-        function paginateFlowIntoPages(forcePrintWidth) {
+        var __hasPaginatedOnce = false;
+        function paginateFlowIntoPages(forcePrintWidth, forceRerun) {
+          if (__hasPaginatedOnce && !forceRerun) return;
           try {
             // Unified 291mm A4 budget minus 22mm padding (10mm top + 12mm bottom) inside 292mm fixed page height (< 297mm A4)
             var probe = document.createElement('div');
@@ -1213,13 +1215,18 @@ export function buildFullPrintHtmlDocument(
                 firstPage.style.borderWidth = prevBorder;
               }
             });
+            __hasPaginatedOnce = true;
           } catch (err) {
             console.warn('paginateFlowIntoPages notice:', err);
           }
         }
 
         window.__paginateFlowIntoPages = paginateFlowIntoPages;
-        window.addEventListener('beforeprint', function() { paginateFlowIntoPages(true); });
+        window.addEventListener('beforeprint', function() {
+          if (!__hasPaginatedOnce) {
+            paginateFlowIntoPages(true);
+          }
+        });
 
         var images = Array.from(document.querySelectorAll('img'));
         var pending = images.length;
@@ -1228,7 +1235,7 @@ export function buildFullPrintHtmlDocument(
         function triggerPrint() {
           if (!executed) {
             executed = true;
-            paginateFlowIntoPages(true);
+            paginateFlowIntoPages(true, true);
             if (!shouldAutoPrint) return;
             setTimeout(function() {
               window.focus();

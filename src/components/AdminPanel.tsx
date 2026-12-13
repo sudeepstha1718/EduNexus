@@ -7,7 +7,6 @@ import {
   compareStudentsByRollNo,
   buildSectionLabels,
   getClassSections,
-  MAX_CLASS_SECTIONS,
 } from './StudentIdPassModal';
 import {
   fetchStudents,
@@ -185,7 +184,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [newStudentId, setNewStudentId] = useState<string>('');
   const [newStudentName, setNewStudentName] = useState<string>('');
   const [newStudentClass, setNewStudentClass] = useState<string>(classes[0]?.id || 'grade-9');
-  const [newStudentPassword, setNewStudentPassword] = useState<string>('password');
+  const [newStudentPassword, setNewStudentPassword] = useState<string>('1234');
 
   // Edit Student state
   const [editingStudent, setEditingStudent] = useState<StudentUser | null>(null);
@@ -198,7 +197,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Password Reset Modal State
   const [resetModalStudent, setResetModalStudent] = useState<StudentUser | null>(null);
-  const [customResetPassword, setCustomResetPassword] = useState<string>('password');
+  const [customResetPassword, setCustomResetPassword] = useState<string>('1234');
 
   // Delete Student Modal State
   const [deleteModalStudent, setDeleteModalStudent] = useState<StudentUser | null>(null);
@@ -296,7 +295,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setNewStudentRollNo('');
       setNewStudentId('');
       setNewStudentName('');
-      setNewStudentPassword('password');
+      setNewStudentPassword('1234');
       setIsManualAddOpen(false);
       setStudentActionError(null);
       setStudentActionNotice(`Student account "${newStudentName.trim()}" (${effectiveId}) created successfully.`);
@@ -311,7 +310,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
     if (!resetModalStudent) return;
     try {
-      const targetPwd = customResetPassword.trim() || 'password';
+      const targetPwd = customResetPassword.trim() || '1234';
       await resetStudentPassword(resetModalStudent.id, targetPwd);
       setStudentActionError(null);
       setStudentActionNotice(`Password for ${resetModalStudent.name} (${resetModalStudent.studentId}) updated to: ${targetPwd}`);
@@ -1378,74 +1377,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Systematic Sections Configuration */}
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-bold text-[var(--ink)]">
-                        Sections in this Class
-                      </span>
-                      <p className="text-[10px] text-[var(--ink-muted)]">
-                        Used only for Student IDs &amp; test filtering (never needed for class login)
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                {/* Simple Sections Selector */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--ink-muted)] mr-1">
+                    Sections:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNewClassSectionCount(0)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                      newClassSectionCount === 0
+                        ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                        : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    None
+                  </button>
+                  {['A', 'B', 'C', 'D', 'E', 'F'].map((sec, idx) => {
+                    const count = idx + 1;
+                    const active = newClassSectionCount >= count;
+                    return (
                       <button
+                        key={sec}
                         type="button"
-                        onClick={() => setNewClassSectionCount((c) => Math.max(0, c - 1))}
-                        disabled={newClassSectionCount <= 0}
-                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
-                        aria-label="Decrease sections"
-                      >
-                        -
-                      </button>
-                      <span className="min-w-[60px] text-center text-xs font-bold font-mono text-[var(--ink)]">
-                        {newClassSectionCount === 0 ? 'None' : `${newClassSectionCount} Sec${newClassSectionCount > 1 ? 's' : ''}`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setNewClassSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
-                        disabled={newClassSectionCount >= MAX_CLASS_SECTIONS}
-                        className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
-                        aria-label="Increase sections"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      { count: 0, label: 'None (0)' },
-                      { count: 2, label: '2 (A–B)' },
-                      { count: 3, label: '3 (A–C)' },
-                      { count: 4, label: '4 (A–D)' },
-                    ].map((preset) => (
-                      <button
-                        key={preset.count}
-                        type="button"
-                        onClick={() => setNewClassSectionCount(preset.count)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                          newClassSectionCount === preset.count
+                        onClick={() => setNewClassSectionCount(count)}
+                        className={`w-7 h-7 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                          active
                             ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                             : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
                         }`}
                       >
-                        {preset.label}
+                        {sec}
                       </button>
-                    ))}
-                    {newClassSectionCount > 0 && (
-                      <div className="flex flex-wrap items-center gap-1 ml-auto">
-                        {buildSectionLabels(newClassSectionCount).map((sec) => (
-                          <span
-                            key={sec}
-                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25"
-                          >
-                            Sec {sec}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
 
                 <div>
@@ -1563,79 +1528,64 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
 
                       {editingClassId === cls.id && (
-                        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--accent)]/35 space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] font-bold text-[var(--ink-muted)]">Passcode:</span>
-                              <input
-                                type="text"
-                                value={editClassPasswordInput}
-                                onChange={(e) => setEditClassPasswordInput(e.target.value)}
-                                placeholder="Passcode..."
-                                className="input text-xs w-28 py-1 font-mono font-bold"
-                              />
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-bold text-[var(--ink-muted)]">Sections:</span>
-                              <button
-                                type="button"
-                                onClick={() => setEditClassSectionCount((c) => Math.max(0, c - 1))}
-                                disabled={editClassSectionCount <= 0}
-                                className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-                              >
-                                -
-                              </button>
-                              <span className="min-w-[54px] text-center text-xs font-bold font-mono text-[var(--ink)]">
-                                {editClassSectionCount === 0 ? 'None' : `${editClassSectionCount} Sec${editClassSectionCount > 1 ? 's' : ''}`}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setEditClassSectionCount((c) => Math.min(MAX_CLASS_SECTIONS, c + 1))}
-                                disabled={editClassSectionCount >= MAX_CLASS_SECTIONS}
-                                className="w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--input-bg)] text-xs font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-                              >
-                                +
-                              </button>
-                            </div>
+                        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--accent)]/35 flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-[var(--ink-muted)]">Passcode:</span>
+                            <input
+                              type="text"
+                              value={editClassPasswordInput}
+                              onChange={(e) => setEditClassPasswordInput(e.target.value)}
+                              placeholder="Passcode..."
+                              className="input text-xs w-28 py-1 font-mono font-bold"
+                            />
                           </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {[
-                                { count: 0, label: 'None (0)' },
-                                { count: 2, label: '2 (A–B)' },
-                                { count: 3, label: '3 (A–C)' },
-                                { count: 4, label: '4 (A–D)' },
-                              ].map((preset) => (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-[var(--ink-muted)] mr-0.5">Sections:</span>
+                            <button
+                              type="button"
+                              onClick={() => setEditClassSectionCount(0)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                editClassSectionCount === 0
+                                  ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                                  : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              None
+                            </button>
+                            {['A', 'B', 'C', 'D', 'E', 'F'].map((sec, idx) => {
+                              const count = idx + 1;
+                              const active = editClassSectionCount >= count;
+                              return (
                                 <button
-                                  key={preset.count}
+                                  key={sec}
                                   type="button"
-                                  onClick={() => setEditClassSectionCount(preset.count)}
-                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
-                                    editClassSectionCount === preset.count
+                                  onClick={() => setEditClassSectionCount(count)}
+                                  className={`w-7 h-7 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                    active
                                       ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                                       : 'bg-[var(--input-bg)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
                                   }`}
                                 >
-                                  {preset.label}
+                                  {sec}
                                 </button>
-                              ))}
-                            </div>
-                            <div className="flex items-center gap-1.5 ml-auto">
-                              <button
-                                type="button"
-                                onClick={() => handleSaveClassPassword(cls)}
-                                className="btn btn-primary px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
-                              >
-                                Save
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingClassId(null)}
-                                className="btn btn-secondary px-3 py-1.5 text-xs transition cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            </div>
+                              );
+                            })}
+                          </div>
+                          <div className="flex items-center gap-1.5 ml-auto">
+                            <button
+                              type="button"
+                              onClick={() => handleSaveClassPassword(cls)}
+                              className="btn btn-primary px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingClassId(null)}
+                              className="btn btn-secondary px-3 py-1.5 text-xs transition cursor-pointer"
+                            >
+                              Cancel
+                            </button>
                           </div>
                         </div>
                       )}
@@ -2282,7 +2232,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 type="button"
                                 onClick={() => {
                                   setResetModalStudent(stu);
-                                  setCustomResetPassword('password');
+                                  setCustomResetPassword('1234');
                                 }}
                                 className="px-3 py-1.5 rounded-full border border-amber-500/25 bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                               >
@@ -2599,7 +2549,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       type="button"
                                       onClick={() => {
                                         setResetModalStudent(stu);
-                                        setCustomResetPassword('password');
+                                        setCustomResetPassword('1234');
                                       }}
                                       className="px-3 py-1.5 rounded-full border border-amber-500/25 bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                                       title="Reset this student's password"
@@ -2693,16 +2643,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           required
                           value={customResetPassword}
                           onChange={(e) => setCustomResetPassword(e.target.value)}
-                          placeholder="e.g. password"
+                          placeholder="e.g. 1234"
                           className="w-full px-4 py-2.5 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] font-mono text-sm font-bold text-[var(--ink)] outline-none transition"
                         />
                         <div className="flex items-center gap-2 mt-2">
                           <button
                             type="button"
-                            onClick={() => setCustomResetPassword('password')}
+                            onClick={() => setCustomResetPassword('1234')}
                             className="px-3 py-1 rounded-full bg-[var(--surface-higher)] hover:bg-[var(--input-bg)] border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] font-semibold transition cursor-pointer"
                           >
-                            Use default: "password"
+                            Use default: "1234"
                           </button>
                         </div>
                       </div>

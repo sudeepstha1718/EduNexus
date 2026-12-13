@@ -454,7 +454,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
   useEffect(() => {
     if (currentStudentIdRef.current !== effectiveStudentId) {
       currentStudentIdRef.current = effectiveStudentId;
-      const loaded = readLocalDraft(`quiz_draft_${quiz.id}_${effectiveStudentId}`);
+      const loaded = readLocalDraft(draftStorageKey);
       skipNextAutoSaveRef.current = true;
       answersUpdatedAtRef.current = loaded.updatedAt;
       isDraftDirtyRef.current = false;
@@ -464,14 +464,14 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
       setAnswers(loaded.answers);
       setOptionSelections(loaded.optionSelections || {});
       setSubOptionSelections(loaded.subOptionSelections || {});
-      const localMap = readLocalRandMap(`quiz_rand_${quiz.id}_${effectiveStudentId}`);
+      const localMap = readLocalRandMap(randStorageKey);
       if (localMap && validateQuizRandomizationMap(quiz.questions, localMap).valid) {
         setRandomizationMap(localMap);
       } else {
         setRandomizationMap(null);
       }
     }
-  }, [effectiveStudentId, quiz.id, quiz.questions]);
+  }, [effectiveStudentId, draftStorageKey, randStorageKey, quiz.questions]);
 
   // Save answers draft on change - immediately locally (sessionStorage + localStorage) + fast debounced server sync for live monitoring
   useEffect(() => {
@@ -733,6 +733,12 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
 
         // Restore latest safely saved answers & persistent randomization map
         if (res.status === 'in_progress') {
+          if (res.attemptId) {
+            try {
+              sessionStorage.setItem(attemptIdStorageKey, res.attemptId);
+              localStorage.setItem(attemptIdStorageKey, res.attemptId);
+            } catch {}
+          }
           const serverMap = parseRandomizationMap(res.randomizationMap);
           if (serverMap && validateQuizRandomizationMap(quiz.questions, serverMap).valid) {
             writeLocalRandMap(randStorageKey, serverMap);
@@ -803,6 +809,7 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
     draftStorageKey,
     randStorageKey,
     startTimeStorageKey,
+    attemptIdStorageKey,
     hasTimeLimit,
     initialSeconds,
     clearLocalQuizState,
@@ -1060,6 +1067,10 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
         sessionStorage.setItem(`quiz_started_${quiz.id}`, 'true');
         sessionStorage.setItem(startTimeStorageKey, String(validStartMs));
         localStorage.setItem(startTimeStorageKey, String(validStartMs));
+        if (startRes.attemptId) {
+          sessionStorage.setItem(attemptIdStorageKey, startRes.attemptId);
+          localStorage.setItem(attemptIdStorageKey, startRes.attemptId);
+        }
       } catch {}
 
       if (hasTimeLimit) {
@@ -1247,6 +1258,9 @@ export const QuizTaker: React.FC<QuizTakerProps> = ({
       setErrorMessage(
         err.message || 'Temporary connection issue while submitting. Your answers are safely saved — click Retry Submission below.'
       );
+      // Persist latest draft answers to PostgreSQL so teacher monitoring sees/can finalize them even if network retries fail
+      isDraftDirtyRef.current = true;
+      void flushDraftToServer();
     }
   };
 

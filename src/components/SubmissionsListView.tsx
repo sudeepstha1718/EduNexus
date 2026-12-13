@@ -17,7 +17,11 @@ import {
   compareSubmissionsForPrint,
   resolveStudentRollNo,
 } from './TeacherGradeModal';
-import { getAvailableSectionsForClass } from './StudentIdPassModal';
+import {
+  getAvailableSectionsForClass,
+  resolveStudentSection,
+  detectSectionFromRoll,
+} from './StudentIdPassModal';
 import {
   ArrowLeft,
   Search,
@@ -92,6 +96,8 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
   const isLiveConnectedRef = useRef<boolean>(false);
   const wasSseDisconnectedRef = useRef<boolean>(false);
   const liveRefreshSeqRef = useRef<number>(0);
+  const submissionsRef = useRef<QuizSubmission[]>([]);
+  submissionsRef.current = submissions;
 
   const availableSections = useMemo(() => {
     const mapped = submissions.map((s) => ({
@@ -102,11 +108,26 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
     return getAvailableSectionsForClass(selectedClass, classes, mapped);
   }, [selectedClass, classes, submissions]);
 
+  const unsectionedSubmissionsCount = useMemo(() => {
+    return submissions.filter((sub) => {
+      if (selectedQuizId !== 'all' && sub.quizId !== selectedQuizId) return false;
+      if (selectedClass !== 'all' && sub.classId && sub.classId !== selectedClass) return false;
+      return !resolveStudentSection({ section: sub.studentSection, rollNo: sub.studentRoll });
+    }).length;
+  }, [submissions, selectedQuizId, selectedClass]);
+
   useEffect(() => {
-    if (selectedSection !== 'all' && !availableSections.includes(selectedSection)) {
+    if (selectedSection === 'all') return;
+    if (selectedSection === 'none') {
+      if (unsectionedSubmissionsCount === 0 && availableSections.length > 0 && submissions.length > 0) {
+        // keep explicit 'none' if user chose it manually
+      }
+      return;
+    }
+    if (!availableSections.includes(selectedSection)) {
       setSelectedSection('all');
     }
-  }, [selectedSection, availableSections]);
+  }, [selectedSection, availableSections, unsectionedSubmissionsCount, submissions.length]);
 
   const availableQuizzes = useMemo(() => {
     const map = new Map<string, string>();
@@ -211,12 +232,20 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
       if (seq !== liveRefreshSeqRef.current) return;
       if (Array.isArray(liveRes.liveAttempts)) {
         setLiveAttempts(liveRes.liveAttempts);
+        // Reconcile immediately if any student finished on server but is not yet in submissions state
+        const knownSubIds = new Set(submissionsRef.current.map((s) => s.id));
+        const hasUnsyncedSubmission = liveRes.liveAttempts.some(
+          (att) => att.status === 'submitted' && att.submissionId && !knownSubIds.has(att.submissionId)
+        );
+        if (hasUnsyncedSubmission) {
+          void loadData(false);
+        }
       }
       setSyncWarning(null);
     } catch {
       // ignore transient background live refresh errors; keep existing UI visible
     }
-  }, [isAdmin, filterQuizId, selectedClass]);
+  }, [isAdmin, filterQuizId, selectedClass, loadData]);
 
   const handleInspectSubmission = useCallback(async (sub: QuizSubmission, autoPrint = false) => {
     setAutoPrintForGrade(autoPrint);
@@ -321,6 +350,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                 ...item,
                 studentName: payload.studentName || item.studentName,
                 studentRoll: payload.studentRoll || item.studentRoll,
+                studentSection: payload.studentSection || item.studentSection || detectSectionFromRoll(payload.studentRoll || item.studentRoll) || '',
                 classId: payload.classId || item.classId,
                 quizTitle: payload.quizTitle || item.quizTitle,
                 quizSubject: payload.quizSubject || item.quizSubject,
@@ -350,6 +380,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
               studentId: pStu,
               studentName: payload.studentName,
               studentRoll: payload.studentRoll || '-',
+              studentSection: payload.studentSection || detectSectionFromRoll(payload.studentRoll) || '',
               status: 'in_progress',
               answeredCount: Number(payload.answeredCount || 0),
               totalQuestions: Number(payload.totalQuestions || 0),
@@ -386,6 +417,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
             quizTitle: payload.quizTitle || 'Assessment',
             studentName: payload.studentName || 'Student',
             studentRoll: payload.studentRoll || '-',
+            studentSection: payload.studentSection || detectSectionFromRoll(payload.studentRoll) || '',
             studentId: pStu,
             attemptId: payload.attemptId,
             classId: payload.classId || 'cls-1',
@@ -418,6 +450,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                 matched = true;
                 return {
                   ...att,
+                  studentSection: newSubmission.studentSection || att.studentSection,
                   status: 'submitted' as const,
                   submissionId: newSubmission.id,
                   liveScore: Number(payload.totalScore ?? att.liveScore),
@@ -444,6 +477,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                 studentId: pStu,
                 studentName: newSubmission.studentName,
                 studentRoll: newSubmission.studentRoll,
+                studentSection: newSubmission.studentSection,
                 status: 'submitted',
                 answeredCount: Number(payload.answeredCount ?? 0),
                 totalQuestions: Number(payload.totalQuestions ?? 0),
@@ -502,14 +536,14 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
       setIsLiveConnected(false);
     }
 
-    // Adaptive fallback polling: 12s when SSE is down, 60s lightweight safety net when SSE is healthy
+    // Adaptive fallback polling: 12s when SSE is down; when SSE is healthy, full reconciliation every 36s + live check between
     let pollCounter = 0;
     const fallbackInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       pollCounter += 1;
-      if (!isLiveConnectedRef.current) {
+      if (!isLiveConnectedRef.current || pollCounter % 3 === 0) {
         loadData(false);
-      } else if (pollCounter % 5 === 0) {
+      } else {
         refreshLiveOnly();
       }
     }, 12000);
@@ -670,8 +704,12 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
       if (selectedQuizId !== 'all' && att.quizId !== selectedQuizId) return false;
       if (selectedClass !== 'all' && att.classId && att.classId !== selectedClass) return false;
       if (selectedSection !== 'all') {
-        const r = (att.studentRoll && att.studentRoll !== '-' ? att.studentRoll : att.studentId || '').toUpperCase().trim();
-        if (!r.endsWith(selectedSection)) return false;
+        const attSec = resolveStudentSection({ section: att.studentSection, rollNo: att.studentRoll });
+        if (selectedSection === 'none') {
+          if (attSec) return false;
+        } else if (attSec !== selectedSection) {
+          return false;
+        }
       }
       if (!search.trim()) return true;
       const q = search.toLowerCase().trim();
@@ -700,10 +738,14 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
   const filteredSubmissions = useMemo(() => {
     const filtered = submissions.filter((sub) => {
       if (selectedQuizId !== 'all' && sub.quizId !== selectedQuizId) return false;
+      if (selectedClass !== 'all' && sub.classId && sub.classId !== selectedClass) return false;
       if (selectedSection !== 'all') {
-        const stuSec = String(sub.studentSection || '').toUpperCase().trim();
-        const r = (sub.studentRoll && sub.studentRoll !== '-' ? sub.studentRoll : sub.studentId || '').toUpperCase().trim();
-        if (stuSec ? stuSec !== selectedSection : !r.endsWith(selectedSection)) return false;
+        const stuSec = resolveStudentSection({ section: sub.studentSection, rollNo: sub.studentRoll });
+        if (selectedSection === 'none') {
+          if (stuSec) return false;
+        } else if (stuSec !== selectedSection) {
+          return false;
+        }
       }
       if (!search.trim()) return true;
       const q = search.toLowerCase().trim();
@@ -726,7 +768,7 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
       return timeA - timeB;
     });
     return sorted;
-  }, [submissions, selectedQuizId, selectedSection, search, sortBy]);
+  }, [submissions, selectedQuizId, selectedClass, selectedSection, search, sortBy]);
 
   const visibleInProgress = statusFilter === 'submitted' ? [] : filteredInProgressAttempts;
   const visibleSubmissions = isAdmin && statusFilter === 'in_progress' ? [] : filteredSubmissions;
@@ -1147,9 +1189,42 @@ export const SubmissionsListView: React.FC<SubmissionsListViewProps> = ({
                   Section {sec}
                 </option>
               ))}
+              {(unsectionedSubmissionsCount > 0 || selectedSection === 'none') && (
+                <option value="none">No Section ({unsectionedSubmissionsCount})</option>
+              )}
             </select>
           </div>
         </div>
+
+        {isAdmin && unsectionedSubmissionsCount > 0 && selectedSection !== 'none' && (availableSections.length > 0 || selectedSection !== 'all') && (
+          <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-700 dark:text-amber-300">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>
+                <strong>{unsectionedSubmissionsCount}</strong> submitted paper{unsectionedSubmissionsCount === 1 ? '' : 's'} ha{unsectionedSubmissionsCount === 1 ? 's' : 've'} no section assigned
+                {selectedSection !== 'all' ? ` (excluded from Section ${selectedSection} and Print All)` : ''}.
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedSection('none')}
+                className="px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 font-bold text-[11px] cursor-pointer whitespace-nowrap"
+              >
+                View No Section ({unsectionedSubmissionsCount})
+              </button>
+              {selectedSection !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSection('all')}
+                  className="px-3 py-1 rounded-full bg-[var(--surface)] hover:bg-[var(--input-bg)] border border-[var(--border)] text-[var(--ink)] font-bold text-[11px] cursor-pointer whitespace-nowrap"
+                >
+                  All Sections
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Status Filter Tabs (Admin only) + Showing count indicator */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-[var(--ink-muted)] pt-1 px-0.5">

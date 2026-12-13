@@ -261,6 +261,7 @@ export interface LiveExamAttempt {
   studentId: string;
   studentName: string;
   studentRoll?: string;
+  studentSection?: string;
   status: 'in_progress' | 'submitted';
   answeredCount: number;
   totalQuestions: number;
