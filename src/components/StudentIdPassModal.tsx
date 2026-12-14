@@ -32,6 +32,7 @@ import {
   getCachedInstitutionName,
 } from '../lib/api';
 import { printHtml } from '../lib/printService';
+import { getEduNexusCrestSvgHtml, getCustomSchoolSuffix } from '../lib/printEngine';
 
 export interface StudentCredentialsItem {
   id: string;
@@ -628,13 +629,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
     });
 
     const emblemSvg = `
-      <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#EEF2FF" stroke="#1E3A8A" stroke-width="1.5"/>
-        <path d="M18 8L7.5 13.5L18 19L28.5 13.5L18 8Z" fill="#1E3A8A"/>
-        <path d="M11.5 16.8V23.2C11.5 25.1 14.4 26.8 18 26.8C21.6 26.8 24.5 25.1 24.5 23.2V16.8L18 20.3L11.5 16.8Z" fill="#312E81" fill-opacity="0.88"/>
-        <path d="M27 14.3V22" stroke="#1E3A8A" stroke-width="1.6" stroke-linecap="round"/>
-      </svg>
+      <div style="width: 40px; height: 40px; border-radius: 9px; background: #eef2ff; border: 1.5px solid #c7d2fe; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        ${getEduNexusCrestSvgHtml(28)}
+      </div>
     `;
+    const customSchoolSuffix = getCustomSchoolSuffix(resolvedSchool);
+    const brandLockupHtml = `<span style="font-weight: 900; color: #0f172a; letter-spacing: -0.025em;">Edu<span style="color: #524ee2;">Nexus</span></span>${customSchoolSuffix ? `<span style="font-size: 0.72em; font-weight: 800; color: #475569; margin-left: 5px; text-transform: uppercase; letter-spacing: 0.04em;">· ${escapeHtml(customSchoolSuffix)}</span>` : ''}`;
 
     let bodyMarkup = '';
     let customStyles = '';
@@ -658,7 +658,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
             return await QRCode.toString(qrPayload, {
               type: 'svg',
               margin: 1,
-              width: 56,
+              width: 46,
               errorCorrectionLevel: 'M',
               color: { dark: '#0f172a', light: '#ffffff' },
             });
@@ -668,7 +668,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         })
       );
 
-      const CARDS_PER_PAGE = 10;
+      const CARDS_PER_PAGE = 12;
       const pages: Array<{ items: StudentUser[]; startIdx: number }> = [];
       for (let i = 0; i < studentsToPrint.length; i += CARDS_PER_PAGE) {
         pages.push({ items: studentsToPrint.slice(i, i + CARDS_PER_PAGE), startIdx: i });
@@ -689,20 +689,18 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     const idDisplay = escapeHtml(stu.studentId);
                     const passDisplay = escapeHtml(stu.password || '-');
                     const qrSvg = qrSvgList[globalIdx] || '';
+                    const idLenClass = (stu.studentId || '').length > 14 ? ' is-long' : '';
+                    const passLenClass = (stu.password || '').length > 12 ? ' is-long' : '';
 
                     return `
                       <div class="id-card">
                         <div class="card-top">
                           <div class="card-brand">
                             <div class="card-emblem">
-                              <svg width="20" height="20" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#EEF2FF" stroke="#1E3A8A" stroke-width="1.5"/>
-                                <path d="M18 8L7.5 13.5L18 19L28.5 13.5L18 8Z" fill="#1E3A8A"/>
-                                <path d="M11.5 16.8V23.2C11.5 25.1 14.4 26.8 18 26.8C21.6 26.8 24.5 25.1 24.5 23.2V16.8L18 20.3L11.5 16.8Z" fill="#312E81" fill-opacity="0.88"/>
-                              </svg>
+                              ${getEduNexusCrestSvgHtml(20)}
                             </div>
                             <div class="card-brand-text">
-                              <div class="card-school">${safeSchool}</div>
+                              <div class="card-school">${brandLockupHtml}</div>
                               <div class="card-doc-type">Exam Login Pass · ${safeSession}</div>
                             </div>
                           </div>
@@ -722,11 +720,11 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                             <div class="card-creds-grid">
                               <div class="cred-field">
                                 <div class="cred-label">Student / Login ID</div>
-                                <div class="cred-value">${idDisplay}</div>
+                                <div class="cred-value${idLenClass}">${idDisplay}</div>
                               </div>
                               <div class="cred-field">
                                 <div class="cred-label">Password</div>
-                                <div class="cred-value">${passDisplay}</div>
+                                <div class="cred-value${passLenClass}">${passDisplay}</div>
                               </div>
                             </div>
                           </div>
@@ -770,10 +768,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           margin: 0 !important;
         }
         .cards-page {
-          width: 100%;
+          width: 210mm;
           box-sizing: border-box;
-          padding: 0;
-          margin-bottom: 14px;
+          background: #ffffff;
+          padding: 6mm 8mm;
+          margin: 0 auto 16px auto;
+          box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
           break-after: page;
           page-break-after: always;
         }
@@ -787,10 +787,10 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           justify-content: space-between;
           align-items: center;
           gap: 10px;
-          padding-bottom: 3px;
-          margin-bottom: 4.5px;
+          padding-bottom: 2.5px;
+          margin-bottom: 4px;
           border-bottom: 1px solid #cbd5e1;
-          font-size: 8.5px;
+          font-size: 8.2px;
           color: #475569;
           font-weight: 600;
         }
@@ -811,19 +811,21 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         .cards-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 3mm 3.5mm;
+          gap: 2.2mm 3.5mm;
           align-items: stretch;
         }
         .id-card {
           border: 1px dashed #64748b;
           border-radius: 6px;
-          padding: 5.5px 7.5px;
+          padding: 4.5px 7px;
           background: #ffffff;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          gap: 3.5px;
-          min-height: 46mm;
+          gap: 2.5px;
+          height: 41.5mm;
+          min-height: 41.5mm;
+          max-height: 41.5mm;
           box-sizing: border-box;
           break-inside: avoid;
           page-break-inside: avoid;
@@ -834,7 +836,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           align-items: center;
           justify-content: space-between;
           gap: 6px;
-          padding-bottom: 3.5px;
+          padding-bottom: 2.5px;
           border-bottom: 1.5px solid #1e3a8a;
           flex-shrink: 0;
         }
@@ -855,18 +857,17 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           flex: 1;
         }
         .card-school {
-          font-size: 8.5px;
+          font-size: 9px;
           font-weight: 800;
           color: #0f172a;
-          text-transform: uppercase;
-          letter-spacing: 0.025em;
-          line-height: 1.15;
+          letter-spacing: -0.015em;
+          line-height: 1.12;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
         .card-doc-type {
-          font-size: 7.2px;
+          font-size: 7px;
           font-weight: 600;
           color: #475569;
           margin-top: 1px;
@@ -879,13 +880,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           background: #eef2ff;
           border: 1px solid #c7d2fe;
           border-radius: 4px;
-          padding: 1.5px 5.5px;
+          padding: 1.5px 5px;
           text-align: center;
-          line-height: 1.1;
+          line-height: 1.08;
         }
         .roll-lbl {
           display: block;
-          font-size: 6px;
+          font-size: 5.8px;
           font-weight: 700;
           color: #4338ca;
           letter-spacing: 0.05em;
@@ -894,7 +895,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           display: block;
           font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
           font-variant-numeric: tabular-nums;
-          font-size: 9.5px;
+          font-size: 9px;
           font-weight: 800;
           color: #1e1b4b;
         }
@@ -910,7 +911,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           display: flex;
           flex-direction: column;
           justify-content: center;
-          gap: 3.5px;
+          gap: 3px;
           min-width: 0;
           flex: 1;
         }
@@ -919,16 +920,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           flex-shrink: 0;
         }
         .card-student-name {
-          font-size: 11px;
+          font-size: 10.5px;
           font-weight: 800;
           color: #0f172a;
-          line-height: 1.18;
+          line-height: 1.15;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .card-student-meta {
-          font-size: 8.5px;
+          font-size: 8px;
           font-weight: 600;
           color: #334155;
           margin-top: 1px;
@@ -938,7 +939,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         }
         .card-creds-grid {
           display: grid;
-          grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
           gap: 4px;
           min-width: 0;
           flex-shrink: 0;
@@ -947,14 +948,15 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           min-width: 0;
           background: #f8fafc;
           border: 1px solid #cbd5e1;
-          border-radius: 4.5px;
-          padding: 3px 5px;
+          border-radius: 4px;
+          padding: 2.5px 5px;
+          overflow: hidden;
         }
         .cred-label {
-          font-size: 6px;
+          font-size: 5.8px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.045em;
+          letter-spacing: 0.04em;
           color: #64748b;
           margin-bottom: 1px;
           white-space: nowrap;
@@ -962,29 +964,34 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         .cred-value {
           font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
           font-variant-numeric: tabular-nums;
-          font-size: 9.5px;
+          font-size: 9px;
           font-weight: 800;
           color: #0f172a;
-          line-height: 1.18;
-          letter-spacing: 0.015em;
-          overflow-wrap: anywhere;
-          word-break: break-word;
+          line-height: 1.15;
+          letter-spacing: 0.01em;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .cred-value.is-long {
+          font-size: 7.8px;
+          letter-spacing: 0;
         }
         .card-qr-box {
           flex-shrink: 0;
-          width: 58px;
+          width: 54px;
           background: #ffffff;
           border: 1px solid #cbd5e1;
           border-radius: 5px;
-          padding: 2.5px;
+          padding: 2px;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
         }
         .card-qr-svg {
-          width: 50px;
-          height: 50px;
+          width: 46px;
+          height: 46px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -996,7 +1003,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           shape-rendering: crispEdges;
         }
         .card-qr-lbl {
-          font-size: 5.5px;
+          font-size: 5.2px;
           font-weight: 800;
           letter-spacing: 0.06em;
           color: #334155;
@@ -1014,140 +1021,176 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           flex-shrink: 0;
         }
         .card-note {
-          font-size: 6.8px;
+          font-size: 6.5px;
           color: #64748b;
-          line-height: 1.15;
+          line-height: 1.1;
           min-width: 0;
           flex: 1;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
         .card-sign {
           flex-shrink: 0;
-          font-size: 6.8px;
+          font-size: 6.5px;
           font-weight: 700;
           color: #334155;
           border-top: 1px solid #475569;
           padding-top: 1px;
-          min-width: 66px;
+          min-width: 64px;
           text-align: center;
           white-space: nowrap;
         }
       `;
     } else {
-      const FIRST_PAGE_ROWS = 26;
-      const NEXT_PAGE_ROWS = 32;
-      const rowPages: { startIdx: number; items: StudentUser[] }[] = [];
-      if (studentsToPrint.length === 0) {
-        rowPages.push({ startIdx: 0, items: [] });
+      const rowEntries = studentsToPrint.map((stu, idx) => {
+        const sec = resolveStudentSection(stu);
+        const rollDisplay = escapeHtml(stu.rollNo || String(idx + 1));
+        const classDisplay = escapeHtml(getClassName(stu.classId));
+        const secDisplay = sec ? ` · Sec ${escapeHtml(sec)}` : '';
+        const nameDisplay = escapeHtml(stu.name);
+        const idDisplay = escapeHtml(stu.studentId);
+        const passDisplay = escapeHtml(stu.password || '-');
+
+        const html = `
+          <tr>
+            <td class="col-idx">${idx + 1}</td>
+            <td class="col-roll">${rollDisplay}</td>
+            <td class="col-name">${nameDisplay}</td>
+            <td class="col-class">${classDisplay}${secDisplay}</td>
+            <td class="col-cred"><span class="mono-chip">${idDisplay}</span></td>
+            <td class="col-cred"><span class="mono-chip pass">${passDisplay}</span></td>
+          </tr>
+        `;
+        // Conservative height estimate for script-stripped printHtml fallback (at 190mm print width)
+        const nameLines = Math.max(1, Math.ceil((stu.name || '').length / 34));
+        const idLines = Math.max(1, Math.ceil((stu.studentId || '').length / 18));
+        const estLines = Math.max(nameLines, idLines);
+        const estH = 14 + estLines * 12;
+        return { html, estH };
+      });
+
+      const tableColgroupAndHead = `
+        <colgroup>
+          <col style="width: 5%;" />
+          <col style="width: 9%;" />
+          <col style="width: 36%;" />
+          <col style="width: 16%;" />
+          <col style="width: 18%;" />
+          <col style="width: 16%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align: center;">#</th>
+            <th style="text-align: center;">Roll</th>
+            <th style="text-align: left;">Student Full Name</th>
+            <th style="text-align: left;">Class &amp; Sec</th>
+            <th style="text-align: center;">Student / Login ID</th>
+            <th style="text-align: center;">Password</th>
+          </tr>
+        </thead>
+      `;
+
+      const mastheadMarkup = `
+        <header class="register-masthead">
+          <div class="masthead-top">
+            <div class="masthead-brand">
+              ${emblemSvg}
+              <div style="min-width: 0;">
+                <h1 class="school-title">${brandLockupHtml}</h1>
+                <div class="sub-title">Student Credentials &amp; Examination Login Register</div>
+              </div>
+            </div>
+            <div class="doc-date-box">
+              <div class="meta-kicker">Issued On</div>
+              <div class="meta-strong">${generatedDate}</div>
+            </div>
+          </div>
+          <div class="meta-strip">
+            <div><span class="meta-lbl">Class:</span> <strong>${safeClassLabel}</strong></div>
+            <div><span class="meta-lbl">Section:</span> <strong>${safeSectionLabel}</strong></div>
+            <div><span class="meta-lbl">Session:</span> <strong>${safeSession}</strong></div>
+            <div><span class="meta-lbl">Total Records:</span> <strong class="tabular">${studentsToPrint.length}</strong></div>
+          </div>
+        </header>
+      `;
+
+      const signatureMarkup = `
+        <footer class="signature-footer">
+          <div class="sign-block">
+            <div class="sign-rule"></div>
+            <div class="sign-name">Sudeep Shrestha</div>
+            <div class="sign-label">Computer Teacher</div>
+          </div>
+        </footer>
+      `;
+
+      // Pre-paginate cleanly in TypeScript so even script-stripped fallback prints fill every A4 page cleanly
+      const EST_USABLE_H = 1044; // ~277mm at 96dpi (297mm - 18mm page padding - 2mm margin)
+      const EST_MASTHEAD_H = 106;
+      const EST_CONT_BAR_H = 24;
+      const EST_THEAD_H = 26;
+      const EST_SIG_H = 58;
+      const estPages: Array<typeof rowEntries> = [];
+      if (rowEntries.length === 0) {
+        estPages.push([]);
       } else {
-        rowPages.push({ startIdx: 0, items: studentsToPrint.slice(0, FIRST_PAGE_ROWS) });
-        for (let i = FIRST_PAGE_ROWS; i < studentsToPrint.length; i += NEXT_PAGE_ROWS) {
-          rowPages.push({ startIdx: i, items: studentsToPrint.slice(i, i + NEXT_PAGE_ROWS) });
+        let cur: typeof rowEntries = [];
+        let curH = EST_MASTHEAD_H + EST_THEAD_H;
+        for (const item of rowEntries) {
+          if (cur.length > 0 && curH + item.estH > EST_USABLE_H) {
+            estPages.push(cur);
+            cur = [item];
+            curH = EST_CONT_BAR_H + EST_THEAD_H + item.estH;
+          } else {
+            cur.push(item);
+            curH += item.estH;
+          }
+        }
+        if (cur.length > 0) estPages.push(cur);
+        const lastIdx = estPages.length - 1;
+        const lastHdr = lastIdx === 0 ? EST_MASTHEAD_H : EST_CONT_BAR_H;
+        const lastRowsH = estPages[lastIdx].reduce((acc, r) => acc + r.estH, 0);
+        if (lastHdr + EST_THEAD_H + lastRowsH + EST_SIG_H > EST_USABLE_H && estPages[lastIdx].length > 2) {
+          const carry = estPages[lastIdx].splice(estPages[lastIdx].length - 2, 2);
+          estPages.push(carry);
         }
       }
 
-      const renderRowsForPage = (items: StudentUser[], startIdx: number) =>
-        items
-          .map((stu, offset) => {
-            const idx = startIdx + offset;
-            const sec = resolveStudentSection(stu);
-            const rollDisplay = escapeHtml(stu.rollNo || String(idx + 1));
-            const classDisplay = escapeHtml(getClassName(stu.classId));
-            const secDisplay = sec ? ` · Sec ${escapeHtml(sec)}` : '';
-            const nameDisplay = escapeHtml(stu.name);
-            const idDisplay = escapeHtml(stu.studentId);
-            const passDisplay = escapeHtml(stu.password || '-');
-
-            return `
-              <tr>
-                <td class="col-idx">${idx + 1}</td>
-                <td class="col-roll">${rollDisplay}</td>
-                <td class="col-name">${nameDisplay}</td>
-                <td class="col-class">${classDisplay}${secDisplay}</td>
-                <td class="col-cred"><span class="mono-chip">${idDisplay}</span></td>
-                <td class="col-cred"><span class="mono-chip pass">${passDisplay}</span></td>
-              </tr>
-            `;
-          })
-          .join('');
-
-      bodyMarkup = rowPages
-        .map((grp, pageIdx) => {
-          const isFirst = pageIdx === 0;
-          const isLast = pageIdx === rowPages.length - 1;
-          const headerMarkup = isFirst
-            ? `
-              <header class="register-masthead">
-                <div class="masthead-top">
-                  <div class="masthead-brand">
-                    ${emblemSvg}
-                    <div style="min-width: 0;">
-                      <h1 class="school-title">${safeSchool}</h1>
-                      <div class="sub-title">Student Credentials &amp; Examination Login Register</div>
-                    </div>
-                  </div>
-                  <div class="doc-date-box">
-                    <div class="meta-kicker">Issued On</div>
-                    <div class="meta-strong">${generatedDate}</div>
-                  </div>
+      const prePaginatedHtml = estPages
+        .map((pageRows, pIdx) => {
+          const headerHtml =
+            pIdx === 0
+              ? mastheadMarkup
+              : `
+                <div class="register-cont-bar">
+                  <span>${safeSchool} · ${safeClassLabel} (${safeSectionLabel})</span>
+                  <span>Page ${pIdx + 1} of ${estPages.length}</span>
                 </div>
-                <div class="meta-strip">
-                  <div><span class="meta-lbl">Class:</span> <strong>${safeClassLabel}</strong></div>
-                  <div><span class="meta-lbl">Section:</span> <strong>${safeSectionLabel}</strong></div>
-                  <div><span class="meta-lbl">Session:</span> <strong>${safeSession}</strong></div>
-                  <div><span class="meta-lbl">Total Records:</span> <strong class="tabular">${studentsToPrint.length}</strong></div>
-                </div>
-              </header>
-            `
-            : `
-              <div class="register-cont-bar">
-                <span>${safeSchool} · ${safeClassLabel} (${safeSectionLabel})</span>
-                <span>Page ${pageIdx + 1} of ${rowPages.length}</span>
-              </div>
-            `;
-
-          const footerMarkup = isLast
-            ? `
-              <footer class="signature-footer">
-                <div class="sign-block">
-                  <div class="sign-rule"></div>
-                  <div class="sign-name">Sudeep Shrestha</div>
-                  <div class="sign-label">Computer Teacher</div>
-                </div>
-              </footer>
-            `
-            : '';
-
+              `;
+          const tbodyHtml =
+            pageRows.length > 0
+              ? pageRows.map((r) => r.html).join('')
+              : '<tr><td colspan="6" class="empty-row">No students found matching the selected class filter.</td></tr>';
+          const footerHtml = pIdx === estPages.length - 1 ? signatureMarkup : '';
           return `
             <section class="register-page">
-              ${headerMarkup}
+              ${headerHtml}
               <table class="register-table">
-                <colgroup>
-                  <col style="width: 32px;" />
-                  <col style="width: 58px;" />
-                  <col />
-                  <col style="width: 108px;" />
-                  <col style="width: 132px;" />
-                  <col style="width: 118px;" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th style="text-align: center;">#</th>
-                    <th style="text-align: center;">Roll</th>
-                    <th style="text-align: left;">Student Full Name</th>
-                    <th style="text-align: left;">Class &amp; Sec</th>
-                    <th style="text-align: center;">Student / Login ID</th>
-                    <th style="text-align: center;">Password</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${renderRowsForPage(grp.items, grp.startIdx) || '<tr><td colspan="6" class="empty-row">No students found matching the selected class filter.</td></tr>'}
-                </tbody>
+                ${tableColgroupAndHead}
+                <tbody>${tbodyHtml}</tbody>
               </table>
-              ${footerMarkup}
+              ${footerHtml}
             </section>
           `;
         })
         .join('');
+
+      bodyMarkup = `
+        <div id="register-pages-root" data-school="${safeSchool}" data-class="${safeClassLabel}" data-section="${safeSectionLabel}">
+          ${prePaginatedHtml}
+        </div>
+      `;
 
       customStyles = `
         @page {
@@ -1155,10 +1198,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           margin: 0 !important;
         }
         .register-page {
-          width: 100%;
+          width: 210mm;
           box-sizing: border-box;
-          padding: 0;
-          margin-bottom: 16px;
+          background: #ffffff;
+          padding: 9mm 10mm;
+          margin: 0 auto 16px auto;
+          box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
           break-after: page;
           page-break-after: always;
         }
@@ -1172,7 +1217,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           justify-content: space-between;
           align-items: center;
           padding-bottom: 4px;
-          margin-bottom: 7px;
+          margin-bottom: 6px;
           border-bottom: 1px solid #cbd5e1;
           font-size: 9px;
           font-weight: 700;
@@ -1181,8 +1226,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         }
         .register-masthead {
           border-bottom: 1.5px solid #0f172a;
-          padding-bottom: 7px;
-          margin-bottom: 9px;
+          padding-bottom: 5px;
+          margin-bottom: 6px;
         }
         .masthead-top {
           display: flex;
@@ -1198,17 +1243,16 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           flex: 1;
         }
         .school-title {
-          font-size: 15px;
-          font-weight: 800;
+          font-size: 15.5px;
+          font-weight: 900;
           color: #0f172a;
-          text-transform: uppercase;
-          letter-spacing: 0.025em;
+          letter-spacing: -0.02em;
           margin: 0;
-          line-height: 1.2;
+          line-height: 1.15;
           overflow-wrap: anywhere;
         }
         .sub-title {
-          font-size: 10px;
+          font-size: 9.8px;
           font-weight: 600;
           color: #334155;
           margin-top: 1px;
@@ -1229,7 +1273,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           font-weight: 700;
         }
         .meta-strong {
-          font-size: 10px;
+          font-size: 9.8px;
           font-weight: 700;
           color: #0f172a;
         }
@@ -1237,13 +1281,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           display: flex;
           flex-wrap: wrap;
           justify-content: space-between;
-          gap: 6px 12px;
-          margin-top: 7px;
-          padding: 4.5px 8px;
+          gap: 4px 12px;
+          margin-top: 5px;
+          padding: 3.5px 8px;
           background: #f8fafc;
           border: 1px solid #e2e8f0;
           border-radius: 5px;
-          font-size: 10px;
+          font-size: 9.2px;
           color: #0f172a;
         }
         .meta-lbl {
@@ -1255,10 +1299,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         }
         .register-table {
           width: 100%;
+          max-width: 100%;
           table-layout: fixed;
           border-collapse: collapse;
-          font-size: 10.5px;
+          font-size: 9.8px;
+          line-height: 1.25;
           border: 1px solid #94a3b8;
+          box-sizing: border-box;
         }
         .register-table thead {
           display: table-header-group;
@@ -1269,8 +1316,8 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.03em;
-          font-size: 9px;
-          padding: 6px 6px;
+          font-size: 8.3px;
+          padding: 4.5px 5px;
           border: 1px solid #334155;
         }
         .register-table tr {
@@ -1279,7 +1326,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         }
         .register-table td {
           border: 1px solid #cbd5e1;
-          padding: 4.5px 6px;
+          padding: 3px 5px;
           color: #0f172a;
           vertical-align: middle;
           overflow-wrap: anywhere;
@@ -1290,7 +1337,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         .col-idx {
           text-align: center;
           color: #64748b;
-          font-size: 9.5px;
+          font-size: 8.8px;
           font-variant-numeric: tabular-nums;
         }
         .col-roll {
@@ -1305,7 +1352,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           color: #0f172a;
         }
         .col-class {
-          font-size: 10px;
+          font-size: 9.2px;
           color: #334155;
           font-weight: 500;
         }
@@ -1317,14 +1364,15 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           max-width: 100%;
           font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
           font-variant-numeric: tabular-nums;
-          font-size: 10px;
+          font-size: 9.2px;
+          line-height: 1.2;
           font-weight: 700;
-          letter-spacing: 0.02em;
+          letter-spacing: 0.015em;
           color: #0f172a;
           background: #f1f5f9;
           border: 1px solid #cbd5e1;
           border-radius: 4px;
-          padding: 1.5px 5px;
+          padding: 1px 5px;
           overflow-wrap: anywhere;
           word-break: break-word;
         }
@@ -1340,7 +1388,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         .signature-footer {
           display: flex;
           justify-content: flex-end;
-          margin-top: 26px;
+          margin-top: 14px;
           break-inside: avoid;
           page-break-inside: avoid;
         }
@@ -1354,12 +1402,12 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           height: 2px;
         }
         .sign-name {
-          font-size: 10.5px;
+          font-size: 10.2px;
           font-weight: 800;
           color: #0f172a;
         }
         .sign-label {
-          font-size: 9px;
+          font-size: 8.8px;
           font-weight: 600;
           color: #475569;
           margin-top: 1px;
@@ -1375,12 +1423,13 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
         <title>${mode === 'cards' ? 'Student ID & Password Cards' : 'Student Credentials Register'} - ${safeSchool}</title>
         <style>
           * { box-sizing: border-box; }
-          body {
+          html, body {
             font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
             color: #0f172a;
             background: #e2e8f0;
             margin: 0;
             padding: 0;
+            overflow-x: auto;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
@@ -1422,17 +1471,18 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
           }
           .sheet-wrap {
             width: 210mm;
-            max-width: 100%;
+            min-width: 210mm;
             margin: 14px auto 28px auto;
-            background: #ffffff;
-            padding: 12mm;
-            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+            background: transparent;
+            padding: 0;
           }
           .empty-state {
             text-align: center;
             padding: 40px 20px;
+            background: #ffffff;
             color: #64748b;
             font-size: 13px;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
           }
           ${customStyles}
           @media print {
@@ -1445,24 +1495,28 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               margin: 0 !important;
               padding: 0 !important;
               width: 210mm !important;
+              overflow: visible !important;
             }
             .no-print {
               display: none !important;
             }
             .sheet-wrap {
               width: 210mm !important;
+              min-width: 210mm !important;
               max-width: none !important;
               margin: 0 !important;
               padding: 0 !important;
-              box-shadow: none !important;
+              background: #ffffff !important;
             }
             .cards-page {
-              padding: 7mm 8mm !important;
-              margin-bottom: 0 !important;
+              padding: 6mm 8mm !important;
+              margin: 0 !important;
+              box-shadow: none !important;
             }
             .register-page {
-              padding: 10mm 10mm !important;
-              margin-bottom: 0 !important;
+              padding: 9mm 10mm !important;
+              margin: 0 !important;
+              box-shadow: none !important;
             }
           }
         </style>
@@ -1473,17 +1527,182 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
             ${mode === 'cards' ? 'Cut-Out Student Login Cards' : 'Official Student Credentials Register'}
             <span class="toolbar-sub">${safeClassLabel} · ${studentsToPrint.length} student${studentsToPrint.length === 1 ? '' : 's'}</span>
           </div>
-          <button type="button" class="toolbar-btn" onclick="window.print()">Print Now</button>
+          <button type="button" class="toolbar-btn" onclick="if (window.__paginateRegisterPages) window.__paginateRegisterPages(); window.print();">Print Now</button>
         </div>
         <main class="sheet-wrap">
           ${bodyMarkup}
         </main>
         <script>
-          window.addEventListener('load', function() {
-            setTimeout(function() {
-              try { window.print(); } catch (e) {}
-            }, 180);
-          });
+          (function() {
+            var sourceCache = null;
+
+            function captureSource(root) {
+              if (sourceCache) return sourceCache;
+              var firstPage = root.querySelector('.register-page');
+              if (!firstPage) return null;
+              var table = firstPage.querySelector('.register-table');
+              var thead = table ? table.querySelector('thead') : null;
+              var colgroup = table ? table.querySelector('colgroup') : null;
+              var masthead = root.querySelector('.register-masthead');
+              var signature = root.querySelector('.signature-footer');
+              var allRows = Array.from(root.querySelectorAll('tbody tr'));
+              if (!table || !thead || allRows.length === 0) return null;
+              sourceCache = {
+                masthead: masthead ? masthead.cloneNode(true) : null,
+                signature: signature ? signature.cloneNode(true) : null,
+                thead: thead.cloneNode(true),
+                colgroup: colgroup ? colgroup.cloneNode(true) : null,
+                rows: allRows.map(function(r) { return r.cloneNode(true); }),
+              };
+              return sourceCache;
+            }
+
+            function paginateRegisterPages() {
+              var root = document.getElementById('register-pages-root');
+              if (!root) return;
+              var src = captureSource(root);
+              if (!src || src.rows.length <= 1) return;
+
+              try {
+                // Measure at exact A4 print content dimensions (210mm wide with 9mm 10mm padding -> 190mm x 279mm)
+                var probe = document.createElement('div');
+                probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;height:279mm;visibility:hidden;padding:0;margin:0;pointer-events:none;';
+                document.body.appendChild(probe);
+                var usablePageH = Math.floor((probe.getBoundingClientRect().height || 1054) - 8);
+
+                // Measure masthead, thead, signature, and every row inside an isolated exact 210mm page container
+                var measurePage = document.createElement('section');
+                measurePage.className = 'register-page';
+                measurePage.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:9mm 10mm;margin:0;box-sizing:border-box;visibility:hidden;pointer-events:none;';
+                if (src.masthead) measurePage.appendChild(src.masthead.cloneNode(true));
+                var measureTable = document.createElement('table');
+                measureTable.className = 'register-table';
+                if (src.colgroup) measureTable.appendChild(src.colgroup.cloneNode(true));
+                var measureHead = src.thead.cloneNode(true);
+                measureTable.appendChild(measureHead);
+                var measureBody = document.createElement('tbody');
+                var measuredRows = src.rows.map(function(r) {
+                  var c = r.cloneNode(true);
+                  measureBody.appendChild(c);
+                  return c;
+                });
+                measureTable.appendChild(measureBody);
+                measurePage.appendChild(measureTable);
+                if (src.signature) measurePage.appendChild(src.signature.cloneNode(true));
+                document.body.appendChild(measurePage);
+
+                var mMast = measurePage.querySelector('.register-masthead');
+                var mSig = measurePage.querySelector('.signature-footer');
+                var mastheadH = mMast ? (mMast.getBoundingClientRect().height + 7) : 0;
+                var theadH = measureHead.getBoundingClientRect().height || 0;
+                var signatureH = mSig ? (mSig.getBoundingClientRect().height + 16) : 0;
+                var rowHeights = measuredRows.map(function(tr) {
+                  return tr.getBoundingClientRect().height || 0;
+                });
+
+                document.body.removeChild(measurePage);
+                document.body.removeChild(probe);
+
+                if (usablePageH < 400 || theadH <= 0 || rowHeights.some(function(h) { return h <= 0; })) {
+                  return;
+                }
+
+                var contBarH = 24;
+                var totalRowsH = rowHeights.reduce(function(acc, h) { return acc + h; }, 0);
+                var pages = [];
+
+                if (mastheadH + theadH + totalRowsH + signatureH <= usablePageH) {
+                  pages.push(src.rows);
+                } else {
+                  var curRows = [];
+                  var curH = mastheadH + theadH;
+                  for (var i = 0; i < src.rows.length; i++) {
+                    var rh = rowHeights[i];
+                    if (curRows.length > 0 && curH + rh > usablePageH) {
+                      pages.push(curRows);
+                      curRows = [src.rows[i]];
+                      curH = contBarH + theadH + rh;
+                    } else {
+                      curRows.push(src.rows[i]);
+                      curH += rh;
+                    }
+                  }
+                  if (curRows.length > 0) {
+                    pages.push(curRows);
+                  }
+
+                  var lastIdx = pages.length - 1;
+                  var lastPageRows = pages[lastIdx];
+                  var lastHeaderH = lastIdx === 0 ? mastheadH : contBarH;
+                  var lastRowsH = lastPageRows.reduce(function(acc, r) {
+                    var idx = src.rows.indexOf(r);
+                    return acc + (idx >= 0 ? rowHeights[idx] : 22);
+                  }, 0);
+                  if (lastHeaderH + theadH + lastRowsH + signatureH > usablePageH && lastPageRows.length > 2) {
+                    var carryCount = Math.min(2, lastPageRows.length - 1);
+                    var movedRows = lastPageRows.splice(lastPageRows.length - carryCount, carryCount);
+                    pages.push(movedRows);
+                  }
+                }
+
+                var schoolStr = root.getAttribute('data-school') || '';
+                var classStr = root.getAttribute('data-class') || '';
+                var secStr = root.getAttribute('data-section') || '';
+
+                root.innerHTML = '';
+                pages.forEach(function(pageRows, pIdx) {
+                  var secEl = document.createElement('section');
+                  secEl.className = 'register-page';
+
+                  if (pIdx === 0 && src.masthead) {
+                    secEl.appendChild(src.masthead.cloneNode(true));
+                  } else {
+                    var bar = document.createElement('div');
+                    bar.className = 'register-cont-bar';
+                    var leftSpan = document.createElement('span');
+                    leftSpan.textContent = schoolStr + ' · ' + classStr + ' (' + secStr + ')';
+                    var rightSpan = document.createElement('span');
+                    rightSpan.textContent = 'Page ' + (pIdx + 1) + ' of ' + pages.length;
+                    bar.appendChild(leftSpan);
+                    bar.appendChild(rightSpan);
+                    secEl.appendChild(bar);
+                  }
+
+                  var tbl = document.createElement('table');
+                  tbl.className = 'register-table';
+                  if (src.colgroup) tbl.appendChild(src.colgroup.cloneNode(true));
+                  tbl.appendChild(src.thead.cloneNode(true));
+                  var tb = document.createElement('tbody');
+                  pageRows.forEach(function(r) { tb.appendChild(r.cloneNode(true)); });
+                  tbl.appendChild(tb);
+                  secEl.appendChild(tbl);
+
+                  if (pIdx === pages.length - 1 && src.signature) {
+                    secEl.appendChild(src.signature.cloneNode(true));
+                  }
+                  root.appendChild(secEl);
+                });
+              } catch (e) {}
+            }
+
+            window.__paginateRegisterPages = paginateRegisterPages;
+            if (document.readyState === 'loading') {
+              document.addEventListener('DOMContentLoaded', paginateRegisterPages);
+            } else {
+              paginateRegisterPages();
+            }
+            if (document.fonts && document.fonts.ready) {
+              document.fonts.ready.then(paginateRegisterPages).catch(function() {});
+            }
+            window.addEventListener('beforeprint', paginateRegisterPages);
+            window.addEventListener('load', function() {
+              paginateRegisterPages();
+              setTimeout(function() {
+                paginateRegisterPages();
+                try { window.print(); } catch (e) {}
+              }, 200);
+            });
+          })();
         </script>
       </body>
       </html>
@@ -1565,7 +1784,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
                     ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
-                title="10 compact cut-out Student ID & Password cards with QR code per page"
+                title="12 compact cut-out Student ID & Password cards with QR code per page"
               >
                 <CreditCard className="w-3.5 h-3.5 shrink-0" />
                 <span>ID Cards</span>
@@ -1592,7 +1811,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               className="btn btn-primary px-3.5 sm:px-4 h-9 text-xs font-bold rounded-full flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 disabled:opacity-45"
               title={
                 printLayout === 'cards'
-                  ? 'Print Student ID & Password login cards with QR code (10 per page)'
+                  ? 'Print Student ID & Password login cards with QR code (12 per page)'
                   : 'Print official Student Credentials register table'
               }
             >
@@ -1749,7 +1968,7 @@ export const StudentIdPassModal: React.FC<StudentIdPassModalProps> = ({
               )}
               <span className="text-[var(--border)] hidden xs:inline">•</span>
               <span className="hidden xs:inline">
-                {printLayout === 'cards' ? 'ID Cards + QR (10 per page)' : 'Class Register Table'}
+                {printLayout === 'cards' ? 'ID Cards + QR (12 per page)' : 'Class Register Table'}
               </span>
             </div>
 

@@ -40,6 +40,26 @@ export function escapeHtml(str: any): string {
     .replace(/'/g, '&#039;');
 }
 
+// Official EduNexus graduation mortarboard crest SVG (self-contained, multi-page safe without defs ID collisions)
+export function getEduNexusCrestSvgHtml(size = 30): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">
+    <path d="M32 7L57 22L32 37L7 22L32 7Z" fill="#5B52F6"/>
+    <path d="M32 15L41 22L32 29L23 22L32 15Z" fill="#FFFFFF" fill-opacity="0.96"/>
+    <circle cx="32" cy="22" r="2.6" fill="#524EE2"/>
+    <path d="M17 31.5V43.5C17 45.2 23.7 51 32 51C40.3 51 47 45.2 47 43.5V31.5L32 40.5L17 31.5Z" fill="#4338CA"/>
+    <path d="M52 25V41" stroke="#524EE2" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="52" cy="43.5" r="2.8" fill="#635BFF"/>
+  </svg>`;
+}
+
+export function getCustomSchoolSuffix(schoolName?: string): string {
+  const clean = String(schoolName || '').trim();
+  if (!clean) return '';
+  const lower = clean.toLowerCase();
+  if (lower === 'edunexus' || lower === 'scholarboard academy') return '';
+  return clean;
+}
+
 // Check if an option was selected by student
 export function isOptionSelected(userAns: any, optionText: string, optIndex: number, selectedOptionId?: string): boolean {
   if (typeof selectedOptionId === 'string' && selectedOptionId.trim()) {
@@ -569,22 +589,17 @@ export function renderStudentAnswerPagesHtml(
       <div class="exam-masthead" style="border: 1.5px solid #0b2545; border-radius: 6px; background: #ffffff; margin-bottom: 9px; box-sizing: border-box; overflow: hidden; box-shadow: 0 1px 3px rgba(11, 37, 69, 0.06);">
         <!-- Top Institutional Bar with Crest & Board Identity -->
         <div style="padding: 8px 14px; background: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #0b2545;">
-          <!-- Left: Gold & Navy Institutional Crest & Title Details -->
-          <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-            <!-- Academic Shield Crest -->
-            <div style="width: 44px; height: 44px; border-radius: 8px; background: #0b2545; border: 2px solid #d97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 4px rgba(11,37,69,0.15);">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
-                <path d="M6 6h10"/>
-                <path d="M6 10h10"/>
-                <path d="M6 14h6"/>
-              </svg>
+          <!-- Left: Official EduNexus Crest & Title Details -->
+          <div style="display: flex; align-items: center; gap: 11px; min-width: 0;">
+            <div style="width: 42px; height: 42px; border-radius: 9px; background: #eef2ff; border: 1.5px solid #c7d2fe; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 1px 3px rgba(79,70,229,0.12);">
+              ${getEduNexusCrestSvgHtml(30)}
             </div>
 
-            <!-- Title & Institution Hierarchy -->
+            <!-- Title & Brand Hierarchy -->
             <div style="min-width: 0;">
-              <div style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #b45309; line-height: 1.2;">
-                ${escapeHtml(schoolName || 'ScholarBoard Academy')}
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; line-height: 1.15;">
+                <span style="font-size: 13px; font-weight: 900; letter-spacing: -0.025em; color: #0f172a;">Edu<span style="color: #524ee2;">Nexus</span></span>
+                ${getCustomSchoolSuffix(schoolName) ? `<span style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #475569;">&middot; ${escapeHtml(getCustomSchoolSuffix(schoolName))}</span>` : ''}
               </div>
               <div style="font-size: 16px; font-weight: 900; color: #0b2545; letter-spacing: -0.3px; line-height: 1.2; margin-top: 2px; word-break: break-word;">
                 ${escapeHtml(submission.quizTitle || 'Continuous Assessment')}
@@ -1608,19 +1623,15 @@ export function generatePrintableQuestionsOnlyHtml(
       <div class="exam-masthead" style="border: 1.5px solid #0b2545; border-radius: 6px; background: #ffffff; margin-bottom: 9px; box-sizing: border-box; overflow: hidden; box-shadow: 0 1px 3px rgba(11, 37, 69, 0.06);">
         <!-- Top Institutional Bar with Crest & Board Identity -->
         <div style="padding: 8px 14px; background: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #0b2545;">
-          <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-            <div style="width: 44px; height: 44px; border-radius: 8px; background: #0b2545; border: 2px solid #d97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 4px rgba(11,37,69,0.15);">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
-                <path d="M6 6h10"/>
-                <path d="M6 10h10"/>
-                <path d="M6 14h6"/>
-              </svg>
+          <div style="display: flex; align-items: center; gap: 11px; min-width: 0;">
+            <div style="width: 42px; height: 42px; border-radius: 9px; background: #eef2ff; border: 1.5px solid #c7d2fe; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 1px 3px rgba(79,70,229,0.12);">
+              ${getEduNexusCrestSvgHtml(30)}
             </div>
 
             <div style="min-width: 0;">
-              <div style="font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #b45309; line-height: 1.2;">
-                ${escapeHtml(schoolName || 'ScholarBoard Academy')}
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; line-height: 1.15;">
+                <span style="font-size: 13px; font-weight: 900; letter-spacing: -0.025em; color: #0f172a;">Edu<span style="color: #524ee2;">Nexus</span></span>
+                ${getCustomSchoolSuffix(schoolName) ? `<span style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #475569;">&middot; ${escapeHtml(getCustomSchoolSuffix(schoolName))}</span>` : ''}
               </div>
               <div style="font-size: 16px; font-weight: 900; color: #0b2545; letter-spacing: -0.3px; line-height: 1.2; margin-top: 2px; word-break: break-word;">
                 ${escapeHtml(quiz?.title || 'Continuous Assessment')}

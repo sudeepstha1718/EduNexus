@@ -4,6 +4,8 @@ import { generatePrintableQuestionPaperHtml } from '../lib/questionPaperGenerato
 import { generateDynamicPaginationScript } from '../lib/dynamicPrintPaginator';
 import { printHtml } from '../lib/printService';
 import { fetchInstitutionName, getCachedInstitutionName } from '../lib/api';
+import { getCustomSchoolSuffix } from '../lib/printEngine';
+import { AppLogo } from './AppLogo';
 import {
   Printer,
   X,
@@ -754,16 +756,23 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
         {/* Top Institutional Bar with Crest & Board Identity */}
         <div className="p-2.5 sm:p-3.5 bg-white flex flex-wrap justify-between items-center gap-2.5 border-b-2 border-[#0b2545]">
           <div className="flex items-center gap-3 min-w-0">
-            {/* Academic Shield Crest */}
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-[#0b2545] border-2 border-amber-600 text-amber-200 flex items-center justify-center shrink-0 shadow-sm">
-              <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-amber-200" />
+            {/* Official EduNexus Crest */}
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-indigo-50 border-1.5 border-indigo-200 flex items-center justify-center shrink-0 shadow-xs">
+              <AppLogo size={30} />
             </div>
 
             {/* Title & Institution Hierarchy */}
             <div className="min-w-0">
-              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-700 block leading-tight">
-                {schoolName || getCachedInstitutionName()}
-              </span>
+              <div className="flex items-center gap-1.5 flex-wrap leading-tight">
+                <span className="text-xs sm:text-[13px] font-black tracking-tight text-slate-900">
+                  Edu<span className="text-[#524ee2]">Nexus</span>
+                </span>
+                {getCustomSchoolSuffix(schoolName || getCachedInstitutionName()) && (
+                  <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-500">
+                    · {getCustomSchoolSuffix(schoolName || getCachedInstitutionName())}
+                  </span>
+                )}
+              </div>
               <h1 className="text-base sm:text-lg font-black tracking-tight text-[#0b2545] leading-tight truncate mt-0.5">
                 {quiz.title}
               </h1>
@@ -1283,12 +1292,19 @@ export const PrintAssessmentModal: React.FC<PrintAssessmentModalProps> = ({
             {/* Royal Navy Gradient Upper Header */}
             <div className="bg-gradient-to-r from-[#07192f] via-[#0b2545] to-[#134074] text-white p-2.5 sm:px-3 flex flex-wrap justify-between items-center gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded bg-white/15 border border-white/25 text-blue-200 flex items-center justify-center shrink-0">
-                  <BookOpen className="w-4 h-4 text-blue-200" />
+                <div className="w-8 h-8 rounded-md bg-white border border-indigo-200 flex items-center justify-center shrink-0 shadow-xs">
+                  <AppLogo size={24} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[7.5px] font-black uppercase tracking-widest text-blue-200 truncate">
-                    {schoolName || getCachedInstitutionName()}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-black tracking-tight text-white">
+                      Edu<span className="text-indigo-200">Nexus</span>
+                    </span>
+                    {getCustomSchoolSuffix(schoolName || getCachedInstitutionName()) && (
+                      <span className="text-[7.5px] font-black uppercase tracking-widest text-blue-200 truncate">
+                        · {getCustomSchoolSuffix(schoolName || getCachedInstitutionName())}
+                      </span>
+                    )}
                   </div>
                   <div className="text-sm sm:text-base font-black text-white tracking-tight leading-snug truncate">
                     {quiz.title || 'Official Question Paper'}
