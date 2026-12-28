@@ -8,6 +8,7 @@ import {
   StudentUser,
   StudentProfileOverview,
   HomeworkItem,
+  AssignmentSubmission,
   LessonItem,
   LessonStatus,
   LiveExamAttempt
@@ -1163,20 +1164,35 @@ export function getAdminLiveMonitoringStreamUrl(): string {
 // HOMEWORK OF THE DAY API HELPERS
 // ==========================================
 
-export async function fetchHomeworkList(classId?: string): Promise<HomeworkItem[]> {
-  const url = classId && classId !== 'all' ? `/api/homework?classId=${encodeURIComponent(classId)}` : '/api/homework';
-  const res = await resilientFetch(url);
+export async function fetchHomeworkList(
+  classId?: string,
+  kind?: 'homework' | 'project'
+): Promise<HomeworkItem[]> {
+  const params = new URLSearchParams();
+  if (classId && classId !== 'all') params.set('classId', classId);
+  if (kind) params.set('kind', kind);
+  const qs = params.toString();
+  const res = await resilientFetch(`/api/homework${qs ? `?${qs}` : ''}`);
   if (!res.ok) throw new Error('Failed to fetch homework list');
   return res.json();
 }
 
-export async function saveHomeworkItem(item: Partial<HomeworkItem>): Promise<{ success: boolean; homework: any }> {
+export async function saveHomeworkItem(
+  item: Partial<HomeworkItem> & {
+    blobData?: string;
+    attachmentName?: string;
+    attachmentMime?: string;
+    removeAttachment?: boolean;
+  }
+): Promise<{ success: boolean; homework: any }> {
   const res = await resilientFetch('/api/homework', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(item),
   });
-  if (!res.ok) throw new Error('Failed to save homework assignment');
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to save assignment'));
+  }
   return res.json();
 }
 
@@ -1184,7 +1200,101 @@ export async function deleteHomeworkItem(id: string): Promise<void> {
   const res = await resilientFetch(`/api/homework/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
-  if (!res.ok) throw new Error('Failed to delete homework assignment');
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to delete assignment'));
+  }
+}
+
+export function getHomeworkAttachmentUrl(homeworkId: string, preview = false): string {
+  const base = `/api/homework/${encodeURIComponent(homeworkId)}/attachment`;
+  return preview ? `${base}?preview=1` : base;
+}
+
+export async function fetchMyAssignmentSubmissions(): Promise<AssignmentSubmission[]> {
+  if (!getStudentToken()) return [];
+  const res = await resilientFetch('/api/assignments/my-submissions');
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function fetchAssignmentSubmissions(params?: {
+  homeworkId?: string;
+  classId?: string;
+}): Promise<AssignmentSubmission[]> {
+  const query = new URLSearchParams();
+  if (params?.homeworkId && params.homeworkId !== 'all') query.set('homeworkId', params.homeworkId);
+  if (params?.classId && params.classId !== 'all') query.set('classId', params.classId);
+  const res = await resilientFetch(`/api/assignments/submissions${query.toString() ? `?${query.toString()}` : ''}`);
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to load assignment submissions'));
+  }
+  return res.json();
+}
+
+export async function submitAssignmentWork(
+  homeworkId: string,
+  payload: {
+    answerText: string;
+    blobData?: string;
+    fileName?: string;
+    fileMime?: string;
+    removeFile?: boolean;
+  }
+): Promise<{ success: boolean; submission: AssignmentSubmission }> {
+  const res = await resilientFetch(`/api/assignments/${encodeURIComponent(homeworkId)}/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }, { timeoutMs: 45000 });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to submit assignment'));
+  }
+  return res.json();
+}
+
+export async function gradeAssignmentSubmission(
+  submissionId: string,
+  payload: { marksAwarded: number; teacherFeedback: string }
+): Promise<{ success: boolean; submission: AssignmentSubmission }> {
+  const res = await resilientFetch(`/api/assignments/submissions/${encodeURIComponent(submissionId)}/grade`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to save grade'));
+  }
+  return res.json();
+}
+
+export async function deleteAssignmentSubmission(submissionId: string): Promise<void> {
+  const res = await resilientFetch(`/api/assignments/submissions/${encodeURIComponent(submissionId)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to remove submission'));
+  }
+}
+
+export async function downloadAuthenticatedBlob(url: string, fallbackFilename: string): Promise<void> {
+  const res = await resilientFetch(url, { method: 'GET' }, { timeoutMs: 45000 });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, 'Failed to download file'));
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = fallbackFilename || 'attachment';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+}
+
+export function getAssignmentSubmissionFileUrl(submissionId: string, preview = false): string {
+  const base = `/api/assignments/submissions/${encodeURIComponent(submissionId)}/file`;
+  return preview ? `${base}?preview=1` : base;
 }
 
 // ==========================================

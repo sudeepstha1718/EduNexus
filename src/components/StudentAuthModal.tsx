@@ -90,20 +90,41 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
     [selectedClassObj]
   );
 
+  const [formResetKey, setFormResetKey] = useState<number>(0);
+
+  const resetFormFields = React.useCallback(() => {
+    setStudentId('');
+    setRollNo('');
+    setSection('');
+    setName('');
+    setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setMatchingClasses([]);
+    setError(null);
+    setSuccessMsg(null);
+    setFormResetKey((k) => k + 1);
+  }, []);
+
   React.useEffect(() => {
+    resetFormFields();
     if (defaultClassId && classes.some(c => c.id === defaultClassId)) {
       setClassId(defaultClassId);
       setLoginClassId(defaultClassId);
     } else {
       setLoginClassId('');
     }
-    setMatchingClasses([]);
     if (initialMode) {
       setMode(initialMode);
     }
-    setError(null);
-    setSuccessMsg(null);
-  }, [isOpen, defaultClassId, initialMode, classes]);
+  }, [isOpen, defaultClassId, initialMode, classes, resetFormFields]);
+
+  React.useEffect(() => {
+    if (!currentStudent) {
+      resetFormFields();
+    }
+  }, [currentStudent, resetFormFields]);
 
   React.useEffect(() => {
     if (section && !availableSections.includes(section.toUpperCase())) {
@@ -208,9 +229,9 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
           setError('The account does not exist in this class.');
           return;
         }
-        setMatchingClasses([]);
         setLockedUntilMs(0);
         setLockoutSeconds(0);
+        resetFormFields();
         onLoginSuccess(res.student);
         onClose();
       }
@@ -284,6 +305,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
         setSuccessMsg('Account created successfully! Taking you in...');
         setTimeout(() => {
           const callback = onRegisterSuccess || onLoginSuccess;
+          resetFormFields();
           callback(res.student);
           onClose();
         }, 1000);
@@ -315,7 +337,10 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={() => {
+              resetFormFields();
+              onClose();
+            }}
             className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--input-bg)] rounded-full transition cursor-pointer shrink-0 ml-2"
             aria-label="Close"
           >
@@ -379,6 +404,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  resetFormFields();
                   onLogout && onLogout();
                   setMode('login');
                 }}
@@ -397,9 +423,8 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  resetFormFields();
                   setMode('login');
-                  setError(null);
-                  setSuccessMsg(null);
                 }}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-full transition cursor-pointer ${
                   mode === 'login'
@@ -413,9 +438,8 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  resetFormFields();
                   setMode('register');
-                  setError(null);
-                  setSuccessMsg(null);
                 }}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-full transition cursor-pointer ${
                   mode === 'register'
@@ -445,7 +469,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
 
             {mode === 'login' ? (
               /* SIGN IN FORM */
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form key={`student-login-${formResetKey}`} onSubmit={handleLogin} autoComplete="off" className="space-y-4">
                 {defaultClassId && defaultClassId !== 'all' && (
                   <div className="flex items-center gap-2 px-4 py-2.5 bg-[var(--accent-soft)] rounded-2xl text-xs text-[var(--accent)]">
                     <GraduationCap className="w-4 h-4 shrink-0" />
@@ -495,6 +519,14 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                     <User className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
+                      name={`edu_sid_${formResetKey}`}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      data-lpignore="true"
+                      data-1p-ignore="true"
+                      data-form-type="other"
                       required
                       disabled={isLoginLocked || isLoading}
                       value={studentId}
@@ -517,6 +549,11 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                     <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type={showPassword ? 'text' : 'password'}
+                      name={`edu_spw_${formResetKey}`}
+                      autoComplete="new-password"
+                      data-lpignore="true"
+                      data-1p-ignore="true"
+                      data-form-type="other"
                       required
                       disabled={isLoginLocked || isLoading}
                       value={password}
@@ -560,7 +597,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
               </form>
             ) : (
               /* SELF REGISTRATION FORM */
-              <form onSubmit={handleRegister} className="space-y-3.5">
+              <form key={`student-register-${formResetKey}`} onSubmit={handleRegister} autoComplete="off" className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
                     Full Name <span className="text-rose-500">*</span>
@@ -604,6 +641,12 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       <User className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
+                        name={`edu_reg_id_${formResetKey}`}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        data-lpignore="true"
+                        data-1p-ignore="true"
                         required
                         value={studentId}
                         onChange={(e) => setStudentId(e.target.value)}
@@ -675,6 +718,10 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type={showPassword ? 'text' : 'password'}
+                        name={`edu_reg_pw_${formResetKey}`}
+                        autoComplete="new-password"
+                        data-lpignore="true"
+                        data-1p-ignore="true"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -701,6 +748,10 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                       <Lock className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type={showConfirmPassword ? 'text' : 'password'}
+                        name={`edu_reg_cpw_${formResetKey}`}
+                        autoComplete="new-password"
+                        data-lpignore="true"
+                        data-1p-ignore="true"
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}

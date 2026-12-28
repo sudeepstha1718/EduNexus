@@ -18,6 +18,7 @@ import {
   KeyRound,
   CreditCard,
   PanelLeftClose,
+  FolderKanban,
 } from 'lucide-react';
 import { ClassItem, StudentUser } from '../types';
 import { AppLogo } from './AppLogo';
@@ -38,11 +39,12 @@ export interface SidebarProps {
   onManageClasses?: () => void;
   onManageSubjects?: () => void;
   onSwitchClass?: () => void;
-  activeTab: 'files' | 'quizzes' | 'homework' | 'lessons';
-  onTabChange: (tab: 'files' | 'quizzes' | 'homework' | 'lessons') => void;
+  activeTab: 'files' | 'quizzes' | 'homework' | 'projects' | 'lessons';
+  onTabChange: (tab: 'files' | 'quizzes' | 'homework' | 'projects' | 'lessons') => void;
   totalFilesCount: number;
   totalQuizzesCount: number;
   totalHomeworkCount: number;
+  totalProjectsCount?: number;
   todayHomeworkCount: number;
   totalLessonsCount: number;
   currentStudent?: StudentUser | null;
@@ -53,6 +55,7 @@ export interface SidebarProps {
   onOpenUpload?: () => void;
   onOpenCreateQuiz?: () => void;
   onOpenAddHomework?: () => void;
+  onOpenAddProject?: () => void;
   onOpenAddLesson?: () => void;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
@@ -83,6 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   totalFilesCount,
   totalQuizzesCount,
   totalHomeworkCount,
+  totalProjectsCount = 0,
   todayHomeworkCount,
   totalLessonsCount,
   currentStudent,
@@ -93,6 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenUpload,
   onOpenCreateQuiz,
   onOpenAddHomework,
+  onOpenAddProject,
   onOpenAddLesson,
   theme = 'dark',
   onToggleTheme,
@@ -101,7 +106,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenAdminProfile,
   onOpenStudentIdPass,
 }) => {
-  const handleTabClick = (tab: 'files' | 'quizzes' | 'homework' | 'lessons') => {
+  const handleTabClick = (tab: 'files' | 'quizzes' | 'homework' | 'projects' | 'lessons') => {
     onTabChange(tab);
     if (onClose) {
       onClose();
@@ -127,6 +132,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       iconColor: 'text-amber-600 dark:text-amber-400',
       iconBg: 'bg-amber-500/12',
       badge: todayHomeworkCount > 0 ? `${todayHomeworkCount} today` : undefined,
+    },
+    {
+      id: 'projects' as const,
+      label: 'Project Work',
+      subtitle: 'Submit work & due dates',
+      icon: FolderKanban,
+      count: totalProjectsCount,
+      iconColor: 'text-sky-600 dark:text-sky-400',
+      iconBg: 'bg-sky-500/12',
     },
     {
       id: 'lessons' as const,
@@ -413,6 +427,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <Plus className="w-3.5 h-3.5" />
                       </span>
                       <span>Assign Homework</span>
+                    </button>
+                  )}
+
+                  {onOpenAddProject && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenAddProject();
+                        if (onClose) onClose();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[13px] font-semibold text-[var(--ink)] hover:bg-[var(--input-bg)] hover:text-[var(--accent)] transition cursor-pointer"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-sky-500/12 text-sky-500 flex items-center justify-center shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                      <span>Create Project Work</span>
                     </button>
                   )}
 

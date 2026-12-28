@@ -11,7 +11,7 @@ import {
   Check,
   Star,
   Eye,
-  X
+  X,
 } from 'lucide-react';
 import { ClassItem, HomeworkItem, SubjectCategory } from '../types';
 import { getDualDate } from '../lib/nepaliDate';
@@ -20,13 +20,11 @@ interface HomeworkViewProps {
   homeworkList: HomeworkItem[];
   classes: ClassItem[];
   subjects: SubjectCategory[];
-  currentClass: ClassItem | null;
+  currentClass: ClassItem | null | undefined;
   isAdmin: boolean;
   onOpenAddHomework: () => void;
   onEditHomework: (item: HomeworkItem) => void;
   onDeleteHomework: (id: string) => Promise<void>;
-  studentName?: string;
-  studentId?: string;
 }
 
 export const HomeworkView: React.FC<HomeworkViewProps> = ({
@@ -47,19 +45,17 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const todayDual = useMemo(() => getDualDate(todayStr), [todayStr]);
 
-  // Filter and sort homework: Latest homework first
   const sortedAndFilteredHomework = useMemo(() => {
     const filtered = homeworkList.filter((item) => {
-      // Class filter
       if (currentClass && item.classId !== currentClass.id && item.classId !== 'all') {
         return false;
       }
-      // Subject filter
-      if (selectedSubject !== 'all' && item.subject.toLowerCase() !== selectedSubject.toLowerCase()) {
+      if (
+        selectedSubject !== 'all' &&
+        item.subject.toLowerCase() !== selectedSubject.toLowerCase()
+      ) {
         return false;
       }
-
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesTitle = item.title.toLowerCase().includes(q);
@@ -67,10 +63,18 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
         const matchesSubject = item.subject.toLowerCase().includes(q);
         const matchesRef = item.pageReference?.toLowerCase().includes(q);
         const matchesTeacher = item.teacherName?.toLowerCase().includes(q);
-        const matchesBS = item.assignedDateBS?.toLowerCase().includes(q) || item.dueDateBS?.toLowerCase().includes(q);
-        return matchesTitle || matchesDesc || matchesSubject || matchesRef || matchesTeacher || !!matchesBS;
+        const matchesBS =
+          item.assignedDateBS?.toLowerCase().includes(q) ||
+          item.dueDateBS?.toLowerCase().includes(q);
+        return (
+          matchesTitle ||
+          matchesDesc ||
+          matchesSubject ||
+          matchesRef ||
+          matchesTeacher ||
+          Boolean(matchesBS)
+        );
       }
-
       return true;
     });
 
@@ -84,7 +88,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
     });
   }, [homeworkList, currentClass, selectedSubject, searchQuery]);
 
-  // Identify the latest homework overall for this class
   const latestHomeworkId = useMemo(() => {
     const classItems = homeworkList.filter(
       (item) => !currentClass || item.classId === currentClass.id || item.classId === 'all'
@@ -106,9 +109,10 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
   }, [homeworkList, currentClass]);
 
   const copyHomeworkDetails = (item: HomeworkItem) => {
-    const assignedDual = getDualDate(item.assignedDate, item.assignedDateBS);
     const dueDual = getDualDate(item.dueDate, item.dueDateBS);
-    const text = `📚 Homework: ${item.title}\n📖 Subject: ${item.subject}\n🗓 Due: ${dueDual.adFormatted} (${dueDual.bsFormatted})\n📝 Details: ${item.description}${item.pageReference ? `\n📌 Reference: ${item.pageReference}` : ''}${item.submissionInstructions ? `\n📍 Submission: ${item.submissionInstructions}` : ''}`;
+    const text = `Homework: ${item.title}\nSubject: ${item.subject}\nDue: ${dueDual.adFormatted} (${dueDual.bsFormatted})\nDetails: ${item.description}${
+      item.pageReference ? `\nReference: ${item.pageReference}` : ''
+    }${item.submissionInstructions ? `\nSubmission: ${item.submissionInstructions}` : ''}`;
     navigator.clipboard.writeText(text);
     setCopiedId(item.id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -116,7 +120,7 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 animate-fade-in font-sans">
-      {/* Editorial Website Page Header */}
+      {/* Page Header */}
       <div className="pb-4 border-b border-[var(--border)] flex flex-col @xl:flex-row @xl:items-end justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--ink-muted)]">
@@ -124,19 +128,22 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
               {currentClass?.name || 'All Classes'}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-[11px]">{todayDual.adFormatted} ({todayDual.bsFormatted})</span>
+            <span className="font-mono tabular-nums text-[11px]">
+              {todayDual.adFormatted} ({todayDual.bsFormatted})
+            </span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-[11px]">{totalClassHomework} task{totalClassHomework === 1 ? '' : 's'}</span>
+            <span className="font-mono tabular-nums text-[11px]">
+              {totalClassHomework} task{totalClassHomework === 1 ? '' : 's'}
+            </span>
           </div>
           <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] break-words">
             Daily Homework
           </h1>
           <p className="text-xs text-[var(--ink-muted)] break-words leading-relaxed">
-            Browse daily assignments, exercises, and submission deadlines.
+            Browse daily class homework, exercises, and due dates.
           </p>
         </div>
 
-        {/* Header Actions */}
         {isAdmin && (
           <div className="flex items-center gap-2 w-full @xl:w-auto shrink-0">
             <button
@@ -153,7 +160,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
 
       {/* Filter & Search Toolbar */}
       <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-3.5 sm:p-4 flex flex-col @xl:flex-row items-stretch @xl:items-center justify-between gap-2.5 sm:gap-3 shadow-2xs">
-        {/* Search */}
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-[var(--accent)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -165,30 +171,30 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
           />
         </div>
 
-        {/* Right Filter Section */}
         <div className="flex items-center gap-2 w-full @xl:w-auto justify-between @xl:justify-end min-w-0">
-          {/* Subject Filter */}
           <select
             value={selectedSubject}
             onChange={(e) => setSelectedSubject(e.target.value)}
             className="bg-[var(--input-bg)] border border-[var(--input-border)] rounded-full py-2.5 px-4 text-xs text-[var(--ink)] cursor-pointer font-medium outline-hidden focus:border-[var(--accent)] flex-1 @xl:flex-none min-w-0 max-w-full @xl:max-w-[200px]"
           >
             <option value="all">All Subjects</option>
-            {subjects.filter((s) => s.id !== 'all').map((s) => (
-              <option key={s.id} value={s.name}>
-                {s.name}
-              </option>
-            ))}
+            {subjects
+              .filter((s) => s.id !== 'all')
+              .map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
           </select>
 
-          {/* Assignment Counter Badge */}
-          <span className="text-[11px] sm:text-xs text-[var(--ink-muted)] px-3.5 py-2 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] shrink-0 font-medium font-mono">
-            {sortedAndFilteredHomework.length} {sortedAndFilteredHomework.length === 1 ? 'task' : 'tasks'}
+          <span className="text-[11px] sm:text-xs text-[var(--ink-muted)] px-3.5 py-2 rounded-full bg-[var(--input-bg)] border border-[var(--input-border)] shrink-0 font-medium font-mono tabular-nums">
+            {sortedAndFilteredHomework.length}{' '}
+            {sortedAndFilteredHomework.length === 1 ? 'task' : 'tasks'}
           </span>
         </div>
       </div>
 
-      {/* Homework Listed View Only */}
+      {/* Homework List */}
       {sortedAndFilteredHomework.length === 0 ? (
         <div className="p-10 text-center bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-3xl space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center mx-auto">
@@ -197,8 +203,8 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
           <h3 className="font-display font-bold text-sm text-[var(--ink)]">No Homework Found</h3>
           <p className="text-xs text-[var(--ink-muted)] max-w-sm mx-auto">
             {searchQuery || selectedSubject !== 'all'
-              ? 'No assignments match the selected filters. Try resetting your search or subject filter.'
-              : 'There are currently no homework assignments listed for this class.'}
+              ? 'No homework matches the selected filters. Try resetting your search or subject filter.'
+              : 'There is currently no homework listed for this class.'}
           </p>
           {(searchQuery || selectedSubject !== 'all') && (
             <button
@@ -226,7 +232,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
           )}
         </div>
       ) : (
-        /* Clean, Compact Horizontal Listed Cards */
         <div className="space-y-2.5">
           {sortedAndFilteredHomework.map((item, index) => {
             const isLatest = item.id === latestHomeworkId || index === 0;
@@ -248,7 +253,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    {/* Metadata kicker */}
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-muted)] mb-1">
                       {isLatest && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--accent)]">
@@ -260,7 +264,7 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                       {item.classId && item.classId !== 'all' && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>{classes.find(c => c.id === item.classId)?.name || item.classId}</span>
+                          <span>{classes.find((c) => c.id === item.classId)?.name || item.classId}</span>
                         </>
                       )}
                       {item.teacherName && (
@@ -272,7 +276,7 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                       {item.pageReference && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[11px] bg-[var(--surface-higher)] px-2 py-0.5 rounded-full border border-[var(--border)] font-medium text-[var(--ink)]">
+                          <span className="font-mono text-[11px] font-medium text-[var(--ink)]">
                             {item.pageReference}
                           </span>
                         </>
@@ -292,7 +296,9 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                     <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] mt-1.5 flex-wrap">
                       <span className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400 text-[11px]">
                         <CalendarCheck className="w-3 h-3" />
-                        <span>Due: {dueDual.adFormatted} ({dueDual.bsFormatted})</span>
+                        <span>
+                          Due: {dueDual.adFormatted} ({dueDual.bsFormatted})
+                        </span>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="flex items-center gap-1 text-[11px]">
@@ -303,7 +309,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                   </div>
                 </div>
 
-                {/* Right Action Buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 pt-3 @2xl:pt-0 border-t @2xl:border-t-0 border-[var(--border)] w-full @2xl:w-auto">
                   <div className="flex items-center gap-2 flex-1 @2xl:flex-none min-w-0">
                     <button
@@ -363,11 +368,10 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
         </div>
       )}
 
-      {/* Clean Homework Details Preview Modal */}
+      {/* Homework Details Preview Modal */}
       {previewItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-sm animate-fade-in">
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-scale-in">
-            {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-[var(--border)] bg-[var(--surface-higher)]/60 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="w-9 h-9 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center shrink-0">
@@ -375,10 +379,10 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider truncate">
-                    {previewItem.subject} · {classes.find(c => c.id === previewItem.classId)?.name || 'Class Assignment'}
+                    {previewItem.subject} · {classes.find((c) => c.id === previewItem.classId)?.name || 'Class Homework'}
                   </div>
                   <h3 className="font-display font-bold text-sm sm:text-base text-[var(--ink)] leading-tight truncate">
-                    Assignment Details
+                    Homework Details
                   </h3>
                 </div>
               </div>
@@ -387,12 +391,12 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                 type="button"
                 onClick={() => setPreviewItem(null)}
                 className="p-2 rounded-full hover:bg-[var(--input-bg)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition cursor-pointer shrink-0"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="p-4 sm:p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-[var(--ink)] leading-snug break-words">
@@ -405,7 +409,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                 )}
               </div>
 
-              {/* Due Date & Assigned Date Grid */}
               <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-[var(--input-bg)]">
                 <div>
                   <div className="text-[10.5px] uppercase font-semibold text-[var(--ink-muted)] flex items-center gap-1 mb-1">
@@ -432,7 +435,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                 </div>
               </div>
 
-              {/* Page Reference if present */}
               {previewItem.pageReference && (
                 <div className="flex items-center gap-2 p-3 rounded-2xl bg-[var(--input-bg)] text-xs">
                   <BookOpen className="w-4 h-4 text-[var(--accent)] shrink-0" />
@@ -443,17 +445,15 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                 </div>
               )}
 
-              {/* Instructions / Description */}
               <div className="space-y-1.5">
                 <h4 className="text-xs font-semibold uppercase text-[var(--ink-muted)] tracking-wider">
                   Instructions &amp; Tasks
                 </h4>
-                <div className="p-3.5 rounded-2xl bg-[var(--input-bg)] text-xs text-[var(--ink)] leading-relaxed whitespace-pre-line">
+                <div className="p-3.5 rounded-2xl bg-[var(--input-bg)] text-xs text-[var(--ink)] leading-relaxed whitespace-pre-line break-words">
                   {previewItem.description || 'No specific instructions provided.'}
                 </div>
               </div>
 
-              {/* Submission Guidelines if present */}
               {previewItem.submissionInstructions && (
                 <div className="space-y-1.5">
                   <h4 className="text-xs font-semibold uppercase text-[var(--ink-muted)] tracking-wider">
@@ -466,7 +466,6 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
               )}
             </div>
 
-            {/* Modal Footer */}
             <div className="p-4 sm:px-5 border-t border-[var(--border)] bg-[var(--surface-higher)]/70 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"

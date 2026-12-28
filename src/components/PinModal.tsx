@@ -40,8 +40,12 @@ export const PinModal: React.FC<PinModalProps> = ({
     return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
   });
 
-  // Sync persistent server + client lockout status whenever modal opens (survives browser refresh)
+  // Reset inputs and sync persistent server + client lockout status whenever modal opens/closes
   useEffect(() => {
+    setUsername('');
+    setPassword('');
+    setShowPassword(false);
+    setError('');
     if (!isOpen) return;
     let cancelled = false;
 
@@ -171,7 +175,7 @@ export const PinModal: React.FC<PinModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           <div>
             <label htmlFor="admin-username-input" className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5 pl-1">
               Admin Username
@@ -187,7 +191,9 @@ export const PinModal: React.FC<PinModalProps> = ({
                   if (!isLocked) setError('');
                 }}
                 placeholder={isLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter admin username'}
-                autoComplete="username"
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 autoFocus
                 id="admin-username-input"
                 className="w-full !rounded-full !border-[var(--input-border)] !pl-11 pr-4 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
@@ -210,7 +216,9 @@ export const PinModal: React.FC<PinModalProps> = ({
                   if (!isLocked) setError('');
                 }}
                 placeholder={isLocked ? `Locked (${formatLockoutCountdown(lockoutSeconds)})` : 'Enter admin password'}
-                autoComplete="current-password"
+                autoComplete="new-password"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 id="admin-passcode-input"
                 className="w-full !rounded-full !border-[var(--input-border)] !pl-11 !pr-11 !py-3 bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm font-medium text-[var(--ink)] placeholder-[var(--ink-muted)] outline-none transition disabled:opacity-50"
               />

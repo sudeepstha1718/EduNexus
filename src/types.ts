@@ -280,6 +280,7 @@ export type TermType = 'term1' | 'term2' | 'term3' | 'term4';
 export interface HomeworkItem {
   id: string;
   classId: string; // matches ClassItem.id or "all"
+  kind?: 'homework' | 'project';
   subject: string;
   title: string;
   description: string;
@@ -292,7 +293,43 @@ export interface HomeworkItem {
   submissionInstructions?: string; // e.g. "Submit in class exercise copy"
   pageReference?: string; // e.g. "Textbook Pg 54, Exercise 4.2"
   teacherName?: string;
+  allowSubmission?: boolean;
+  maxMarks?: number;
+  attachmentName?: string;
+  attachmentMime?: string;
+  attachmentSize?: number;
+  hasAttachment?: boolean;
+  submissionCount?: number;
+  gradedCount?: number;
   createdAt?: string;
+}
+
+export type AssignmentSubmissionStatus = 'submitted' | 'late' | 'graded';
+
+export interface AssignmentSubmission {
+  id: string;
+  homeworkId: string;
+  homeworkTitle?: string;
+  homeworkSubject?: string;
+  homeworkDueDate?: string;
+  classId: string;
+  studentDbId?: string;
+  studentId: string;
+  studentName: string;
+  studentRoll?: string;
+  studentSection?: string;
+  answerText: string;
+  fileName?: string;
+  fileMime?: string;
+  fileSize?: number;
+  hasFile: boolean;
+  status: AssignmentSubmissionStatus;
+  marksAwarded?: number | null;
+  maxMarks: number;
+  teacherFeedback?: string;
+  submittedAt: string;
+  updatedAt?: string;
+  gradedAt?: string | null;
 }
 
 export type LessonStatus = 'planned' | 'in_progress' | 'completed';

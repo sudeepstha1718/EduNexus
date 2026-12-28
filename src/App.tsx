@@ -74,8 +74,9 @@ import { StudentIdPassModal } from './components/StudentIdPassModal';
 import { StudentProfileModal } from './components/StudentProfileModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeworkView } from './components/HomeworkView';
+import { ProjectWorkView } from './components/ProjectWorkView';
 import { LessonListView } from './components/LessonListView';
-import { HomeworkModal } from './components/HomeworkModal';
+import { HomeworkModal, HomeworkSavePayload } from './components/HomeworkModal';
 import { LessonModal } from './components/LessonModal';
 import { ClassManagerModal } from './components/ClassManagerModal';
 import {
@@ -122,6 +123,8 @@ import {
 export default function App() {
   // Database & state
   const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [isLoadingClasses, setIsLoadingClasses] = useState<boolean>(true);
+  const [classesLoadError, setClassesLoadError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileItem[]>([]);
   const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
   const [homeworkList, setHomeworkList] = useState<HomeworkItem[]>([]);
@@ -130,8 +133,8 @@ export default function App() {
     { id: 'all', name: 'All Subjects', color: 'bg-slate-100 text-slate-700' },
   ]);
 
-  // Active top-level Tab: 'files' (Materials) | 'homework' (Homework of the Day) | 'lessons' (Term Lessons) | 'quizzes' (Tests)
-  const [activeTab, setActiveTab] = useState<'files' | 'quizzes' | 'homework' | 'lessons'>('files');
+  // Active top-level Tab: 'files' (Materials) | 'homework' (Daily Homework) | 'projects' (Project Work) | 'lessons' (Term Lessons) | 'quizzes' (Tests)
+  const [activeTab, setActiveTab] = useState<'files' | 'quizzes' | 'homework' | 'projects' | 'lessons'>('files');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState<boolean>(true);
 
@@ -143,8 +146,9 @@ export default function App() {
     }
   };
 
-  // Homework & Lesson Modals state
+  // Homework, Project Work & Lesson Modals state
   const [isHomeworkModalOpen, setIsHomeworkModalOpen] = useState<boolean>(false);
+  const [homeworkModalMode, setHomeworkModalMode] = useState<'homework' | 'project'>('homework');
   const [editingHomework, setEditingHomework] = useState<HomeworkItem | null>(null);
   const [isLessonModalOpen, setIsLessonModalOpen] = useState<boolean>(false);
   const [editingLesson, setEditingLesson] = useState<LessonItem | null>(null);
@@ -369,53 +373,72 @@ export default function App() {
   };
 
   // Initial Data Loader from PostgreSQL database (Parallelized for fast concurrent classroom loads)
+  const loadPortalData = useCallback(async (isCancelled?: () => boolean) => {
+    setIsLoadingClasses(true);
+    setClassesLoadError(null);
+    try {
+      const hasAdminSession = Boolean(getAdminToken());
+      const [
+        subjectsRes,
+        classesRes,
+        filesRes,
+        quizzesRes,
+        homeworkRes,
+        lessonsRes,
+      ] = await Promise.allSettled([
+        fetchSubjects(),
+        fetchClasses(),
+        fetchFiles(),
+        fetchQuizzes({ isStudent: !hasAdminSession }),
+        fetchHomeworkList(),
+        fetchLessonList(),
+      ]);
+
+      if (isCancelled?.()) return;
+
+      if (subjectsRes.status === 'fulfilled' && Array.isArray(subjectsRes.value)) {
+        const loaded = subjectsRes.value;
+        const allItem = loaded.find((s) => s.id === 'all') || {
+          id: 'all',
+          name: 'All Subjects',
+          color: 'bg-slate-100 text-slate-700',
+        };
+        setSubjects([allItem, ...loaded.filter((s) => s.id !== 'all')]);
+      }
+      if (classesRes.status === 'fulfilled') {
+        setClasses(classesRes.value);
+        setClassesLoadError(null);
+      } else {
+        const reason = classesRes.reason;
+        const msg =
+          reason instanceof Error && reason.message
+            ? reason.message
+            : 'Unable to load classes from the database.';
+        setClassesLoadError(msg);
+      }
+      if (filesRes.status === 'fulfilled') setFiles(filesRes.value);
+
+      const dbQuizzes = quizzesRes.status === 'fulfilled' ? quizzesRes.value : [];
+      if (quizzesRes.status === 'fulfilled') setQuizzes(dbQuizzes);
+
+      if (homeworkRes.status === 'fulfilled') setHomeworkList(homeworkRes.value);
+      if (lessonsRes.status === 'fulfilled') setLessonList(lessonsRes.value);
+    } catch (err: any) {
+      if (!isCancelled?.()) {
+        console.error('Error fetching data from PostgreSQL database:', err);
+        setClassesLoadError(err?.message || 'Unable to load classes from the database.');
+      }
+    } finally {
+      if (!isCancelled?.()) {
+        setIsLoadingClasses(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
-    async function loadInitialData() {
-      try {
-        const hasAdminSession = Boolean(getAdminToken());
-        const [
-          subjectsRes,
-          classesRes,
-          filesRes,
-          quizzesRes,
-          homeworkRes,
-          lessonsRes,
-        ] = await Promise.allSettled([
-          fetchSubjects(),
-          fetchClasses(),
-          fetchFiles(),
-          fetchQuizzes({ isStudent: !hasAdminSession }),
-          fetchHomeworkList(),
-          fetchLessonList(),
-        ]);
-
-        if (cancelled) return;
-
-        if (subjectsRes.status === 'fulfilled' && Array.isArray(subjectsRes.value)) {
-          const loaded = subjectsRes.value;
-          const allItem = loaded.find((s) => s.id === 'all') || {
-            id: 'all',
-            name: 'All Subjects',
-            color: 'bg-slate-100 text-slate-700',
-          };
-          setSubjects([allItem, ...loaded.filter((s) => s.id !== 'all')]);
-        }
-        if (classesRes.status === 'fulfilled') setClasses(classesRes.value);
-        if (filesRes.status === 'fulfilled') setFiles(filesRes.value);
-
-        const dbQuizzes = quizzesRes.status === 'fulfilled' ? quizzesRes.value : [];
-        if (quizzesRes.status === 'fulfilled') setQuizzes(dbQuizzes);
-
-        if (homeworkRes.status === 'fulfilled') setHomeworkList(homeworkRes.value);
-        if (lessonsRes.status === 'fulfilled') setLessonList(lessonsRes.value);
-      } catch (err) {
-        console.error('Error fetching data from PostgreSQL database:', err);
-      }
-    }
-
-    loadInitialData();
+    loadPortalData(() => cancelled);
     fetchInstitutionName().then((name) => {
       if (!cancelled && name) setInstitutionName(name);
     }).catch(() => {});
@@ -447,27 +470,50 @@ export default function App() {
     };
   }, []);
 
-  // Homework Handlers
-  const handleSaveHomework = async (item: Partial<HomeworkItem>) => {
+  // Assignment / Homework Handlers
+  const refreshHomework = useCallback(async () => {
     try {
-      await saveHomeworkItem(item);
       const updated = await fetchHomeworkList();
       setHomeworkList(updated);
-      showToast(item.id ? 'Homework assignment updated!' : 'Homework assigned successfully!', 'success');
+    } catch (err) {
+      console.error('Error refreshing assignments:', err);
+    }
+  }, []);
+
+  const handleSaveHomework = async (item: HomeworkSavePayload) => {
+    try {
+      const isProject = item.kind === 'project';
+      await saveHomeworkItem(item);
+      await refreshHomework();
+      showToast(
+        isProject
+          ? item.id
+            ? 'Project work updated!'
+            : 'Project work created successfully!'
+          : item.id
+          ? 'Homework updated!'
+          : 'Homework assigned successfully!',
+        'success'
+      );
       setIsHomeworkModalOpen(false);
       setEditingHomework(null);
     } catch (err: any) {
-      showToast(err.message || 'Failed to save homework assignment', 'error');
+      showToast(err.message || 'Failed to save item', 'error');
+      throw err;
     }
   };
 
   const handleDeleteHomework = async (id: string) => {
     try {
+      const target = homeworkList.find((hw) => hw.id === id);
       await deleteHomeworkItem(id);
       setHomeworkList((prev) => prev.filter((hw) => hw.id !== id));
-      showToast('Homework deleted successfully from database.', 'info');
+      showToast(
+        target?.kind === 'project' ? 'Project work deleted successfully.' : 'Homework deleted successfully.',
+        'info'
+      );
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete homework', 'error');
+      showToast(err.message || 'Failed to delete item', 'error');
     }
   };
 
@@ -566,6 +612,7 @@ export default function App() {
       setSelectedSubject('all');
       fetchQuizzes({ isStudent: true }).then(setQuizzes).catch(() => {});
       fetchClasses().then(setClasses).catch(() => {});
+      refreshHomework();
       showToast('Switched to Student Mode', 'info');
     } else {
       setIsPinModalOpen(true);
@@ -600,6 +647,7 @@ export default function App() {
     refreshFiles();
     refreshSubjects();
     refreshQuizzes(true);
+    refreshHomework();
     fetchClasses().then(setClasses).catch(() => {});
     showToast(`Welcome, ${resolvedName}! Admin Mode unlocked.`, 'success');
   };
@@ -990,17 +1038,38 @@ export default function App() {
     });
   }, [quizzes, isAdmin, unlockedClassId, effectiveClassId]);
 
-  // Filtered homework matching active class
+  // Split daily homework vs Project Work cleanly
+  const dailyHomeworkItems = useMemo(() => {
+    return homeworkList.filter((hw) => hw.kind !== 'project');
+  }, [homeworkList]);
+
+  const projectWorkItems = useMemo(() => {
+    return homeworkList.filter((hw) => hw.kind === 'project');
+  }, [homeworkList]);
+
+  // Filtered daily homework matching active class
   const filteredHomework = useMemo(() => {
-    return homeworkList.filter((hw) => {
+    return dailyHomeworkItems.filter((hw) => {
       if (!isAdmin && unlockedClassId) {
-        if (hw.classId !== unlockedClassId) return false;
+        if (hw.classId !== unlockedClassId && hw.classId !== 'all') return false;
       } else if (effectiveClassId !== 'all' && hw.classId !== effectiveClassId && hw.classId !== 'all') {
         return false;
       }
       return true;
     });
-  }, [homeworkList, isAdmin, unlockedClassId, effectiveClassId]);
+  }, [dailyHomeworkItems, isAdmin, unlockedClassId, effectiveClassId]);
+
+  // Filtered Project Work matching active class
+  const filteredProjects = useMemo(() => {
+    return projectWorkItems.filter((hw) => {
+      if (!isAdmin && unlockedClassId) {
+        if (hw.classId !== unlockedClassId && hw.classId !== 'all') return false;
+      } else if (effectiveClassId !== 'all' && hw.classId !== effectiveClassId && hw.classId !== 'all') {
+        return false;
+      }
+      return true;
+    });
+  }, [projectWorkItems, isAdmin, unlockedClassId, effectiveClassId]);
 
   // Homework of the day count
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -1300,8 +1369,10 @@ export default function App() {
               }}
               onSave={handleSaveHomework}
               editingHomework={editingHomework}
+              mode={homeworkModalMode}
               classes={classes}
               subjects={subjects}
+              activeClassId={effectiveClassId !== 'all' ? effectiveClassId : (classes[0]?.id || '')}
               defaultClassId={effectiveClassId !== 'all' ? effectiveClassId : (classes[0]?.id || '')}
               defaultSubject={defaultModalSubject}
               onAddSubject={handleAddSubject}
@@ -1399,6 +1470,7 @@ export default function App() {
           totalFilesCount={filteredFiles.length}
           totalQuizzesCount={filteredQuizzes.length}
           totalHomeworkCount={filteredHomework.length}
+          totalProjectsCount={filteredProjects.length}
           todayHomeworkCount={todayHomeworkCount}
           totalLessonsCount={filteredLessons.length}
           currentStudent={currentStudent}
@@ -1418,6 +1490,12 @@ export default function App() {
           }}
           onOpenAddHomework={() => {
             setEditingHomework(null);
+            setHomeworkModalMode('homework');
+            setIsHomeworkModalOpen(true);
+          }}
+          onOpenAddProject={() => {
+            setEditingHomework(null);
+            setHomeworkModalMode('project');
             setIsHomeworkModalOpen(true);
           }}
           onOpenAddLesson={() => {
@@ -1493,6 +1571,7 @@ export default function App() {
             totalFilesCount={filteredFiles.length}
             totalQuizzesCount={filteredQuizzes.length}
             totalHomeworkCount={filteredHomework.length}
+            totalProjectsCount={filteredProjects.length}
             todayHomeworkCount={todayHomeworkCount}
             totalLessonsCount={filteredLessons.length}
           />
@@ -1515,6 +1594,9 @@ export default function App() {
             onOpenAdminLogin={() => setIsPinModalOpen(true)}
             theme={theme}
             onToggleTheme={handleToggleTheme}
+            isLoadingClasses={isLoadingClasses}
+            classesError={classesLoadError}
+            onRetryLoadClasses={() => loadPortalData()}
           />
         </div>
 
@@ -1583,6 +1665,7 @@ export default function App() {
         totalFilesCount={filteredFiles.length}
         totalQuizzesCount={filteredQuizzes.length}
         totalHomeworkCount={filteredHomework.length}
+        totalProjectsCount={filteredProjects.length}
         todayHomeworkCount={todayHomeworkCount}
         totalLessonsCount={filteredLessons.length}
         currentStudent={currentStudent}
@@ -1602,6 +1685,12 @@ export default function App() {
         }}
         onOpenAddHomework={() => {
           setEditingHomework(null);
+          setHomeworkModalMode('homework');
+          setIsHomeworkModalOpen(true);
+        }}
+        onOpenAddProject={() => {
+          setEditingHomework(null);
+          setHomeworkModalMode('project');
           setIsHomeworkModalOpen(true);
         }}
         onOpenAddLesson={() => {
@@ -1697,22 +1786,44 @@ export default function App() {
             />
           ) : activeTab === 'homework' ? (
             <HomeworkView
-              homeworkList={homeworkList}
+              homeworkList={dailyHomeworkItems}
               classes={classes}
               subjects={subjects}
               currentClass={activeClass}
               isAdmin={isAdmin}
               onOpenAddHomework={() => {
                 setEditingHomework(null);
+                setHomeworkModalMode('homework');
                 setIsHomeworkModalOpen(true);
               }}
               onEditHomework={(hw) => {
                 setEditingHomework(hw);
+                setHomeworkModalMode('homework');
                 setIsHomeworkModalOpen(true);
               }}
               onDeleteHomework={handleDeleteHomework}
-              studentName={currentStudent?.name}
-              studentId={currentStudent?.studentId}
+            />
+          ) : activeTab === 'projects' ? (
+            <ProjectWorkView
+              projectList={projectWorkItems}
+              classes={classes}
+              subjects={subjects}
+              currentClass={activeClass}
+              isAdmin={isAdmin}
+              onOpenAddProject={() => {
+                setEditingHomework(null);
+                setHomeworkModalMode('project');
+                setIsHomeworkModalOpen(true);
+              }}
+              onEditProject={(proj) => {
+                setEditingHomework(proj);
+                setHomeworkModalMode('project');
+                setIsHomeworkModalOpen(true);
+              }}
+              onDeleteProject={handleDeleteHomework}
+              currentStudent={currentStudent}
+              onOpenStudentAuth={(mode) => handleOpenStudentAuth(mode || 'login')}
+              onRefreshProjects={refreshHomework}
             />
           ) : activeTab === 'lessons' ? (
             <LessonListView
@@ -1948,6 +2059,7 @@ export default function App() {
           totalFilesCount={filteredFiles.length}
           totalQuizzesCount={filteredQuizzes.length}
           totalHomeworkCount={filteredHomework.length}
+          totalProjectsCount={filteredProjects.length}
           todayHomeworkCount={todayHomeworkCount}
           totalLessonsCount={filteredLessons.length}
         />

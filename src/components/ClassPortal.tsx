@@ -34,6 +34,9 @@ interface ClassPortalProps {
   onOpenAdminLogin: () => void;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
+  isLoadingClasses?: boolean;
+  classesError?: string | null;
+  onRetryLoadClasses?: () => void;
 }
 
 export const ClassPortal: React.FC<ClassPortalProps> = ({
@@ -42,6 +45,9 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
   onOpenAdminLogin,
   theme = 'light',
   onToggleTheme,
+  isLoadingClasses = false,
+  classesError = null,
+  onRetryLoadClasses,
 }) => {
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
@@ -276,16 +282,21 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                     <GraduationCap className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)] pointer-events-none z-10" />
                     <select
                       value={selectedClassId}
+                      disabled={isLoadingClasses || classes.length === 0}
                       onChange={(e) => {
                         setSelectedClassId(e.target.value);
                         setError('');
                       }}
                       id="select-class-dropdown"
                       aria-label="Choose Class"
-                      className="w-full !rounded-full !border-transparent bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--ink)] !pl-11 !pr-11 !py-2.5 sm:!py-3 text-xs sm:text-sm font-medium outline-none transition appearance-none cursor-pointer focus:!border-[var(--accent)] focus:!bg-[var(--surface)]"
+                      className="w-full !rounded-full !border-transparent bg-[var(--input-bg)] hover:bg-[var(--input-bg-hover)] text-[var(--ink)] !pl-11 !pr-11 !py-2.5 sm:!py-3 text-xs sm:text-sm font-medium outline-none transition appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus:!border-[var(--accent)] focus:!bg-[var(--surface)]"
                     >
                       <option value="" disabled>
-                        Choose your class...
+                        {isLoadingClasses
+                          ? 'Loading classes...'
+                          : classes.length === 0
+                          ? 'No classes available'
+                          : 'Choose your class...'}
                       </option>
                       {classes.map((cls) => (
                         <option key={cls.id} value={cls.id}>
@@ -295,6 +306,23 @@ export const ClassPortal: React.FC<ClassPortalProps> = ({
                     </select>
                     <ChevronDown className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" />
                   </div>
+                  {(classesError || (!isLoadingClasses && classes.length === 0)) && (
+                    <div className="mt-2 flex items-start justify-between gap-2 text-[11px] text-amber-700 dark:text-amber-300 px-3.5 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+                      <span className="leading-snug">
+                        {classesError || 'Could not load classes from the database yet.'}
+                      </span>
+                      {onRetryLoadClasses && (
+                        <button
+                          type="button"
+                          onClick={onRetryLoadClasses}
+                          className="shrink-0 font-bold underline hover:opacity-80 cursor-pointer flex items-center gap-1"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Retry</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>

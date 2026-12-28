@@ -960,7 +960,7 @@ async function initDatabase() {
       );
     `);
 
-    // 11. Homework of the Day Table
+    // 11. Homework / Assignments Table
     await client.query(`
       CREATE TABLE IF NOT EXISTS homework (
         id VARCHAR(100) PRIMARY KEY,
@@ -975,8 +975,59 @@ async function initDatabase() {
         submission_instructions TEXT,
         page_reference TEXT,
         teacher_name TEXT,
+        allow_submission BOOLEAN DEFAULT TRUE,
+        max_marks NUMERIC(6,2) DEFAULT 10,
+        attachment_name TEXT,
+        attachment_mime TEXT,
+        attachment_size BIGINT DEFAULT 0,
+        attachment_blob_id VARCHAR(100),
+        kind VARCHAR(20) NOT NULL DEFAULT 'homework',
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
+    `);
+
+    await client.query(`
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS allow_submission BOOLEAN DEFAULT TRUE;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS max_marks NUMERIC(6,2) DEFAULT 10;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS attachment_name TEXT;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS attachment_mime TEXT;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS attachment_size BIGINT DEFAULT 0;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS attachment_blob_id VARCHAR(100);
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS assigned_date_bs TEXT;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS due_date_bs TEXT;
+      ALTER TABLE homework ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'homework';
+      CREATE INDEX IF NOT EXISTS idx_homework_kind ON homework (kind);
+    `);
+
+    // 11b. Student Assignment Submissions Table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS assignment_submissions (
+        id VARCHAR(100) PRIMARY KEY,
+        homework_id VARCHAR(100) NOT NULL REFERENCES homework(id) ON DELETE CASCADE,
+        class_id VARCHAR(100) NOT NULL,
+        student_db_id VARCHAR(100),
+        student_id VARCHAR(100) NOT NULL,
+        student_name TEXT NOT NULL,
+        student_roll TEXT,
+        student_section VARCHAR(20),
+        answer_text TEXT DEFAULT '',
+        file_name TEXT,
+        file_mime TEXT,
+        file_size BIGINT DEFAULT 0,
+        file_blob_id VARCHAR(100),
+        status VARCHAR(30) DEFAULT 'submitted',
+        marks_awarded NUMERIC(6,2),
+        max_marks NUMERIC(6,2) DEFAULT 10,
+        teacher_feedback TEXT DEFAULT '',
+        submitted_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW(),
+        graded_at TIMESTAMPTZ,
+        UNIQUE(homework_id, student_id, class_id)
+      );
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_assignment_subs_homework ON assignment_submissions (homework_id);
+      CREATE INDEX IF NOT EXISTS idx_assignment_subs_student ON assignment_submissions (student_id, class_id);
     `);
 
     // 12. Lesson Plans / Syllabus Table (1st, 2nd, 3rd, 4th Term)
@@ -1370,6 +1421,11 @@ app.get('/api/classes', async (req, res) => {
     });
     res.json(classes);
   } catch (err: any) {
+    if (err?.code === '53000' || /exceeded the quota/i.test(String(err?.message || ''))) {
+      return res.status(507).json({
+        error: 'Database quota exceeded. Upgrade or reset your Neon PostgreSQL plan, or update DATABASE_URL.',
+      });
+    }
     res.status(500).json({ error: err.message });
   }
 });
@@ -2000,36 +2056,170 @@ app.put('/api/admin/credentials', requireAdmin, async (req, res) => {
   }
 });
 
-// 4.1. Homework of the Day APIs
+// Safe Assignment File Helpers
+const MAX_ASSIGNMENT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_ASSIGNMENT_EXTENSIONS = new Set([
+  '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.csv',
+  '.txt', '.rtf', '.odt', '.ods', '.odp',
+  '.png', '.jpg', '.jpeg', '.webp', '.gif',
+  '.zip', '.py', '.c', '.cpp', '.java', '.bas', '.sql', '.json', '.md',
+]);
+
+function sanitizeDownloadFilename(rawName: string): string {
+  const base = path.basename(String(rawName || 'file')).replace(/[\r\n"\\/:*?<>|]/g, '_').trim();
+  return base.slice(0, 120) || 'attachment';
+}
+
+function validateAssignmentUpload(dataUrl: unknown, rawFileName: unknown, rawMime: unknown): {
+  ok: true;
+  buffer: Buffer;
+  dataUrl: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+} | { ok: false; error: string } {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+    return { ok: false, error: 'Invalid file upload format.' };
+  }
+  const match = dataUrl.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) {
+    return { ok: false, error: 'File payload must be valid base64 data.' };
+  }
+  const fileName = sanitizeDownloadFilename(String(rawFileName || 'submission'));
+  const ext = path.extname(fileName).toLowerCase();
+  if (!ext || !ALLOWED_ASSIGNMENT_EXTENSIONS.has(ext)) {
+    return {
+      ok: false,
+      error: `Unsupported file type "${ext || 'unknown'}". Allowed: PDF, Word, Excel, PowerPoint, Images (PNG/JPG/WEBP), TXT, ZIP, or code files.`,
+    };
+  }
+  const detectedMime = String(rawMime || match[1] || 'application/octet-stream').toLowerCase().trim();
+  // Explicitly disallow executable/script/HTML/SVG MIME types regardless of extension
+  if (/html|javascript|ecmascript|svg|xml|x-msdownload|x-sh/.test(detectedMime)) {
+    return { ok: false, error: 'This file type is not permitted for assignment uploads.' };
+  }
+  const base64Clean = match[2].replace(/\s+/g, '');
+  const buffer = Buffer.from(base64Clean, 'base64');
+  if (buffer.length === 0) {
+    return { ok: false, error: 'Uploaded file appears to be empty.' };
+  }
+  if (buffer.length > MAX_ASSIGNMENT_FILE_BYTES) {
+    return { ok: false, error: 'File exceeds the 10 MB maximum upload size.' };
+  }
+  return {
+    ok: true,
+    buffer,
+    dataUrl: `data:${detectedMime};base64,${base64Clean}`,
+    fileName,
+    mimeType: detectedMime,
+    size: buffer.length,
+  };
+}
+
+function sendStoredBlob(
+  res: express.Response,
+  blobDataUrl: string,
+  fallbackMime: string,
+  rawFileName: string,
+  allowInlinePreview: boolean
+) {
+  const safeName = sanitizeDownloadFilename(rawFileName);
+  const match = String(blobDataUrl || '').match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) {
+    return res.status(500).json({ error: 'Stored file payload is invalid.' });
+  }
+  const mime = String(fallbackMime || match[1] || 'application/octet-stream').toLowerCase();
+  const safePreviewable = allowInlinePreview && (mime === 'application/pdf' || /^image\/(png|jpeg|jpg|webp|gif)$/.test(mime));
+  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+  res.setHeader('Content-Type', safePreviewable ? mime : 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader(
+    'Content-Disposition',
+    `${safePreviewable ? 'inline' : 'attachment'}; filename="${safeName}"`
+  );
+  res.setHeader('Content-Length', String(buffer.length));
+  res.send(buffer);
+}
+
+function mapAssignmentSubmissionRow(r: any) {
+  return {
+    id: r.id,
+    homeworkId: r.homework_id,
+    homeworkTitle: r.homework_title || undefined,
+    homeworkSubject: r.homework_subject || undefined,
+    homeworkDueDate: r.homework_due_date || undefined,
+    classId: r.class_id,
+    studentDbId: r.student_db_id || undefined,
+    studentId: r.student_id,
+    studentName: r.student_name,
+    studentRoll: r.student_roll || '',
+    studentSection: r.student_section || '',
+    answerText: r.answer_text || '',
+    fileName: r.file_name || '',
+    fileMime: r.file_mime || '',
+    fileSize: Number(r.file_size || 0),
+    hasFile: Boolean(r.file_blob_id),
+    status: r.status || 'submitted',
+    marksAwarded: r.marks_awarded !== null && r.marks_awarded !== undefined ? Number(r.marks_awarded) : null,
+    maxMarks: r.max_marks !== null && r.max_marks !== undefined ? Number(r.max_marks) : 10,
+    teacherFeedback: r.teacher_feedback || '',
+    submittedAt: r.submitted_at,
+    updatedAt: r.updated_at || r.submitted_at,
+    gradedAt: r.graded_at || null,
+  };
+}
+
+// 4.1. Homework / Assignments APIs
 app.get('/api/homework', async (req, res) => {
   try {
-    const { classId } = req.query;
-    const cacheKey = `homework:${String(classId || 'all')}`;
-    const items = await cachedRead(cacheKey, 20000, async () => {
-      let query = `SELECT * FROM homework`;
-      const params: any[] = [];
-      if (classId && classId !== 'all') {
-        query += ` WHERE class_id = $1 OR class_id = 'all'`;
-        params.push(classId);
-      }
-      query += ` ORDER BY due_date ASC, created_at DESC`;
-      const { rows } = await pool.query(query, params);
-      return rows.map((r: any) => ({
-        id: r.id,
-        classId: r.class_id,
-        subject: r.subject,
-        title: r.title,
-        description: r.description,
-        assignedDate: r.assigned_date,
-        dueDate: r.due_date,
-        term: r.term || 'term1',
-        priority: r.priority || 'normal',
-        submissionInstructions: r.submission_instructions || '',
-        pageReference: r.page_reference || '',
-        teacherName: r.teacher_name || '',
-        createdAt: r.created_at
-      }));
-    });
+    const { classId, kind } = req.query;
+    const authUser = getAuthUser(req);
+    const isAdminReq = authUser?.role === 'admin';
+    let query = `
+      SELECT h.*,
+             COUNT(s.id)::int AS submission_count,
+             COUNT(s.id) FILTER (WHERE s.status = 'graded')::int AS graded_count
+      FROM homework h
+      LEFT JOIN assignment_submissions s ON s.homework_id = h.id
+      WHERE 1=1
+    `;
+    const params: any[] = [];
+    if (classId && classId !== 'all') {
+      params.push(classId);
+      query += ` AND (h.class_id = $${params.length} OR h.class_id = 'all')`;
+    }
+    if (kind === 'homework' || kind === 'project') {
+      params.push(kind);
+      query += ` AND COALESCE(h.kind, 'homework') = $${params.length}`;
+    }
+    query += ` GROUP BY h.id ORDER BY h.due_date DESC, h.created_at DESC`;
+    const { rows } = await pool.query(query, params);
+    const items = rows.map((r: any) => ({
+      id: r.id,
+      classId: r.class_id,
+      kind: r.kind === 'project' ? 'project' : 'homework',
+      subject: r.subject,
+      title: r.title,
+      description: r.description,
+      assignedDate: r.assigned_date,
+      dueDate: r.due_date,
+      assignedDateBS: r.assigned_date_bs || '',
+      dueDateBS: r.due_date_bs || '',
+      term: r.term || 'term1',
+      priority: r.priority || 'normal',
+      submissionInstructions: r.submission_instructions || '',
+      pageReference: r.page_reference || '',
+      teacherName: r.teacher_name || '',
+      allowSubmission: r.allow_submission !== false,
+      maxMarks: r.max_marks !== null && r.max_marks !== undefined ? Number(r.max_marks) : 10,
+      attachmentName: r.attachment_name || '',
+      attachmentMime: r.attachment_mime || '',
+      attachmentSize: Number(r.attachment_size || 0),
+      hasAttachment: Boolean(r.attachment_blob_id),
+      submissionCount: isAdminReq ? Number(r.submission_count || 0) : 0,
+      gradedCount: isAdminReq ? Number(r.graded_count || 0) : 0,
+      createdAt: r.created_at,
+    }));
     res.json(items);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -2041,53 +2231,129 @@ app.post('/api/homework', requireAdmin, async (req, res) => {
     const {
       id,
       classId,
+      kind = 'homework',
       subject,
       title,
       description,
       assignedDate,
       dueDate,
+      assignedDateBS = '',
+      dueDateBS = '',
       term = 'term1',
       priority = 'normal',
       submissionInstructions = '',
       pageReference = '',
-      teacherName = 'Teacher'
+      teacherName = 'Teacher',
+      allowSubmission,
+      maxMarks = 10,
+      blobData,
+      attachmentName,
+      attachmentMime,
+      removeAttachment = false,
     } = req.body;
 
     if (!classId || !subject || !title) {
       return res.status(400).json({ error: 'classId, subject, and title are required' });
     }
 
-    const hwId = id || `hw-${Date.now()}`;
+    const safeKind = kind === 'project' ? 'project' : 'homework';
+    const effectiveAllowSubmission =
+      allowSubmission !== undefined ? Boolean(allowSubmission) : safeKind === 'project';
+    const parsedMaxMarks = Number(maxMarks);
+    const safeMaxMarks = Number.isFinite(parsedMaxMarks) && parsedMaxMarks > 0 ? Math.min(1000, parsedMaxMarks) : 10;
+    const hwId = id || `${safeKind === 'project' ? 'prj' : 'hw'}-${Date.now()}`;
+
+    let existingBlobId: string | null = null;
+    if (id) {
+      const prev = await pool.query(`SELECT attachment_blob_id FROM homework WHERE id = $1`, [id]);
+      existingBlobId = prev.rows[0]?.attachment_blob_id || null;
+    }
+
+    let nextBlobId: string | null = existingBlobId;
+    let nextAttName: string | null = null;
+    let nextAttMime: string | null = null;
+    let nextAttSize: number | null = null;
+    let updateAttachmentFields = false;
+
+    if (blobData) {
+      const check = validateAssignmentUpload(blobData, attachmentName, attachmentMime);
+      if ('error' in check) {
+        return res.status(400).json({ error: check.error });
+      }
+      nextBlobId = `blob-hw-${hwId}-${Date.now()}`;
+      await pool.query(
+        `INSERT INTO file_blobs (id, mime_type, data_url) VALUES ($1, $2, $3)`,
+        [nextBlobId, check.mimeType, check.dataUrl]
+      );
+      if (existingBlobId && existingBlobId !== nextBlobId) {
+        await pool.query(`DELETE FROM file_blobs WHERE id = $1`, [existingBlobId]).catch(() => {});
+      }
+      nextAttName = check.fileName;
+      nextAttMime = check.mimeType;
+      nextAttSize = check.size;
+      updateAttachmentFields = true;
+    } else if (removeAttachment) {
+      if (existingBlobId) {
+        await pool.query(`DELETE FROM file_blobs WHERE id = $1`, [existingBlobId]).catch(() => {});
+      }
+      nextBlobId = null;
+      nextAttName = '';
+      nextAttMime = '';
+      nextAttSize = 0;
+      updateAttachmentFields = true;
+    }
+
     const { rows } = await pool.query(
       `INSERT INTO homework (
-        id, class_id, subject, title, description, assigned_date, due_date, term, priority, submission_instructions, page_reference, teacher_name
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        id, class_id, kind, subject, title, description, assigned_date, due_date, assigned_date_bs, due_date_bs,
+        term, priority, submission_instructions, page_reference, teacher_name,
+        allow_submission, max_marks, attachment_name, attachment_mime, attachment_size, attachment_blob_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
       ON CONFLICT (id) DO UPDATE SET
         class_id = EXCLUDED.class_id,
+        kind = EXCLUDED.kind,
         subject = EXCLUDED.subject,
         title = EXCLUDED.title,
         description = EXCLUDED.description,
         assigned_date = EXCLUDED.assigned_date,
         due_date = EXCLUDED.due_date,
+        assigned_date_bs = EXCLUDED.assigned_date_bs,
+        due_date_bs = EXCLUDED.due_date_bs,
         term = EXCLUDED.term,
         priority = EXCLUDED.priority,
         submission_instructions = EXCLUDED.submission_instructions,
         page_reference = EXCLUDED.page_reference,
-        teacher_name = EXCLUDED.teacher_name
+        teacher_name = EXCLUDED.teacher_name,
+        allow_submission = EXCLUDED.allow_submission,
+        max_marks = EXCLUDED.max_marks,
+        attachment_name = CASE WHEN $22 THEN EXCLUDED.attachment_name ELSE homework.attachment_name END,
+        attachment_mime = CASE WHEN $22 THEN EXCLUDED.attachment_mime ELSE homework.attachment_mime END,
+        attachment_size = CASE WHEN $22 THEN EXCLUDED.attachment_size ELSE homework.attachment_size END,
+        attachment_blob_id = CASE WHEN $22 THEN EXCLUDED.attachment_blob_id ELSE homework.attachment_blob_id END
       RETURNING *`,
       [
         hwId,
-        classId,
-        subject,
-        title,
-        description || '',
-        assignedDate || new Date().toISOString().slice(0, 10),
-        dueDate || new Date().toISOString().slice(0, 10),
-        term,
-        priority,
-        submissionInstructions,
-        pageReference,
-        teacherName
+        String(classId),
+        safeKind,
+        String(subject),
+        String(title).trim(),
+        String(description || ''),
+        String(assignedDate || new Date().toISOString().slice(0, 10)),
+        String(dueDate || new Date().toISOString().slice(0, 10)),
+        String(assignedDateBS || ''),
+        String(dueDateBS || ''),
+        String(term),
+        String(priority),
+        String(submissionInstructions),
+        String(pageReference),
+        String(teacherName),
+        effectiveAllowSubmission,
+        safeMaxMarks,
+        nextAttName ?? '',
+        nextAttMime ?? '',
+        nextAttSize ?? 0,
+        nextBlobId,
+        updateAttachmentFields,
       ]
     );
 
@@ -2098,10 +2364,328 @@ app.post('/api/homework', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/homework/:id/attachment', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const hwRes = await pool.query(
+      `SELECT h.attachment_name, h.attachment_mime, b.data_url
+       FROM homework h
+       LEFT JOIN file_blobs b ON b.id = h.attachment_blob_id
+       WHERE h.id = $1`,
+      [id]
+    );
+    const row = hwRes.rows[0];
+    if (!row || !row.data_url) {
+      return res.status(404).json({ error: 'Worksheet attachment not found.' });
+    }
+    sendStoredBlob(res, row.data_url, row.attachment_mime, row.attachment_name || 'worksheet', req.query.preview === '1');
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/homework/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
+    const hwRes = await pool.query(`SELECT attachment_blob_id FROM homework WHERE id = $1`, [id]);
+    const subBlobsRes = await pool.query(
+      `SELECT file_blob_id FROM assignment_submissions WHERE homework_id = $1 AND file_blob_id IS NOT NULL`,
+      [id]
+    );
     await pool.query(`DELETE FROM homework WHERE id = $1`, [id]);
+    const blobIds: string[] = [];
+    if (hwRes.rows[0]?.attachment_blob_id) blobIds.push(hwRes.rows[0].attachment_blob_id);
+    for (const r of subBlobsRes.rows) {
+      if (r.file_blob_id) blobIds.push(r.file_blob_id);
+    }
+    if (blobIds.length > 0) {
+      await pool.query(`DELETE FROM file_blobs WHERE id = ANY($1::text[])`, [blobIds]).catch(() => {});
+    }
+    invalidateCachePrefix('homework:');
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 4.1b. Student Assignment Submissions APIs
+app.get('/api/assignments/my-submissions', requireAuth, async (req, res) => {
+  try {
+    const user = (req as any).authUser as AuthTokenPayload;
+    if (user.role === 'admin') {
+      return res.json([]);
+    }
+    const { rows } = await pool.query(
+      `SELECT s.*, h.title AS homework_title, h.subject AS homework_subject, h.due_date AS homework_due_date
+       FROM assignment_submissions s
+       JOIN homework h ON h.id = s.homework_id
+       WHERE LOWER(s.student_id) = LOWER($1) AND s.class_id = $2
+       ORDER BY s.updated_at DESC`,
+      [user.studentId || '', user.classId || '']
+    );
+    res.json(rows.map(mapAssignmentSubmissionRow));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/assignments/submissions', requireAdmin, async (req, res) => {
+  try {
+    const { homeworkId, classId } = req.query;
+    const params: any[] = [];
+    let query = `
+      SELECT s.*, h.title AS homework_title, h.subject AS homework_subject, h.due_date AS homework_due_date
+      FROM assignment_submissions s
+      JOIN homework h ON h.id = s.homework_id
+      WHERE 1=1
+    `;
+    if (homeworkId && typeof homeworkId === 'string' && homeworkId !== 'all') {
+      params.push(homeworkId);
+      query += ` AND s.homework_id = $${params.length}`;
+    }
+    if (classId && typeof classId === 'string' && classId !== 'all') {
+      params.push(classId);
+      query += ` AND s.class_id = $${params.length}`;
+    }
+    query += ` ORDER BY s.submitted_at DESC`;
+    const { rows } = await pool.query(query, params);
+    res.json(rows.map(mapAssignmentSubmissionRow));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/assignments/:homeworkId/submit', requireAuth, async (req, res) => {
+  try {
+    const user = (req as any).authUser as AuthTokenPayload;
+    if (user.role !== 'student' || !user.studentId || !user.classId) {
+      return res.status(403).json({ error: 'Please sign in with a Student account to submit assignments.' });
+    }
+
+    const { homeworkId } = req.params;
+    const {
+      answerText = '',
+      blobData,
+      fileName,
+      fileMime,
+      removeFile = false,
+    } = req.body;
+
+    const hwRes = await pool.query(`SELECT * FROM homework WHERE id = $1`, [homeworkId]);
+    const hw = hwRes.rows[0];
+    if (!hw) {
+      return res.status(404).json({ error: 'Assignment not found.' });
+    }
+    if (hw.allow_submission === false) {
+      return res.status(400).json({ error: 'Online submission is disabled for this assignment.' });
+    }
+    if (hw.class_id !== 'all' && hw.class_id !== user.classId) {
+      return res.status(403).json({ error: 'This assignment belongs to a different class.' });
+    }
+
+    // Load student profile details (roll no / section) from DB
+    const stuRes = await pool.query(
+      `SELECT id, student_id, name, roll_no, section FROM students WHERE LOWER(student_id) = LOWER($1) AND class_id = $2 LIMIT 1`,
+      [user.studentId, user.classId]
+    );
+    const stu = stuRes.rows[0];
+
+    // Check existing submission
+    const existingRes = await pool.query(
+      `SELECT * FROM assignment_submissions WHERE homework_id = $1 AND LOWER(student_id) = LOWER($2) AND class_id = $3 LIMIT 1`,
+      [homeworkId, user.studentId, user.classId]
+    );
+    const existing = existingRes.rows[0];
+    if (existing && existing.status === 'graded') {
+      return res.status(400).json({ error: 'This assignment has already been graded by your teacher and can no longer be edited.' });
+    }
+
+    const cleanAnswer = String(answerText || '').trim();
+    if (cleanAnswer.length > 15000) {
+      return res.status(400).json({ error: 'Written answer is too long (maximum 15,000 characters).' });
+    }
+
+    let nextFileBlobId: string | null = existing?.file_blob_id || null;
+    let nextFileName: string = existing?.file_name || '';
+    let nextFileMime: string = existing?.file_mime || '';
+    let nextFileSize: number = Number(existing?.file_size || 0);
+
+    if (blobData) {
+      const check = validateAssignmentUpload(blobData, fileName, fileMime);
+      if ('error' in check) {
+        return res.status(400).json({ error: check.error });
+      }
+      const newBlobId = `blob-asub-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      await pool.query(
+        `INSERT INTO file_blobs (id, mime_type, data_url) VALUES ($1, $2, $3)`,
+        [newBlobId, check.mimeType, check.dataUrl]
+      );
+      if (existing?.file_blob_id) {
+        await pool.query(`DELETE FROM file_blobs WHERE id = $1`, [existing.file_blob_id]).catch(() => {});
+      }
+      nextFileBlobId = newBlobId;
+      nextFileName = check.fileName;
+      nextFileMime = check.mimeType;
+      nextFileSize = check.size;
+    } else if (removeFile) {
+      if (existing?.file_blob_id) {
+        await pool.query(`DELETE FROM file_blobs WHERE id = $1`, [existing.file_blob_id]).catch(() => {});
+      }
+      nextFileBlobId = null;
+      nextFileName = '';
+      nextFileMime = '';
+      nextFileSize = 0;
+    }
+
+    if (!cleanAnswer && !nextFileBlobId) {
+      return res.status(400).json({ error: 'Please write an answer or attach a file before submitting.' });
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const isLate = Boolean(hw.due_date && todayIso > String(hw.due_date));
+    const status = isLate ? 'late' : 'submitted';
+    const maxMarks = hw.max_marks !== null && hw.max_marks !== undefined ? Number(hw.max_marks) : 10;
+    const subId = existing?.id || `asub-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+
+    const { rows } = await pool.query(
+      `INSERT INTO assignment_submissions (
+        id, homework_id, class_id, student_db_id, student_id, student_name, student_roll, student_section,
+        answer_text, file_name, file_mime, file_size, file_blob_id, status, max_marks, submitted_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+      ON CONFLICT (homework_id, student_id, class_id) DO UPDATE SET
+        student_name = EXCLUDED.student_name,
+        student_roll = EXCLUDED.student_roll,
+        student_section = EXCLUDED.student_section,
+        answer_text = EXCLUDED.answer_text,
+        file_name = EXCLUDED.file_name,
+        file_mime = EXCLUDED.file_mime,
+        file_size = EXCLUDED.file_size,
+        file_blob_id = EXCLUDED.file_blob_id,
+        status = EXCLUDED.status,
+        max_marks = EXCLUDED.max_marks,
+        updated_at = NOW()
+      RETURNING *`,
+      [
+        subId,
+        homeworkId,
+        user.classId,
+        stu?.id || user.id || null,
+        stu?.student_id || user.studentId,
+        stu?.name || user.name || user.studentId,
+        stu?.roll_no || '',
+        stu?.section || '',
+        cleanAnswer,
+        nextFileName,
+        nextFileMime,
+        nextFileSize,
+        nextFileBlobId,
+        status,
+        maxMarks,
+      ]
+    );
+
+    invalidateCachePrefix('homework:');
+    res.json({
+      success: true,
+      submission: mapAssignmentSubmissionRow({
+        ...rows[0],
+        homework_title: hw.title,
+        homework_subject: hw.subject,
+        homework_due_date: hw.due_date,
+      }),
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/assignments/submissions/:id/file', requireAuth, async (req, res) => {
+  try {
+    const user = (req as any).authUser as AuthTokenPayload;
+    const { id } = req.params;
+    const { rows } = await pool.query(
+      `SELECT s.student_id, s.class_id, s.file_name, s.file_mime, b.data_url
+       FROM assignment_submissions s
+       LEFT JOIN file_blobs b ON b.id = s.file_blob_id
+       WHERE s.id = $1`,
+      [id]
+    );
+    const row = rows[0];
+    if (!row || !row.data_url) {
+      return res.status(404).json({ error: 'Submission file not found.' });
+    }
+    const isOwner =
+      user.role === 'student' &&
+      user.studentId &&
+      user.classId &&
+      user.studentId.toLowerCase() === String(row.student_id || '').toLowerCase() &&
+      user.classId === row.class_id;
+    if (user.role !== 'admin' && !isOwner) {
+      return res.status(403).json({ error: 'You do not have permission to access this file.' });
+    }
+    sendStoredBlob(res, row.data_url, row.file_mime, row.file_name || 'submission', req.query.preview === '1');
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/assignments/submissions/:id/grade', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { marksAwarded, teacherFeedback = '' } = req.body;
+    const subRes = await pool.query(`SELECT * FROM assignment_submissions WHERE id = $1`, [id]);
+    const existing = subRes.rows[0];
+    if (!existing) {
+      return res.status(404).json({ error: 'Submission not found.' });
+    }
+    const maxMarks = Number(existing.max_marks || 10);
+    const parsedMarks = Number(marksAwarded);
+    if (!Number.isFinite(parsedMarks) || parsedMarks < 0 || parsedMarks > maxMarks) {
+      return res.status(400).json({ error: `Marks must be between 0 and ${maxMarks}.` });
+    }
+    const { rows } = await pool.query(
+      `UPDATE assignment_submissions
+       SET marks_awarded = $1,
+           teacher_feedback = $2,
+           status = 'graded',
+           graded_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $3
+       RETURNING *`,
+      [parsedMarks, String(teacherFeedback || '').trim().slice(0, 3000), id]
+    );
+    invalidateCachePrefix('homework:');
+    res.json({ success: true, submission: mapAssignmentSubmissionRow(rows[0]) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/assignments/submissions/:id', requireAuth, async (req, res) => {
+  try {
+    const user = (req as any).authUser as AuthTokenPayload;
+    const { id } = req.params;
+    const subRes = await pool.query(`SELECT * FROM assignment_submissions WHERE id = $1`, [id]);
+    const row = subRes.rows[0];
+    if (!row) {
+      return res.status(404).json({ error: 'Submission not found.' });
+    }
+    const isOwner =
+      user.role === 'student' &&
+      user.studentId &&
+      user.classId &&
+      user.studentId.toLowerCase() === String(row.student_id || '').toLowerCase() &&
+      user.classId === row.class_id;
+    if (user.role !== 'admin' && !isOwner) {
+      return res.status(403).json({ error: 'You do not have permission to delete this submission.' });
+    }
+    if (user.role !== 'admin' && row.status === 'graded') {
+      return res.status(400).json({ error: 'Graded submissions cannot be withdrawn.' });
+    }
+    await pool.query(`DELETE FROM assignment_submissions WHERE id = $1`, [id]);
+    if (row.file_blob_id) {
+      await pool.query(`DELETE FROM file_blobs WHERE id = $1`, [row.file_blob_id]).catch(() => {});
+    }
     invalidateCachePrefix('homework:');
     res.json({ success: true });
   } catch (err: any) {
@@ -2398,6 +2982,12 @@ app.get('/api/quizzes', async (req, res) => {
 
     res.json(quizzes);
   } catch (err: any) {
+    if (err?.code === '53000' || /exceeded the quota/i.test(String(err?.message || ''))) {
+      console.warn('Database quota exceeded while fetching quizzes.');
+      return res.status(507).json({
+        error: 'Database quota exceeded. Please upgrade or reset your Neon PostgreSQL plan, or update DATABASE_URL.',
+      });
+    }
     console.error('Error fetching quizzes:', err);
     res.status(500).json({ error: err.message });
   }
@@ -7174,8 +7764,21 @@ app.post('/api/quizzes/:id/reset-attempt', requireAdmin, async (req, res) => {
 });
 
 // START SERVER FUNCTION WITH VITE MIDDLEWARE
+let dbReady = false;
+
 async function startServer() {
-  await initDatabase();
+  try {
+    await initDatabase();
+    dbReady = true;
+  } catch (err: any) {
+    dbReady = false;
+    if (err?.code === '53000' || /exceeded the quota/i.test(String(err?.message || ''))) {
+      console.warn('Database quota exceeded during startup. Upgrade or reset your Neon PostgreSQL plan (or update DATABASE_URL) and restart the server.');
+    } else {
+      console.error('Database initialization failed during startup:', err?.message || err);
+    }
+    console.warn('Server will still start on port', PORT, 'so the UI can load.');
+  }
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
@@ -7193,6 +7796,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 School Board server running on http://0.0.0.0:${PORT}`);
+    if (!dbReady) return;
     // Run an immediate startup auto-submit sweep for any 24h-expired attempts, then check every 60 seconds
     setTimeout(() => {
       sweepExpiredAttempts(true)
@@ -7202,6 +7806,7 @@ async function startServer() {
         .catch((err) => console.error('Startup 24h auto-submit sweep error:', err));
     }, 3000);
     setInterval(() => {
+      if (!dbReady) return;
       sweepExpiredAttempts(true)
         .then((count) => {
           if (count > 0) console.log(`⏱️ Auto-submitted ${count} expired (24h+) assessment attempt(s).`);

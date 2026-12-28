@@ -25,8 +25,8 @@ interface HeaderProps {
   totalLessonsCount?: number;
   activeClassName: string;
   onSwitchClass?: () => void;
-  activeTab?: 'files' | 'quizzes' | 'homework' | 'lessons';
-  onTabChange?: (tab: 'files' | 'quizzes' | 'homework' | 'lessons') => void;
+  activeTab?: 'files' | 'quizzes' | 'homework' | 'projects' | 'lessons';
+  onTabChange?: (tab: 'files' | 'quizzes' | 'homework' | 'projects' | 'lessons') => void;
   currentStudent?: StudentUser | null;
   onOpenStudentAuth?: () => void;
   onStudentLogout?: () => void;
