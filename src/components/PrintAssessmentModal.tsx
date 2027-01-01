@@ -4,7 +4,7 @@ import { generatePrintableQuestionPaperHtml } from '../lib/questionPaperGenerato
 import { generateDynamicPaginationScript } from '../lib/dynamicPrintPaginator';
 import { printHtml } from '../lib/printService';
 import { fetchInstitutionName, getCachedInstitutionName } from '../lib/api';
-import { getCustomSchoolSuffix } from '../lib/printEngine';
+import { cleanOptionText, getCustomSchoolSuffix } from '../lib/printEngine';
 import { AppLogo } from './AppLogo';
 import {
   Printer,
@@ -46,15 +46,7 @@ export type PrintMode = 'question_paper' | 'answer_sheet' | 'teacher_key';
 export type AnswerSheetTheme = 'indigo' | 'slate' | 'emerald' | 'crimson' | 'amber' | 'navy';
 export type BubbleShape = 'circle' | 'pill';
 
-// Clean redundant leading option letters like "(A)", "A.", "[A]", "Option A:" from option text
-function cleanOptionText(text: any): string {
-  if (typeof text !== 'string') return text ? String(text) : '';
-  let cleaned = text.trim();
-  cleaned = cleaned.replace(/^(option\s+[A-Za-z0-9][:\.\-\)]?\s*)/i, '');
-  cleaned = cleaned.replace(/^(\(\s*[A-Za-z0-9]\s*\)|\[\s*[A-Za-z0-9]\s*\]|[A-Za-z0-9]\s*[\.\):\-–—])\s*/, '').trim();
-  cleaned = cleaned.replace(/^(\(\s*[A-Za-z0-9]\s*\)|\[\s*[A-Za-z0-9]\s*\]|[A-Za-z0-9]\s*[\.\):\-–—])\s*/, '').trim();
-  return cleaned;
-}
+// cleanOptionText imported from ../lib/printEngine (canonical scoringEngine helper)
 
 // Clean redundant leading numbers or prefixes from question prompt like "1. ", "1) ", "Q1: ", "Question 1: "
 function cleanQuestionPrompt(text: any): string {

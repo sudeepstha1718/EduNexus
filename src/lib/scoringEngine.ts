@@ -34,14 +34,32 @@ export function calcGradeLetter(percentage: number): string {
 
 /**
  * CLEAN OPTION PREFIXES (e.g. "A. Sunlight", "(A) Sunlight", "Option A: Sunlight" -> "Sunlight")
+ * Requires whitespace after bare letter/digit delimiters so decimals ("2.5"), ratios ("1:2"),
+ * times ("10:30"), ranges ("2-5"), and hyphenated words ("e-mail") are never corrupted.
  */
 export function cleanOptionText(text: any): string {
   if (typeof text !== 'string') return text ? String(text) : '';
-  let cleaned = text.trim();
-  cleaned = cleaned.replace(/^(option\s+[A-Za-z0-9][:\.\-\)]?\s*)/i, '');
-  cleaned = cleaned.replace(/^(\(\s*[A-Za-z0-9]\s*\)|\[\s*[A-Za-z0-9]\s*\]|[A-Za-z0-9]\s*[\.\):\-–—])\s*/, '').trim();
-  cleaned = cleaned.replace(/^(\(\s*[A-Za-z0-9]\s*\)|\[\s*[A-Za-z0-9]\s*\]|[A-Za-z0-9]\s*[\.\):\-–—])\s*/, '').trim();
-  return cleaned;
+  const original = text.trim();
+  let cleaned = original;
+  // "Option A:", "Option B)", "Option 1.", "Option A "
+  cleaned = cleaned.replace(/^option\s+[A-Za-z0-9](?:[:\.\-\)]\s*|\s+)/i, '');
+  // "(A) ", "[A] ", "(1) ", "[1] " OR bare "A. ", "B) ", "C: ", "1. ", "2- " (requires whitespace after delimiter)
+  cleaned = cleaned.replace(/^(?:(?:\(\s*[A-Za-z0-9]\s*\)|\[\s*[A-Za-z0-9]\s*\])\s*|[A-Za-z0-9][\.\):\-–—]\s+)/, '').trim();
+  // Only strip a second layer if it is unambiguously a bracketed or "Option X" marker, never a decimal/range
+  cleaned = cleaned.replace(/^(?:option\s+[A-Za-z0-9](?:[:\.\-\)]\s*|\s+)|(?:\(\s*[A-Za-z0-9]\s*\)|\[\s*[A-Za-z0-9]\s*\])\s*)/i, '').trim();
+  return cleaned || original;
+}
+
+/**
+ * Extract a standalone MCQ option letter ('a'..'e') only when the entire string is a letter label
+ * like "A", "A.", "(B)", "[c]", "Option D", or "Option D:" — never from phrases like "A dog" or "B) Paris".
+ */
+function extractStandaloneOptionLetter(val: any): string {
+  const s = normalizeText(val);
+  if (!s) return '';
+  const m = s.match(/^(?:option\s+)?(?:\(\s*([a-e])\s*\)|\[\s*([a-e])\s*\]|([a-e])[\)\.\:]?)$/i);
+  if (!m) return '';
+  return (m[1] || m[2] || m[3] || '').toLowerCase();
 }
 
 /**
@@ -57,11 +75,11 @@ export function cleanQuestionPrompt(text: any): string {
 /**
  * ROBUST MCQ ANSWER MATCHING
  * Compares student's selection against teacher's answer key with support for:
- * - Option letters ('A', 'B', 'C', 'D', 'E')
- * - Option indices (0, 1, 2, 3 or 1, 2, 3, 4)
+ * - Permanent selectedOptionId ('opt_N')
  * - Exact text match
- * - Cleaned text match (without 'A.' prefixes)
- * - Cross-comparison between letter and option text if options array provided
+ * - Cleaned text match (without genuine 'A. ' / '(A)' / 'Option A:' prefixes)
+ * - Standalone option letters ('A', 'B', 'C', 'D', 'E')
+ * - Option indices (0, 1, 2, 3 or 1, 2, 3, 4) when options are not numeric values
  */
 export function matchMcqAnswer(studentAns: any, correctAns: any, options?: any[], selectedOptionId?: string): boolean {
   const parseOptIdIdx = (id: any): number => {
@@ -78,65 +96,82 @@ export function matchMcqAnswer(studentAns: any, correctAns: any, options?: any[]
   const effectiveStudentAns = hasExplicitSIdx ? options![explicitSIdx] : studentAns;
   const sNorm = normalizeText(effectiveStudentAns);
   const cNorm = normalizeText(correctAns);
+  const sClean = normalizeText(cleanOptionText(effectiveStudentAns));
+  const cClean = normalizeText(cleanOptionText(correctAns));
+  const sLetter = extractStandaloneOptionLetter(effectiveStudentAns);
+  const cLetter = extractStandaloneOptionLetter(correctAns);
 
-  // 1. Direct normalized match
-  if (sNorm && cNorm && sNorm === cNorm) return true;
-
-  // 2. Clean option letters like 'A)', 'A.', '(A)', 'Option A:'
-  const cleanS = sNorm.replace(/^(option\s*)?([a-e])[\)\.\:\-\s]+/i, '$2').trim();
-  const cleanC = cNorm.replace(/^(option\s*)?([a-e])[\)\.\:\-\s]+/i, '$2').trim();
-  if (cleanS && cleanC && cleanS === cleanC) return true;
-
-  // 3. Compare with options array if provided
+  // 1. Compare with options array if provided (strict precedence: optionId -> exact -> cleaned -> standalone letter -> numeric index)
   if (Array.isArray(options) && options.length > 0) {
     let sIdx = hasExplicitSIdx ? explicitSIdx : -1;
     let cIdx = -1;
 
-    options.forEach((opt, idx) => {
-      const optNorm = normalizeText(opt);
-      const optClean = normalizeText(cleanOptionText(opt));
+    const normOpts = options.map((opt) => ({
+      raw: normalizeText(opt),
+      clean: normalizeText(cleanOptionText(opt)),
+    }));
 
-      if (sIdx === -1 && (sNorm === optNorm || sNorm === optClean || cleanS === optNorm || cleanS === optClean)) {
+    // Pass 1: Exact normalized option text match
+    for (let idx = 0; idx < normOpts.length; idx++) {
+      if (sIdx === -1 && sNorm && sNorm === normOpts[idx].raw) {
         sIdx = idx;
       }
-      if (cNorm === optNorm || cNorm === optClean || cleanC === optNorm || cleanC === optClean) {
+      if (cIdx === -1 && cNorm && cNorm === normOpts[idx].raw) {
         cIdx = idx;
       }
-    });
-
-    // Check letter codes (A=0, B=1, C=2, D=3, E=4)
-    if (sIdx === -1 && /^[a-e]$/i.test(cleanS)) {
-      sIdx = cleanS.toLowerCase().charCodeAt(0) - 97;
-    }
-    if (cIdx === -1 && /^[a-e]$/i.test(cleanC)) {
-      cIdx = cleanC.toLowerCase().charCodeAt(0) - 97;
     }
 
-    // Check 0-based and 1-based numerical indices
-    if (sIdx === -1 && /^\d+$/.test(cleanS)) {
-      const num = parseInt(cleanS, 10);
-      sIdx = (num >= 0 && num < options.length) ? num : (num >= 1 && num <= options.length ? num - 1 : -1);
-    }
-    if (cIdx === -1 && /^\d+$/.test(cleanC)) {
-      const num = parseInt(cleanC, 10);
-      cIdx = (num >= 0 && num < options.length) ? num : (num >= 1 && num <= options.length ? num - 1 : -1);
+    // Pass 2: Cleaned option text match (safe against decimals/ratios/times)
+    if (sIdx === -1 || cIdx === -1) {
+      for (let idx = 0; idx < normOpts.length; idx++) {
+        const optClean = normOpts[idx].clean;
+        if (!optClean) continue;
+        if (sIdx === -1 && (sNorm === optClean || (sClean && sClean === optClean))) {
+          sIdx = idx;
+        }
+        if (cIdx === -1 && (cNorm === optClean || (cClean && cClean === optClean))) {
+          cIdx = idx;
+        }
+      }
     }
 
-    if (sIdx !== -1 && cIdx !== -1 && sIdx === cIdx) {
-      return true;
+    // Pass 3: Standalone option letter codes (A=0, B=1, C=2, D=3, E=4)
+    if (sIdx === -1 && sLetter) {
+      const idx = sLetter.charCodeAt(0) - 97;
+      if (idx >= 0 && idx < options.length) sIdx = idx;
+    }
+    if (cIdx === -1 && cLetter) {
+      const idx = cLetter.charCodeAt(0) - 97;
+      if (idx >= 0 && idx < options.length) cIdx = idx;
     }
 
-    // If student selected letter or index matching cIdx
-    if (cIdx !== -1 && sIdx === cIdx) return true;
-
-    // Direct match against option text
-    if (cIdx !== -1 && (sNorm === normalizeText(options[cIdx]) || sNorm === normalizeText(cleanOptionText(options[cIdx])))) {
-      return true;
+    // Pass 4: 0-based / 1-based numeric indices ONLY when options do not contain numeric values
+    // (prevents literal numeric answers like "2" from colliding with option index 2)
+    const optionsHaveNumericValues = normOpts.some((o) => /^-?\d+(?:\.\d+)?$/.test(o.clean));
+    if (!optionsHaveNumericValues) {
+      if (sIdx === -1 && /^\d+$/.test(sNorm)) {
+        const num = parseInt(sNorm, 10);
+        sIdx = (num >= 0 && num < options.length) ? num : (num >= 1 && num <= options.length ? num - 1 : -1);
+      }
+      if (cIdx === -1 && /^\d+$/.test(cNorm)) {
+        const num = parseInt(cNorm, 10);
+        cIdx = (num >= 0 && num < options.length) ? num : (num >= 1 && num <= options.length ? num - 1 : -1);
+      }
     }
-    if (sIdx !== -1 && (cNorm === normalizeText(options[sIdx]) || cNorm === normalizeText(cleanOptionText(options[sIdx])))) {
-      return true;
+
+    if (sIdx !== -1 && cIdx !== -1) {
+      return sIdx === cIdx;
     }
   }
+
+  // 2. Direct normalized match (when options unavailable or not both resolvable to option indices)
+  if (sNorm && cNorm && sNorm === cNorm) return true;
+
+  // 3. Cleaned text match (e.g. "A. 2.5" vs "2.5", while keeping "2.5" vs "5" and "A dog" vs "A cat" distinct)
+  if (sClean && cClean && sClean === cClean) return true;
+
+  // 4. Standalone option letter match (e.g. "A" vs "Option A" or "(B)" vs "B.")
+  if (sLetter && cLetter && sLetter === cLetter) return true;
 
   return false;
 }

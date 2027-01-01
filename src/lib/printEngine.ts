@@ -60,6 +60,32 @@ export function getCustomSchoolSuffix(schoolName?: string): string {
   return clean;
 }
 
+function matchesOptionValue(rawVal: any, optionText: string, optIndex: number): boolean {
+  if (rawVal === undefined || rawVal === null) return false;
+  const v = String(rawVal).trim().toLowerCase();
+  if (!v) return false;
+  const o = String(optionText).trim().toLowerCase();
+  const oClean = cleanOptionText(optionText).trim().toLowerCase();
+  const vClean = cleanOptionText(String(rawVal)).trim().toLowerCase();
+  const letter = String.fromCharCode(65 + optIndex).toLowerCase(); // 'a', 'b', 'c', 'd'
+
+  if (v === o || (oClean && (v === oClean || vClean === oClean))) return true;
+  if (
+    v === letter ||
+    v === `option ${letter}` ||
+    v === `option ${letter}:` ||
+    v === `option ${letter}.` ||
+    v === `(${letter})` ||
+    v === `[${letter}]` ||
+    v === `${letter}.` ||
+    v === `${letter})`
+  ) {
+    return true;
+  }
+  if (!/^-?\d+(?:\.\d+)?$/.test(oClean) && v === String(optIndex)) return true;
+  return false;
+}
+
 // Check if an option was selected by student
 export function isOptionSelected(userAns: any, optionText: string, optIndex: number, selectedOptionId?: string): boolean {
   if (typeof selectedOptionId === 'string' && selectedOptionId.trim()) {
@@ -68,36 +94,12 @@ export function isOptionSelected(userAns: any, optionText: string, optIndex: num
       return parseInt(m[1], 10) === optIndex;
     }
   }
-  if (userAns === undefined || userAns === null) return false;
-  const u = String(userAns).trim().toLowerCase();
-  const o = String(optionText).trim().toLowerCase();
-  const oClean = cleanOptionText(optionText).trim().toLowerCase();
-  const letter = String.fromCharCode(65 + optIndex).toLowerCase(); // 'a', 'b', 'c', 'd'
-  
-  if (u === o || (oClean && u === oClean)) return true;
-  if (u === letter) return true;
-  if (u === `option ${letter}`) return true;
-  if (u === `(${letter})`) return true;
-  if (u.startsWith(`${letter}.`) || u.startsWith(`${letter})`)) return true;
-  if (u === String(optIndex)) return true;
-  return false;
+  return matchesOptionValue(userAns, optionText, optIndex);
 }
 
 // Check if an option is the correct answer key
 export function isOptionCorrectKey(correctAns: any, optionText: string, optIndex: number): boolean {
-  if (correctAns === undefined || correctAns === null) return false;
-  const c = String(correctAns).trim().toLowerCase();
-  const o = String(optionText).trim().toLowerCase();
-  const oClean = cleanOptionText(optionText).trim().toLowerCase();
-  const letter = String.fromCharCode(65 + optIndex).toLowerCase(); // 'a', 'b', 'c', 'd'
-  
-  if (c === o || (oClean && c === oClean)) return true;
-  if (c === letter) return true;
-  if (c === `option ${letter}`) return true;
-  if (c === `(${letter})`) return true;
-  if (c.startsWith(`${letter}.`) || c.startsWith(`${letter})`)) return true;
-  if (c === String(optIndex)) return true;
-  return false;
+  return matchesOptionValue(correctAns, optionText, optIndex);
 }
 
 // Unified option display state reconciling answer key AND teacher-edited marks/isCorrect

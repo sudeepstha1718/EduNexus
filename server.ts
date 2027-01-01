@@ -4128,7 +4128,7 @@ For EVERY question, provide: questionId, pointsAwarded, maxPoints, isCorrect ("t
 Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, strengths, improvements.
 `;
 
-        // Bounded 4.5s timeout + concurrency gate so 40+ concurrent submissions NEVER hang or rate-limit!
+        // Bounded 12s timeout + concurrency gate (comfortably inside the 25s client submit timeout) so descriptive answers complete AI grading without hanging or rate-limiting
         const response = await runWithTimeoutAndGate(
           () => geminiClient.models.generateContent({
             model: 'gemini-3.7-flash',
@@ -4182,7 +4182,7 @@ Also provide: totalScore, maxScore, percentage, gradeLetter, overallFeedback, st
               }
             }
           }),
-          2500
+          12000
         );
 
         if (response.text) {
