@@ -1,0 +1,25 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="crestIndigoMain" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#635BFF" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+    <linearGradient id="crestIndigoDeep" x1="16" y1="28" x2="48" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#312E81" />
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp rounded badge for high contrast on both light and dark browser tabs -->
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+
+  <!-- EduNexus Graduation Cap Crest -->
+  <g transform="translate(4.5, 7) scale(0.86)">
+    <path d="M32 7L57 22L32 37L7 22L32 7Z" fill="url(#crestIndigoMain)" />
+    <path d="M32 15L41 22L32 29L23 22L32 15Z" fill="#FFFFFF" fill-opacity="0.96" />
+    <circle cx="32" cy="22" r="2.6" fill="#524EE2" />
+    <path d="M17 31.5V43.5C17 45.2 23.7 51 32 51C40.3 51 47 45.2 47 43.5V31.5L32 40.5L17 31.5Z" fill="url(#crestIndigoDeep)" />
+    <path d="M52 25V41" stroke="#524EE2" stroke-width="3.2" stroke-linecap="round" />
+    <circle cx="52" cy="43.5" r="2.8" fill="#635BFF" />
+  </g>
+</svg>
